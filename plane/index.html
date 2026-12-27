@@ -42,6 +42,8 @@
       cursor: pointer;
     }
     button:active { transform: scale(0.97); }
+    .buttons { display: flex; gap: 10px; align-items: center; }
+    #soundButton { background: #24344f; padding: 12px 18px; }
     #message { min-height: 24px; margin: 0; font-size: 18px; font-weight: 700; color: #ffd866; }
     .tip { margin: 0; color: #a9b7cc; font-size: 14px; text-align: center; }
     a { color: #7ee787; }
@@ -58,7 +60,10 @@
 
   <canvas id="game" width="400" height="600"></canvas>
   <p id="message">点“开始游戏”，击落敌机吧！</p>
-  <button id="startButton">开始游戏</button>
+  <div class="buttons">
+    <button id="startButton">开始游戏</button>
+    <button id="soundButton" aria-label="开关音效">🔊 音效开</button>
+  </div>
   <p class="tip">手机：手指按住画面拖动飞机，子弹会自动发射<br>电脑：方向键或 WASD 移动</p>
   <p class="tip"><a href="../">← 回到贪吃蛇</a></p>
 
@@ -75,6 +80,52 @@
     const bestText = document.getElementById("best");
     const message = document.getElementById("message");
     const startButton = document.getElementById("startButton");
+    const soundButton = document.getElementById("soundButton");
+
+    // 音效不用下载任何音频文件，浏览器自己就能“合成”声音。
+    // 原理：让喇叭以某个频率振动一小会儿，就是一个音。
+    // 频率高声音尖，频率低声音沉；把频率快速往下滑，就像子弹“咻”地飞出去。
+    let audioContext = null;
+    let soundOn = true;
+
+    function initAudio() {
+      // 浏览器规定：必须等用户点过按钮，才允许播放声音。
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioContext.state === "suspended") audioContext.resume();
+    }
+
+    function playTone(startFreq, endFreq, duration, volume, type) {
+      if (!soundOn || !audioContext) return;
+      const oscillator = audioContext.createOscillator(); // 声音发生器
+      const gain = audioContext.createGain();              // 音量控制器
+      const now = audioContext.currentTime;
+
+      oscillator.type = type || "square";
+      oscillator.frequency.setValueAtTime(startFreq, now);
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 1), now + duration);
+
+      // 音量从大到小慢慢消失，听起来才自然，不会“啪”地断掉。
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      oscillator.connect(gain).connect(audioContext.destination);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    }
+
+    // 各种音效：改一改数字，就能换一种声音，你可以自己试！
+    const sounds = {
+      shoot:     () => playTone(900, 300, 0.08, 0.03),          // 发射子弹：短促的“咻”
+      explosion: () => playTone(220, 40, 0.25, 0.12, "sawtooth"), // 击落敌机：低沉的爆炸
+      hurt:      () => playTone(300, 80, 0.35, 0.14, "sawtooth"), // 被撞到：更长的下坠音
+      gameOver:  () => {                                          // 游戏结束：三个往下走的音
+        playTone(440, 440, 0.18, 0.08);
+        setTimeout(() => playTone(330, 330, 0.18, 0.08), 180);
+        setTimeout(() => playTone(220, 180, 0.35, 0.08), 360);
+      }
+    };
 
     let player;
     let bullets;
@@ -182,6 +233,7 @@
       // 每 12 帧自动发一颗子弹
       if (frame % 12 === 0) {
         bullets.push({ x: player.x, y: player.y - 24 });
+        sounds.shoot();
       }
 
       // 每 55 帧出现一架敌机，分数越高出现得越勤
@@ -203,6 +255,7 @@
         );
         if (hitIndex >= 0) {
           enemies.splice(hitIndex, 1); // 删掉被打中的敌机
+          sounds.explosion();
           score += 10;
           updateHud();
           return false; // 子弹也消失
@@ -215,6 +268,7 @@
         const hitPlayer =
           Math.abs(enemy.x - player.x) < 30 && Math.abs(enemy.y - player.y) < 30;
         if (hitPlayer) {
+          sounds.hurt();
           lives--;
           updateHud();
           if (lives <= 0) gameOver();
@@ -232,6 +286,7 @@
     }
 
     function startGame() {
+      initAudio(); // 点了开始按钮，这时才允许播放声音
       resetGame();
       playing = true;
       message.textContent = "加油！别让敌机撞到你。";
@@ -241,6 +296,7 @@
 
     function gameOver() {
       playing = false;
+      sounds.gameOver();
       if (score > best) {
         best = score;
         localStorage.setItem("plane-best", best);
@@ -253,6 +309,15 @@
     }
 
     startButton.addEventListener("click", startGame);
+
+    soundButton.addEventListener("click", () => {
+      soundOn = !soundOn;
+      soundButton.textContent = soundOn ? "🔊 音效开" : "🔇 音效关";
+      if (soundOn) {
+        initAudio();
+        sounds.shoot(); // 试听一下
+      }
+    });
 
     document.addEventListener("keydown", event => {
       keys[event.key] = true;

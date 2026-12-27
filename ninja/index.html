@@ -6,30 +6,47 @@
 <title>忍者格斗场</title>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0; min-height:100dvh; display:flex; flex-direction:column; align-items:center;
-    justify-content:center; gap:8px; padding:10px; color:#fff; overflow:hidden;
-    background:radial-gradient(circle at 50% 0%, #31456e, #10182c 65%);
-    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; touch-action:none; }
-  h1 { margin:0; font-size:24px; letter-spacing:2px; }
-  h1 small { font-size:12px; color:#ffb35c; letter-spacing:0; }
-  canvas { width:min(97vw, 860px); aspect-ratio:16/9; border-radius:14px;
-    border:3px solid rgba(255,255,255,.28); box-shadow:0 14px 40px rgba(0,0,0,.5);
+  html,body { margin:0; padding:0; width:100%; height:100dvh; overflow:hidden; color:#fff;
+    background:#10182c; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; touch-action:none; }
+  /* 横屏全屏：画面铺满整个屏幕，按钮浮在画面上，像手游一样 */
+  canvas { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(100vw, calc(100dvh * 16 / 9)); aspect-ratio:16/9;
     background:#1b2a4a; touch-action:none; }
-  #message { margin:0; min-height:22px; font-size:15px; color:#ffe1a8; text-align:center; }
-  .controls { width:min(97vw,860px); display:flex; justify-content:space-between; align-items:flex-end; }
-  .pad, .skills { display:flex; gap:9px; align-items:flex-end; }
-  button { border:2px solid rgba(255,255,255,.55); color:#fff; font-weight:800;
-    background:rgba(20,32,58,.72); border-radius:50%; width:58px; height:58px; font-size:13px; }
+  h1 { position:fixed; z-index:5; top:6px; left:50%; transform:translateX(-50%);
+    margin:0; font-size:17px; letter-spacing:2px; text-shadow:0 2px 6px rgba(0,0,0,.8);
+    pointer-events:none; white-space:nowrap; }
+  h1 small { font-size:11px; color:#ffb35c; letter-spacing:0; }
+  #message { position:fixed; z-index:5; top:32px; left:50%; transform:translateX(-50%);
+    margin:0; font-size:14px; color:#ffe1a8; text-align:center; white-space:nowrap;
+    text-shadow:0 2px 6px rgba(0,0,0,.85); pointer-events:none; }
+  .controls { position:fixed; z-index:6; left:0; right:0; bottom:0;
+    display:flex; justify-content:space-between; align-items:flex-end;
+    padding:0 18px calc(14px + env(safe-area-inset-bottom)); pointer-events:none; }
+  .pad, .skills { display:flex; gap:10px; align-items:flex-end; pointer-events:auto; }
+  button { border:2px solid rgba(255,255,255,.6); color:#fff; font-weight:800;
+    background:rgba(20,32,58,.55); border-radius:50%; width:62px; height:62px; font-size:13px;
+    text-shadow:0 1px 3px rgba(0,0,0,.7); }
   button:active { transform:scale(.94); background:rgba(255,150,50,.85); }
-  #btnAtk { width:78px; height:78px; background:rgba(226,84,32,.82); font-size:17px; }
-  #btnUlt { background:rgba(124,58,237,.82); }
-  #startButton { width:auto; height:auto; border-radius:999px; padding:10px 26px;
-    background:#e25420; border:0; font-size:16px; }
-  .tip { margin:0; font-size:12px; color:#aebbd6; text-align:center; }
+  #btnAtk { width:86px; height:86px; background:rgba(226,84,32,.78); font-size:18px; }
+  #btnUlt { background:rgba(124,58,237,.78); }
+  #startButton { position:fixed; z-index:7; left:50%; bottom:18px; transform:translateX(-50%);
+    width:auto; height:auto; border-radius:999px; padding:11px 30px;
+    background:#e25420; border:0; font-size:16px; box-shadow:0 6px 20px rgba(0,0,0,.5); }
+  #startButton:active { transform:translateX(-50%) scale(.96); }
+  .tip { display:none; }
+  #rotateTip { display:none; }
+  /* 竖屏时提醒把手机横过来 */
+  @media (orientation:portrait){
+    #rotateTip { display:block; position:fixed; z-index:9; inset:0;
+      background:rgba(10,16,30,.88); color:#fff; text-align:center;
+      padding-top:38dvh; font-size:21px; font-weight:800; line-height:1.8; }
+    #rotateTip small { display:block; font-size:14px; font-weight:400; color:#cbd5e1; }
+  }
 </style>
 </head>
 <body>
-<h1>🥷 忍者格斗场 <small>横版对决</small></h1>
+<div id="rotateTip">📱 请把手机横过来<small>横屏才是这个游戏的正确打开方式</small></div>
+<h1>🥷 忍者格斗场 <small>横屏对决</small></h1>
 <canvas id="game" width="960" height="540"></canvas>
 <p id="message">点「开始对决」，打败对面的忍者！</p>
 <div class="controls">
@@ -571,8 +588,15 @@ document.getElementById("btnAtk").addEventListener("click", () => { initAudio();
 document.getElementById("btnClone").addEventListener("click", () => { initAudio(); useClone(player, enemy); });
 document.getElementById("btnSub").addEventListener("click", () => { initAudio(); useSubstitution(player); });
 document.getElementById("btnUlt").addEventListener("click", () => { initAudio(); useUltimate(player, enemy); });
-document.getElementById("startButton").addEventListener("click", () => {
+document.getElementById("startButton").addEventListener("click", async () => {
   initAudio(); resetGame(); playing = true;
+  // 尝试全屏并锁定横屏（安卓浏览器支持，失败也不影响游戏）
+  try {
+    if (document.documentElement.requestFullscreen)
+      await document.documentElement.requestFullscreen();
+    if (screen.orientation && screen.orientation.lock)
+      await screen.orientation.lock("landscape");
+  } catch (e) { /* 有些浏览器不允许，手动横屏即可 */ }
   document.getElementById("startButton").textContent = "重新开始";
   message.textContent = "攻击积攒查克拉，满了就能放奥义螺旋丸！";
 });

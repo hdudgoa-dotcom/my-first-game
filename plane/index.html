@@ -52,7 +52,7 @@
 </head>
 <body>
   <!-- HTML 负责有什么：标题、分数、生命、画布、按钮 -->
-  <h1>✈️ 飞机大战</h1>
+  <h1>✈️ 飞机大战 <small style="font-size:13px;color:#8fa3c8">v3 慢速版</small></h1>
   <div class="hud">
     <span>分数：<b id="score">0</b></span>
     <span>生命：<b id="lives">❤️❤️❤️</b></span>
@@ -197,7 +197,7 @@
         x: 30 + Math.random() * (canvas.width - 60),
         y: -30,
         size: 64,
-        speed: 0.9 + Math.random() * 0.7 + Math.min(2.2, score / 250),
+        speed: 0.7 + Math.random() * 0.5 + Math.min(1.8, score / 400),
         // 下一次开火的时间：一开始等得久，分数高了开火更勤。
         nextShotFrame: frame + 110 + Math.random() * 90
       });
@@ -292,8 +292,11 @@
       if (keys.ArrowRight || keys.d) player.x += step;
       if (keys.ArrowUp || keys.w) player.y -= step;
       if (keys.ArrowDown || keys.s) player.y += step;
-      player.targetX = player.x;
-      player.targetY = player.y;
+      if (keys.ArrowLeft || keys.ArrowRight || keys.ArrowUp || keys.ArrowDown ||
+          keys.a || keys.d || keys.w || keys.s) {
+        player.targetX = player.x;
+        player.targetY = player.y;
+      }
 
       // 手指拖动时小狗平滑跟随，不会一下子瞬移过去。
       player.x += (player.targetX - player.x) * 0.4;
@@ -311,7 +314,7 @@
 
       // 节奏：一开始约 1.4 秒才来一只猫，每得 50 分就快一点，
       // 最快约 0.45 秒一只。分数越高，场面越热闹！
-      const spawnEvery = Math.max(26, 85 - Math.floor(score / 50) * 6);
+      const spawnEvery = Math.max(34, 100 - Math.floor(score / 100) * 6);
       if (frame - lastSpawnFrame >= spawnEvery) {
         spawnEnemy();
         lastSpawnFrame = frame;
@@ -335,7 +338,7 @@
           });
           sounds.enemyShoot();
           // 下一发：一开始约 3 秒一发，分数高了越来越勤，最快约 1.2 秒。
-          enemy.nextShotFrame = frame + Math.max(70, 180 - score / 3) + Math.random() * 50;
+          enemy.nextShotFrame = frame + Math.max(90, 210 - score / 4) + Math.random() * 60;
         }
       });
 

@@ -60,7 +60,7 @@
   </div>
 
   <canvas id="game" width="400" height="600"></canvas>
-  <p id="message">点“开始游戏”，击落敌机吧！</p>
+  <p id="message">点“开始游戏”，打面罩猫吧！小心它的粉色子弹</p>
   <div class="buttons">
     <button id="startButton">开始游戏</button>
     <button id="soundButton" aria-label="开关音效">🔊 音效开</button>
@@ -120,6 +120,7 @@
     const sounds = {
       shoot:     () => playTone(900, 300, 0.08, 0.03),          // 发射子弹：短促的“咻”
       explosion: () => playTone(220, 40, 0.25, 0.12, "sawtooth"), // 击落敌机：低沉的爆炸
+      enemyShoot: () => playTone(520, 180, 0.12, 0.025, "triangle"), // 面罩猫开火
       hurt:      () => playTone(300, 80, 0.35, 0.14, "sawtooth"), // 被撞到：更长的下坠音
       gameOver:  () => {                                          // 游戏结束：三个往下走的音
         playTone(440, 440, 0.18, 0.08);
@@ -130,12 +131,15 @@
 
     let player;
     let bullets;
+    let enemyBullets; // 面罩猫发射的子弹
     let enemies;
     let stars;
     let score;
     let lives;
     let playing = false;
     let frame = 0;
+    let lastSpawnFrame = 0;   // 上一只猫出现的帧数
+    let invincibleUntil = 0;  // 受伤后短暂无敌，防止一瞬间掉好几条命
     let keys = {};
 
     let best = Number(localStorage.getItem("plane-best") || 0);
@@ -155,11 +159,14 @@
     function resetGame() {
       // 玩家飞机：一开始在画面下方中间。
       player = { x: canvas.width / 2, y: canvas.height - 70, size: 68 };
-      bullets = [];   // 子弹列表，空的
-      enemies = [];   // 敌机列表，空的
+      bullets = [];       // 小狗的子弹
+      enemyBullets = [];  // 面罩猫的子弹
+      enemies = [];       // 面罩猫列表
       score = 0;
       lives = 3;
       frame = 0;
+      lastSpawnFrame = 0;
+      invincibleUntil = 0;
 
       // 背景星星：随机撒 70 颗，往下移动时就像飞机在往前飞。
       stars = Array.from({ length: 70 }, () => ({
@@ -178,13 +185,25 @@
     }
 
     function spawnEnemy() {
-      // 敌机从画面上方随机位置出现，分数越高，飞得越快。
+      // 面罩猫从画面上方随机位置出现。
+      // 一开始飞得很慢，分数越高飞得越快（最多额外加速 2.2）。
       enemies.push({
         x: 30 + Math.random() * (canvas.width - 60),
         y: -30,
         size: 64,
-        speed: 1.6 + Math.random() * 1.4 + score / 600
+        speed: 0.9 + Math.random() * 0.7 + Math.min(2.2, score / 250),
+        // 下一次开火的时间：一开始等得久，分数高了开火更勤。
+        nextShotFrame: frame + 110 + Math.random() * 90
       });
+    }
+
+    function hurtPlayer() {
+      if (frame < invincibleUntil) return; // 还在无敌时间内，不重复掉命
+      sounds.hurt();
+      lives--;
+      invincibleUntil = frame + 80; // 受伤后约 1.3 秒无敌，小狗会闪烁
+      updateHud();
+      if (lives <= 0) gameOver();
     }
 
     function drawPlane(x, y, size, emoji, flip) {
@@ -206,11 +225,23 @@
       ctx.fillStyle = "#c9d6f2";
       stars.forEach(star => ctx.fillRect(star.x, star.y, 2, 2));
 
-      // 画子弹：黄色小圆点
+      // 画小狗的子弹：黄色小圆点
       ctx.fillStyle = "#ffd866";
       bullets.forEach(bullet => {
         ctx.beginPath();
         ctx.arc(bullet.x, bullet.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 画面罩猫的子弹：粉红色大圆点，看见了要躲！
+      enemyBullets.forEach(bullet => {
+        ctx.fillStyle = "#ff5d8f";
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffd3e2";
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, 2.5, 0, Math.PI * 2);
         ctx.fill();
       });
 
@@ -225,7 +256,8 @@
         }
       });
 
-      // 画玩家：小狗图片。图片还没加载好时，先用飞机表情代替。
+      // 画玩家：小狗图片。受伤无敌时闪烁，提醒你现在不会掉命。
+      ctx.globalAlpha = (frame < invincibleUntil && Math.floor(frame / 5) % 2 === 0) ? 0.35 : 1;
       if (puppyImage.complete && puppyImage.naturalWidth > 0) {
         const width = player.size;
         const height = width * puppyImage.naturalHeight / puppyImage.naturalWidth;
@@ -233,6 +265,7 @@
       } else {
         drawPlane(player.x, player.y, 34, "✈️", false);
       }
+      ctx.globalAlpha = 1;
     }
 
     function update() {
@@ -264,16 +297,44 @@
         sounds.shoot();
       }
 
-      // 每 55 帧出现一架敌机，分数越高出现得越勤
-      const spawnEvery = Math.max(28, 55 - Math.floor(score / 100) * 3);
-      if (frame % spawnEvery === 0) spawnEnemy();
+      // 节奏：一开始约 1.4 秒才来一只猫，每得 50 分就快一点，
+      // 最快约 0.45 秒一只。分数越高，场面越热闹！
+      const spawnEvery = Math.max(26, 85 - Math.floor(score / 50) * 6);
+      if (frame - lastSpawnFrame >= spawnEvery) {
+        spawnEnemy();
+        lastSpawnFrame = frame;
+      }
 
-      // 子弹往上飞，飞出画面就删掉
+      // 小狗的子弹往上飞，飞出画面就删掉
       bullets.forEach(bullet => bullet.y -= 8);
       bullets = bullets.filter(bullet => bullet.y > -10);
 
-      // 敌机往下飞
-      enemies.forEach(enemy => enemy.y += enemy.speed);
+      // 面罩猫往下飞，并且会朝小狗的方向开火攻击！
+      enemies.forEach(enemy => {
+        enemy.y += enemy.speed;
+        if (enemy.y > 10 && frame >= enemy.nextShotFrame) {
+          // 子弹会稍微瞄准小狗：横向速度按距离算，但不会太夸张。
+          const aimX = Math.max(-1.2, Math.min(1.2, (player.x - enemy.x) / 220));
+          enemyBullets.push({
+            x: enemy.x,
+            y: enemy.y + 28,
+            vx: aimX,
+            vy: 2.6 + Math.min(2, score / 300) // 分数越高，猫的子弹越快
+          });
+          sounds.enemyShoot();
+          // 下一发：一开始约 3 秒一发，分数高了越来越勤，最快约 1.2 秒。
+          enemy.nextShotFrame = frame + Math.max(70, 180 - score / 3) + Math.random() * 50;
+        }
+      });
+
+      // 面罩猫的子弹往下飞
+      enemyBullets.forEach(bullet => {
+        bullet.x += bullet.vx;
+        bullet.y += bullet.vy;
+      });
+      enemyBullets = enemyBullets.filter(bullet =>
+        bullet.y < canvas.height + 12 && bullet.x > -12 && bullet.x < canvas.width + 12
+      );
 
       // 碰撞检测一：子弹打中敌机
       // 原理很简单：两个东西的距离足够近，就当作撞上了。
@@ -291,18 +352,26 @@
         return true;
       });
 
-      // 碰撞检测二：敌机撞到玩家，或者飞出画面下方
+      // 碰撞检测二：面罩猫撞到小狗，或者飞出画面下方
       enemies = enemies.filter(enemy => {
         const hitPlayer =
-          Math.abs(enemy.x - player.x) < 30 && Math.abs(enemy.y - player.y) < 30;
+          Math.abs(enemy.x - player.x) < 30 && Math.abs(enemy.y - player.y) < 34;
         if (hitPlayer) {
-          sounds.hurt();
-          lives--;
-          updateHud();
-          if (lives <= 0) gameOver();
+          hurtPlayer();
           return false;
         }
         return enemy.y < canvas.height + 40;
+      });
+
+      // 碰撞检测三：面罩猫的子弹打中小狗
+      enemyBullets = enemyBullets.filter(bullet => {
+        const hitPlayer =
+          Math.abs(bullet.x - player.x) < 24 && Math.abs(bullet.y - player.y) < 28;
+        if (hitPlayer) {
+          hurtPlayer();
+          return false;
+        }
+        return true;
       });
     }
 
@@ -317,7 +386,7 @@
       initAudio(); // 点了开始按钮，这时才允许播放声音
       resetGame();
       playing = true;
-      message.textContent = "加油！别让敌机撞到你。";
+      message.textContent = "加油！躲开面罩猫和它的粉色子弹，分数越高节奏越快！";
       startButton.textContent = "重新开始";
       requestAnimationFrame(loop);
     }

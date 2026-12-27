@@ -52,7 +52,7 @@
 </head>
 <body>
   <!-- HTML 负责有什么：标题、分数、生命、画布、按钮 -->
-  <h1>✈️ 飞机大战 <small style="font-size:13px;color:#8fa3c8">v3 慢速版</small></h1>
+  <h1>✈️ 飞机大战 <small style="font-size:13px;color:#8fa3c8">v4 猫火力加强版</small></h1>
   <div class="hud">
     <span>分数：<b id="score">0</b></span>
     <span>生命：<b id="lives">❤️❤️❤️</b></span>
@@ -199,7 +199,7 @@
         size: 64,
         speed: 0.7 + Math.random() * 0.5 + Math.min(1.8, score / 400),
         // 下一次开火的时间：一开始等得久，分数高了开火更勤。
-        nextShotFrame: frame + 110 + Math.random() * 90
+        nextShotFrame: frame + 55 + Math.random() * 45
       });
     }
 
@@ -338,7 +338,7 @@
           });
           sounds.enemyShoot();
           // 下一发：一开始约 3 秒一发，分数高了越来越勤，最快约 1.2 秒。
-          enemy.nextShotFrame = frame + Math.max(90, 210 - score / 4) + Math.random() * 60;
+          enemy.nextShotFrame = frame + Math.max(42, 105 - score / 5) + Math.random() * 28;
         }
       });
 

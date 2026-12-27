@@ -1,6 +1,11 @@
-# 我的第一个游戏：贪吃蛇 🐍
+# 我的小游戏合集 🎮
 
-这是 Kai 的第一个小游戏，用来一边玩、一边学习编程。
+这是 Kai 一边玩、一边学习编程做的小游戏合集。
+
+- 🐍 [贪吃蛇](https://hdudgoa-dotcom.github.io/my-first-game/)（`index.html`）
+- ✈️ [飞机大战](https://hdudgoa-dotcom.github.io/my-first-game/plane/)（`plane/index.html`）
+
+## 贪吃蛇 🐍
 
 ## 怎么玩
 

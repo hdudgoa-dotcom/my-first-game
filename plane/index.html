@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>飞机大战</title>
+  <style>
+    /* CSS 负责样子：深蓝夜空、居中排版、绿色按钮 */
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 18px 10px;
+      font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #0b1020;
+      color: #f3f6fb;
+    }
+    h1 { margin: 0; font-size: 28px; }
+    .hud { display: flex; gap: 22px; font-size: 17px; }
+    .hud b { color: #7ee787; }
+    canvas {
+      width: min(94vw, 400px);
+      aspect-ratio: 2 / 3;
+      background: #101a33;
+      border: 3px solid #2d405f;
+      border-radius: 16px;
+      touch-action: none;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 28px;
+      font-size: 17px;
+      font-weight: 700;
+      background: #2ea043;
+      color: white;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.97); }
+    #message { min-height: 24px; margin: 0; font-size: 18px; font-weight: 700; color: #ffd866; }
+    .tip { margin: 0; color: #a9b7cc; font-size: 14px; text-align: center; }
+    a { color: #7ee787; }
+  </style>
+</head>
+<body>
+  <!-- HTML 负责有什么：标题、分数、生命、画布、按钮 -->
+  <h1>✈️ 飞机大战</h1>
+  <div class="hud">
+    <span>分数：<b id="score">0</b></span>
+    <span>生命：<b id="lives">❤️❤️❤️</b></span>
+    <span>最高分：<b id="best">0</b></span>
+  </div>
+
+  <canvas id="game" width="400" height="600"></canvas>
+  <p id="message">点“开始游戏”，击落敌机吧！</p>
+  <button id="startButton">开始游戏</button>
+  <p class="tip">手机：手指按住画面拖动飞机，子弹会自动发射<br>电脑：方向键或 WASD 移动</p>
+  <p class="tip"><a href="../">← 回到贪吃蛇</a></p>
+
+  <script>
+    // JavaScript 负责规则。
+    // 和贪吃蛇不同，飞机大战用的是“游戏循环”：
+    // 浏览器每秒大约刷新 60 次画面，每次都把所有东西移动一小步、再重画一遍，
+    // 看起来就像动画一样流畅了。
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreText = document.getElementById("score");
+    const livesText = document.getElementById("lives");
+    const bestText = document.getElementById("best");
+    const message = document.getElementById("message");
+    const startButton = document.getElementById("startButton");
+
+    let player;
+    let bullets;
+    let enemies;
+    let stars;
+    let score;
+    let lives;
+    let playing = false;
+    let frame = 0;
+    let keys = {};
+
+    let best = Number(localStorage.getItem("plane-best") || 0);
+    bestText.textContent = best;
+
+    function resetGame() {
+      // 玩家飞机：一开始在画面下方中间。
+      player = { x: canvas.width / 2, y: canvas.height - 70, size: 34 };
+      bullets = [];   // 子弹列表，空的
+      enemies = [];   // 敌机列表，空的
+      score = 0;
+      lives = 3;
+      frame = 0;
+
+      // 背景星星：随机撒 70 颗，往下移动时就像飞机在往前飞。
+      stars = Array.from({ length: 70 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        speed: 0.5 + Math.random() * 1.5
+      }));
+
+      updateHud();
+      draw();
+    }
+
+    function updateHud() {
+      scoreText.textContent = score;
+      livesText.textContent = "❤️".repeat(Math.max(lives, 0)) || "💔";
+    }
+
+    function spawnEnemy() {
+      // 敌机从画面上方随机位置出现，分数越高，飞得越快。
+      enemies.push({
+        x: 30 + Math.random() * (canvas.width - 60),
+        y: -30,
+        size: 32,
+        speed: 1.6 + Math.random() * 1.4 + score / 600
+      });
+    }
+
+    function drawPlane(x, y, size, emoji, flip) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (flip) ctx.rotate(Math.PI); // 敌机要头朝下，所以翻转 180 度
+      ctx.font = size + "px serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(emoji, 0, 0);
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.fillStyle = "#101a33";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 画星星
+      ctx.fillStyle = "#c9d6f2";
+      stars.forEach(star => ctx.fillRect(star.x, star.y, 2, 2));
+
+      // 画子弹：黄色小圆点
+      ctx.fillStyle = "#ffd866";
+      bullets.forEach(bullet => {
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 画敌机和玩家飞机
+      enemies.forEach(enemy => drawPlane(enemy.x, enemy.y, enemy.size, "🛩️", true));
+      drawPlane(player.x, player.y, player.size, "✈️", false);
+    }
+
+    function update() {
+      frame++;
+
+      // 星星往下走，走到画面外就回到最上面
+      stars.forEach(star => {
+        star.y += star.speed;
+        if (star.y > canvas.height) {
+          star.y = 0;
+          star.x = Math.random() * canvas.width;
+        }
+      });
+
+      // 键盘移动：每帧移动 5 像素
+      const step = 5;
+      if (keys.ArrowLeft || keys.a) player.x -= step;
+      if (keys.ArrowRight || keys.d) player.x += step;
+      if (keys.ArrowUp || keys.w) player.y -= step;
+      if (keys.ArrowDown || keys.s) player.y += step;
+
+      // 不让飞机飞出画面
+      player.x = Math.max(24, Math.min(canvas.width - 24, player.x));
+      player.y = Math.max(24, Math.min(canvas.height - 24, player.y));
+
+      // 每 12 帧自动发一颗子弹
+      if (frame % 12 === 0) {
+        bullets.push({ x: player.x, y: player.y - 24 });
+      }
+
+      // 每 55 帧出现一架敌机，分数越高出现得越勤
+      const spawnEvery = Math.max(28, 55 - Math.floor(score / 100) * 3);
+      if (frame % spawnEvery === 0) spawnEnemy();
+
+      // 子弹往上飞，飞出画面就删掉
+      bullets.forEach(bullet => bullet.y -= 8);
+      bullets = bullets.filter(bullet => bullet.y > -10);
+
+      // 敌机往下飞
+      enemies.forEach(enemy => enemy.y += enemy.speed);
+
+      // 碰撞检测一：子弹打中敌机
+      // 原理很简单：两个东西的距离足够近，就当作撞上了。
+      bullets = bullets.filter(bullet => {
+        const hitIndex = enemies.findIndex(enemy =>
+          Math.abs(enemy.x - bullet.x) < 24 && Math.abs(enemy.y - bullet.y) < 24
+        );
+        if (hitIndex >= 0) {
+          enemies.splice(hitIndex, 1); // 删掉被打中的敌机
+          score += 10;
+          updateHud();
+          return false; // 子弹也消失
+        }
+        return true;
+      });
+
+      // 碰撞检测二：敌机撞到玩家，或者飞出画面下方
+      enemies = enemies.filter(enemy => {
+        const hitPlayer =
+          Math.abs(enemy.x - player.x) < 30 && Math.abs(enemy.y - player.y) < 30;
+        if (hitPlayer) {
+          lives--;
+          updateHud();
+          if (lives <= 0) gameOver();
+          return false;
+        }
+        return enemy.y < canvas.height + 40;
+      });
+    }
+
+    function loop() {
+      if (!playing) return;
+      update();
+      draw();
+      requestAnimationFrame(loop); // 请浏览器在下一帧继续调用我
+    }
+
+    function startGame() {
+      resetGame();
+      playing = true;
+      message.textContent = "加油！别让敌机撞到你。";
+      startButton.textContent = "重新开始";
+      requestAnimationFrame(loop);
+    }
+
+    function gameOver() {
+      playing = false;
+      if (score > best) {
+        best = score;
+        localStorage.setItem("plane-best", best);
+        bestText.textContent = best;
+        message.textContent = "🎉 新纪录！你的分数是 " + score + " 分。";
+      } else {
+        message.textContent = "游戏结束！你的分数是 " + score + " 分。";
+      }
+      startButton.textContent = "再玩一次";
+    }
+
+    startButton.addEventListener("click", startGame);
+
+    document.addEventListener("keydown", event => {
+      keys[event.key] = true;
+      if (event.key.startsWith("Arrow")) event.preventDefault();
+    });
+    document.addEventListener("keyup", event => {
+      keys[event.key] = false;
+    });
+
+    // 手机拖动：手指移到哪里，飞机就跟到哪里（稍微往上一点，免得被手指挡住）
+    function movePlayerToTouch(event) {
+      const rect = canvas.getBoundingClientRect();
+      const touch = event.touches[0];
+      player.x = (touch.clientX - rect.left) * (canvas.width / rect.width);
+      player.y = (touch.clientY - rect.top) * (canvas.height / rect.height) - 50;
+    }
+    canvas.addEventListener("touchstart", event => {
+      event.preventDefault();
+      movePlayerToTouch(event);
+    }, { passive: false });
+    canvas.addEventListener("touchmove", event => {
+      event.preventDefault();
+      movePlayerToTouch(event);
+    }, { passive: false });
+
+    // 页面刚打开时，先画出静止的画面
+    resetGame();
+  </script>
+</body>
+</html>

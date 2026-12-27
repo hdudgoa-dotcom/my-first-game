@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>洛圣都小城 · 开放世界</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; padding:0; height:100%; overflow:hidden; background:#87b5d9;
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; touch-action:none; }
+  #game { position:fixed; inset:0; }
+  canvas.webgl { display:block; }
+  .hud { position:fixed; z-index:10; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.7); }
+  #topRight { top:12px; right:14px; text-align:right; }
+  #money { font-size:26px; font-weight:800; color:#7ee787; letter-spacing:1px; }
+  #stars { font-size:20px; color:#ffd866; letter-spacing:3px; min-height:24px; }
+  #clock { font-size:14px; opacity:.9; }
+  #minimapWrap { left:12px; bottom:12px; width:132px; height:132px; border-radius:50%;
+    overflow:hidden; border:3px solid rgba(255,255,255,.75); box-shadow:0 4px 16px rgba(0,0,0,.45);
+    background:#2e4634; }
+  #minimap { width:100%; height:100%; display:block; }
+  #speedo { right:16px; bottom:118px; text-align:right; display:none; }
+  #speedNum { font-size:40px; font-weight:800; line-height:1; }
+  #speedUnit { font-size:13px; opacity:.85; }
+  #tip { top:12px; left:50%; transform:translateX(-50%); background:rgba(10,16,28,.55);
+    padding:7px 14px; border-radius:999px; font-size:14px; white-space:nowrap; max-width:94vw;
+    overflow:hidden; text-overflow:ellipsis; }
+  #title { left:14px; top:10px; font-weight:800; font-size:17px; }
+  #title small { display:block; font-weight:400; font-size:11px; opacity:.85; }
+  /* 手机虚拟摇杆 */
+  #joyBase { position:fixed; z-index:11; left:22px; bottom:160px; width:118px; height:118px;
+    border-radius:50%; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.45); }
+  #joyKnob { position:absolute; left:50%; top:50%; width:52px; height:52px; border-radius:50%;
+    background:rgba(255,255,255,.75); transform:translate(-50%,-50%); box-shadow:0 2px 8px rgba(0,0,0,.4); }
+  .btns { position:fixed; z-index:11; right:16px; bottom:16px; display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
+  .btnRow { display:flex; gap:10px; }
+  button.ctl { width:64px; height:64px; border-radius:50%; border:2px solid rgba(255,255,255,.6);
+    background:rgba(12,20,36,.55); color:#fff; font-size:13px; font-weight:700; }
+  button.ctl:active { background:rgba(255,216,102,.75); color:#222; }
+  #btnAction { width:76px; height:76px; background:rgba(46,160,67,.65); font-size:15px; }
+  #loading { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; gap:12px;
+    align-items:center; justify-content:center; background:linear-gradient(#1b2a4a,#0d1526); color:#fff; }
+  #loading .big { font-size:30px; font-weight:800; }
+  #loading .bar { width:220px; height:8px; border-radius:99px; background:rgba(255,255,255,.2); overflow:hidden; }
+  #loading .bar i { display:block; height:100%; width:40%; background:#ffd866; border-radius:99px;
+    animation:load 1s infinite alternate ease-in-out; }
+  @keyframes load { from{transform:translateX(-40px)} to{transform:translateX(150px)} }
+  @media (min-width:900px){ #joyBase{display:none} }
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="loading">
+  <div class="big">🌴 洛圣都小城</div>
+  <div>正在建造城市…</div>
+  <div class="bar"><i></i></div>
+</div>
+
+<div class="hud" id="title">🌴 洛圣都小城<small>开放世界 · 自由探索</small></div>
+<div class="hud" id="tip">走到车旁，点绿色按钮上车</div>
+<div class="hud" id="topRight">
+  <div id="stars"></div>
+  <div id="money">$00000100</div>
+  <div id="clock">☀️ 17:30</div>
+</div>
+<div class="hud" id="minimapWrap"><canvas id="minimap" width="264" height="264"></canvas></div>
+<div class="hud" id="speedo"><span id="speedNum">0</span><div id="speedUnit">km/h</div></div>
+
+<div id="joyBase"><div id="joyKnob"></div></div>
+<div class="btns">
+  <div class="btnRow">
+    <button class="ctl" id="btnBrake">刹车</button>
+    <button class="ctl" id="btnGas">油门</button>
+  </div>
+  <div class="btnRow">
+    <button class="ctl" id="btnRun">奔跑</button>
+    <button class="ctl" id="btnAction">上车</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   洛圣都小城 —— 一个能在浏览器里玩的 3D 开放世界小游戏
+   灵感来自 GTA5：自由走动、上车驾驶、城市街道、小地图、通缉星
+   操作：手机用左下摇杆 + 右下按钮；电脑用 WASD + E 上车
+   ============================================================ */
+
+const WORLD = 420;          // 城市边长（米）
+const BLOCK = 60;           // 一个街区的大小
+const ROAD_W = 16;          // 马路宽度
+const colliders = [];       // 建筑碰撞盒子
+let money = 100, stars = 0, starTimer = 0;
+let driving = null;         // 正在开的车，null 表示步行
+let camYaw = Math.PI, camPitch = 0.32;
+const keys = {};
+const joy = { x: 0, y: 0, active: false };
+const touchBtn = { gas:false, brake:false, run:false };
+
+/* ---------- 渲染器 / 场景 / 相机 ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.domElement.className = "webgl";
+document.getElementById("game").appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ec9e8);
+scene.fog = new THREE.Fog(0xa8cbe4, 180, 520);
+
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 900);
+
+/* 夕阳：暖色阳光 + 天空环境光，营造 GTA5 黄昏的感觉 */
+const sun = new THREE.DirectionalLight(0xffe3b3, 1.9);
+sun.position.set(-120, 140, -80);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -90; sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90;
+sun.shadow.camera.far = 420;
+scene.add(sun); scene.add(sun.target);
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x6b7a5a, 0.75));
+
+/* 太阳本体 + 云朵 */
+const sunBall = new THREE.Mesh(new THREE.SphereGeometry(14, 20, 20),
+  new THREE.MeshBasicMaterial({ color:0xfff2c0, fog:false }));
+sunBall.position.set(-420, 260, -300); scene.add(sunBall);
+const cloudMat = new THREE.MeshLambertMaterial({ color:0xffffff, transparent:true, opacity:0.85 });
+for (let i=0;i<26;i++){
+  const cloud = new THREE.Group();
+  for (let j=0;j<4;j++){
+    const s = new THREE.Mesh(new THREE.SphereGeometry(6+Math.random()*8, 10, 8), cloudMat);
+    s.position.set(j*9-14, Math.random()*3, Math.random()*6-3);
+    s.scale.y = 0.45; cloud.add(s);
+  }
+  cloud.position.set((Math.random()-0.5)*800, 95+Math.random()*45, (Math.random()-0.5)*800);
+  scene.add(cloud);
+}
+
+/* ---------- 用画布生成贴图（窗户、马路） ---------- */
+function buildingTexture(base, litRatio){
+  const c = document.createElement("canvas"); c.width = 128; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = base; g.fillRect(0,0,128,256);
+  for (let y=10; y<246; y+=22){
+    for (let x=10; x<118; x+=22){
+      const lit = Math.random() < litRatio;
+      g.fillStyle = lit ? "#ffd98a" : "rgba(30,45,70,0.9)";
+      g.fillRect(x, y, 14, 15);
+      g.fillStyle = "rgba(255,255,255,0.18)";
+      g.fillRect(x, y, 14, 4);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+function roadTexture(){
+  const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+  const g = c.getContext("2d");
+  g.fillStyle = "#33373d"; g.fillRect(0,0,128,128);
+  for (let i=0;i<500;i++){ // 沥青噪点
+    g.fillStyle = Math.random()<0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.16)";
+    g.fillRect(Math.random()*128, Math.random()*128, 2, 2);
+  }
+  g.fillStyle = "#f5f2e4";
+  g.fillRect(61, 6, 6, 44);           // 车道虚线
+  g.fillStyle = "rgba(245,242,228,0.85)";
+  g.fillRect(3, 0, 4, 128); g.fillRect(121, 0, 4, 128); // 边线
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+
+/* ---------- 地面、马路、人行道 ---------- */
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD+240, WORLD+240),
+  new THREE.MeshLambertMaterial({ color:0x7fae5f }));
+ground.rotation.x = -Math.PI/2; ground.position.y = -0.05;
+ground.receiveShadow = true; scene.add(ground);
+
+const roadTex = roadTexture();
+const roadMat = new THREE.MeshLambertMaterial({ map:roadTex });
+const walkMat = new THREE.MeshLambertMaterial({ color:0xb9bcc0 });
+const roadPositions = [];
+for (let p=-WORLD/2; p<=WORLD/2; p+=BLOCK) roadPositions.push(p);
+
+roadPositions.forEach(p => {
+  // 竖向马路（沿 Z 方向）
+  const rv = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, WORLD), roadMat.clone());
+  rv.material.map = roadTex.clone();
+  rv.material.map.repeat.set(1, WORLD/16);
+  rv.material.map.needsUpdate = true;
+  rv.rotation.x = -Math.PI/2; rv.position.set(p, 0.01, 0);
+  rv.receiveShadow = true; scene.add(rv);
+  // 横向马路（沿 X 方向）
+  const rh = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, ROAD_W), roadMat.clone());
+  rh.material.map = roadTex.clone();
+  rh.material.map.repeat.set(WORLD/16, 1);
+  rh.material.map.rotation = Math.PI/2;
+  rh.material.map.center.set(0.5,0.5);
+  rh.material.map.needsUpdate = true;
+  rh.rotation.x = -Math.PI/2; rh.position.set(0, 0.012, p);
+  rh.receiveShadow = true; scene.add(rh);
+  // 人行道
+  [-1,1].forEach(s => {
+    const w1 = new THREE.Mesh(new THREE.BoxGeometry(3, 0.22, WORLD), walkMat);
+    w1.position.set(p + s*(ROAD_W/2+1.5), 0.11, 0); w1.receiveShadow = true; scene.add(w1);
+    const w2 = new THREE.Mesh(new THREE.BoxGeometry(WORLD, 0.22, 3), walkMat);
+    w2.position.set(0, 0.11, p + s*(ROAD_W/2+1.5)); w2.receiveShadow = true; scene.add(w2);
+  });
+});
+/* ---------- 建筑 ---------- */
+const buildingColors = ["#c9b8a3","#a8b6c4","#d6c6ae","#9fb0a8","#c4a9a0","#b5c2d6","#e0d4bd","#8fa3b8"];
+const buildingMats = buildingColors.map(c =>
+  new THREE.MeshLambertMaterial({ map: buildingTexture(c, 0.22) }));
+const roofMat = new THREE.MeshLambertMaterial({ color:0x5a5f66 });
+
+function addBuilding(x, z, w, d, h){
+  const mat = buildingMats[Math.floor(Math.random()*buildingMats.length)];
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+    [mat, mat, roofMat, roofMat, mat, mat]);
+  mesh.position.set(x, h/2, z);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  scene.add(mesh);
+  colliders.push({ minX:x-w/2, maxX:x+w/2, minZ:z-d/2, maxZ:z+d/2 });
+  // 屋顶小水箱 / 空调箱，增加细节
+  if (Math.random() < 0.6){
+    const box = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 3),
+      new THREE.MeshLambertMaterial({ color:0x9aa0a8 }));
+    box.position.set(x+(Math.random()-0.5)*w*0.5, h+1, z+(Math.random()-0.5)*d*0.5);
+    box.castShadow = true; scene.add(box);
+  }
+}
+
+/* 在每个街区里放 1~4 栋楼，市中心更高 */
+for (let bx=-WORLD/2+BLOCK/2; bx<WORLD/2; bx+=BLOCK){
+  for (let bz=-WORLD/2+BLOCK/2; bz<WORLD/2; bz+=BLOCK){
+    const centerDist = Math.hypot(bx, bz);
+    const tall = Math.max(0, 1 - centerDist/(WORLD*0.62));
+    const inner = BLOCK - ROAD_W - 8; // 街区内部可用宽度
+    if (Math.random() < 0.3){
+      // 一栋大楼占满街区
+      addBuilding(bx, bz, inner*0.82, inner*0.82, 18 + tall*70 + Math.random()*22);
+    } else {
+      // 四栋小楼
+      const q = inner/4;
+      [[-q,-q],[q,-q],[-q,q],[q,q]].forEach(([ox,oz]) => {
+        if (Math.random() < 0.12) return; // 偶尔留个空地
+        addBuilding(bx+ox, bz+oz, inner*0.4, inner*0.4,
+          10 + tall*42 + Math.random()*20);
+      });
+    }
+  }
+}
+
+/* ---------- 棕榈树和路灯（洛圣都的味道） ---------- */
+const trunkMat = new THREE.MeshLambertMaterial({ color:0x8a6b4a });
+const leafMat = new THREE.MeshLambertMaterial({ color:0x3f9142 });
+function addPalm(x, z){
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 7, 6), trunkMat);
+  trunk.position.y = 3.5; trunk.castShadow = true; g.add(trunk);
+  for (let i=0;i<7;i++){
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.5, 4.4, 4), leafMat);
+    const a = i/7 * Math.PI*2;
+    leaf.position.set(Math.cos(a)*1.7, 7.3, Math.sin(a)*1.7);
+    leaf.rotation.z = Math.cos(a)*1.15;
+    leaf.rotation.x = -Math.sin(a)*1.15;
+    leaf.castShadow = true; g.add(leaf);
+  }
+  g.position.set(x, 0, z);
+  g.rotation.y = Math.random()*Math.PI*2;
+  scene.add(g);
+}
+const poleMat = new THREE.MeshLambertMaterial({ color:0x444a52 });
+const lampMat = new THREE.MeshBasicMaterial({ color:0xfff3c4 });
+function addLamp(x, z){
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 6, 6), poleMat);
+  pole.position.set(x, 3, z); pole.castShadow = true; scene.add(pole);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), lampMat);
+  bulb.position.set(x, 6.05, z); scene.add(bulb);
+}
+roadPositions.forEach(p => {
+  for (let q=-WORLD/2+18; q<WORLD/2; q+=36){
+    if (Math.random()<0.75) addPalm(p+ROAD_W/2+2.6, q+Math.random()*8);
+    if (Math.random()<0.6) addLamp(p-ROAD_W/2-1.2, q+18);
+    if (Math.random()<0.5) addPalm(q+Math.random()*8, p-ROAD_W/2-2.6);
+  }
+});
+
+/* ---------- 汽车模型 ---------- */
+const carColors = [0xd23b3b,0x2b6fd2,0xf2c230,0xeeeeee,0x22262b,0x3fae6a,0xff7a2f,0x8a4fd2,0x27b8c4];
+function makeCar(color){
+  const car = new THREE.Group();
+  const paint = new THREE.MeshPhongMaterial({ color, shininess:90, specular:0x99aacc });
+  const glass = new THREE.MeshPhongMaterial({ color:0x18222e, shininess:120 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.62, 4.5), paint);
+  body.position.y = 0.55; body.castShadow = true; car.add(body);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 0.9), paint);
+  nose.position.set(0, 0.45, 2.45); nose.castShadow = true; car.add(nose);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.58, 2.1), glass);
+  cabin.position.set(0, 1.12, -0.25); cabin.castShadow = true; car.add(cabin);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.9), paint);
+  roof.position.set(0, 1.45, -0.25); roof.castShadow = true; car.add(roof);
+  // 车灯
+  [-0.65, 0.65].forEach(x => {
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08),
+      new THREE.MeshBasicMaterial({ color:0xfff6cc }));
+    head.position.set(x, 0.58, 2.92); car.add(head);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.08),
+      new THREE.MeshBasicMaterial({ color:0xff3344 }));
+    tail.position.set(x, 0.62, -2.28); car.add(tail);
+  });
+  // 车轮
+  const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.3, 14);
+  const wheelMat = new THREE.MeshLambertMaterial({ color:0x15181c });
+  const hubMat = new THREE.MeshLambertMaterial({ color:0xc8ccd2 });
+  car.userData.wheels = [];
+  [[-0.95,1.55],[0.95,1.55],[-0.95,-1.55],[0.95,-1.55]].forEach(([x,z]) => {
+    const w = new THREE.Group();
+    const tire = new THREE.Mesh(wheelGeo, wheelMat);
+    tire.rotation.z = Math.PI/2; tire.castShadow = true; w.add(tire);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,0.32,10), hubMat);
+    hub.rotation.z = Math.PI/2; w.add(hub);
+    w.position.set(x, 0.38, z);
+    car.add(w); car.userData.wheels.push(w);
+  });
+  car.userData.speed = 0;
+  car.userData.steer = 0;
+  return car;
+}
+
+/* 路边停的车（可以上）+ 路上跑的车流 */
+const cars = [];
+function placeCarOnRoad(car, moving){
+  const vertical = Math.random() < 0.5;
+  const road = roadPositions[Math.floor(Math.random()*roadPositions.length)];
+  const along = (Math.random()-0.5) * (WORLD-30);
+  const lane = moving ? (Math.random()<0.5 ? -3.6 : 3.6) : (Math.random()<0.5 ? -6.2 : 6.2);
+  if (vertical){
+    car.position.set(road + lane, 0, along);
+    car.rotation.y = lane < 0 ? 0 : Math.PI;
+    car.userData.axis = "z"; car.userData.dir = lane < 0 ? 1 : -1;
+  } else {
+    car.position.set(along, 0, road + lane);
+    car.rotation.y = lane < 0 ? Math.PI/2 : -Math.PI/2;
+    car.userData.axis = "x"; car.userData.dir = lane < 0 ? 1 : -1;
+  }
+  car.userData.moving = moving;
+  car.userData.speed = moving ? 9 + Math.random()*6 : 0;
+}
+for (let i=0;i<16;i++){
+  const car = makeCar(carColors[i % carColors.length]);
+  placeCarOnRoad(car, false);
+  scene.add(car); cars.push(car);
+}
+for (let i=0;i<14;i++){
+  const car = makeCar(carColors[Math.floor(Math.random()*carColors.length)]);
+  placeCarOnRoad(car, true);
+  scene.add(car); cars.push(car);
+}
+/* 玩家出生点旁边保证有一辆车 */
+const starterCar = makeCar(0xd23b3b);
+starterCar.position.set(6.2, 0, 8); starterCar.rotation.y = Math.PI;
+starterCar.userData.moving = false; starterCar.userData.speed = 0;
+scene.add(starterCar); cars.push(starterCar);
+
+/* ---------- 人物模型 ---------- */
+function makePerson(shirt, pants, skin){
+  const p = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.34),
+    new THREE.MeshLambertMaterial({ color:shirt }));
+  torso.position.y = 1.12; torso.castShadow = true; p.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 12),
+    new THREE.MeshLambertMaterial({ color:skin }));
+  head.position.y = 1.82; head.castShadow = true; p.add(head);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.3, 0.16, 12),
+    new THREE.MeshLambertMaterial({ color:0x24344f }));
+  cap.position.y = 2.02; p.add(cap);
+  p.userData.limbs = [];
+  [[-0.42,1.32,shirt],[0.42,1.32,shirt],[-0.18,0.72,pants],[0.18,0.72,pants]].forEach(([x,y,c]) => {
+    const limb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.72, 0.22),
+      new THREE.MeshLambertMaterial({ color:c }));
+    limb.geometry.translate(0, -0.32, 0); // 绕肩/髋摆动
+    limb.position.set(x, y, 0); limb.castShadow = true;
+    p.add(limb); p.userData.limbs.push(limb);
+  });
+  return p;
+}
+const player = makePerson(0x2b6fd2, 0x2a2f38, 0xe8b48c);
+player.position.set(0, 0, 14);
+scene.add(player);
+let walkPhase = 0;
+
+/* 路人 */
+const peds = [];
+const pedColors = [0xe74c3c,0xf39c12,0x9b59b6,0x1abc9c,0xecf0f1,0xfd79a8];
+for (let i=0;i<18;i++){
+  const ped = makePerson(pedColors[i%pedColors.length], 0x3a4150, 0xe8b48c);
+  const road = roadPositions[Math.floor(Math.random()*roadPositions.length)];
+  ped.position.set(road + (Math.random()<0.5?-9.5:9.5), 0, (Math.random()-0.5)*(WORLD-40));
+  ped.userData.dir = Math.random()<0.5 ? 1 : -1;
+  ped.userData.speed = 1.2 + Math.random();
+  ped.userData.phase = Math.random()*6;
+  scene.add(ped); peds.push(ped);
+}
+
+/* ---------- 散落的现金，捡到加钱 ---------- */
+const cashPickups = [];
+const cashMat = new THREE.MeshBasicMaterial({ color:0x51e07a });
+for (let i=0;i<24;i++){
+  const cash = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.55), cashMat);
+  const road = roadPositions[Math.floor(Math.random()*roadPositions.length)];
+  if (Math.random()<0.5) cash.position.set(road+(Math.random()-0.5)*10, 0.7, (Math.random()-0.5)*(WORLD-30));
+  else cash.position.set((Math.random()-0.5)*(WORLD-30), 0.7, road+(Math.random()-0.5)*10);
+  scene.add(cash); cashPickups.push(cash);
+}
+/* ---------- 输入：键盘 / 摇杆 / 按钮 / 拖动视角 ---------- */
+addEventListener("keydown", e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase() === "e") toggleCar();
+});
+addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+const joyBase = document.getElementById("joyBase");
+const joyKnob = document.getElementById("joyKnob");
+function joyMove(e){
+  const r = joyBase.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width/2);
+  let dy = e.clientY - (r.top + r.height/2);
+  const len = Math.hypot(dx, dy), max = r.width/2 - 8;
+  if (len > max){ dx *= max/len; dy *= max/len; }
+  joy.x = dx/max; joy.y = dy/max;
+  joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+}
+joyBase.addEventListener("pointerdown", e => { joy.active = true; joyBase.setPointerCapture(e.pointerId); joyMove(e); });
+joyBase.addEventListener("pointermove", e => { if (joy.active) joyMove(e); });
+["pointerup","pointercancel"].forEach(ev => joyBase.addEventListener(ev, () => {
+  joy.active = false; joy.x = joy.y = 0;
+  joyKnob.style.transform = "translate(-50%,-50%)";
+}));
+
+function bindHold(id, prop){
+  const el = document.getElementById(id);
+  el.addEventListener("pointerdown", e => { e.preventDefault(); touchBtn[prop] = true; });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev =>
+    el.addEventListener(ev, () => touchBtn[prop] = false));
+}
+bindHold("btnGas", "gas"); bindHold("btnBrake", "brake"); bindHold("btnRun", "run");
+document.getElementById("btnAction").addEventListener("click", toggleCar);
+
+/* 拖动屏幕转动视角 */
+let dragging = null;
+renderer.domElement.addEventListener("pointerdown", e => dragging = { x:e.clientX, y:e.clientY });
+addEventListener("pointermove", e => {
+  if (!dragging) return;
+  camYaw -= (e.clientX - dragging.x) * 0.005;
+  camPitch = Math.max(0.08, Math.min(1.1, camPitch + (e.clientY - dragging.y) * 0.004));
+  dragging = { x:e.clientX, y:e.clientY };
+});
+addEventListener("pointerup", () => dragging = null);
+
+/* ---------- 上车 / 下车 ---------- */
+const tipEl = document.getElementById("tip");
+const actionBtn = document.getElementById("btnAction");
+const speedoEl = document.getElementById("speedo");
+function nearestCar(){
+  let best = null, bestD = 5;
+  cars.forEach(car => {
+    const d = car.position.distanceTo(player.position);
+    if (d < bestD){ bestD = d; best = car; }
+  });
+  return best;
+}
+function toggleCar(){
+  if (driving){
+    // 下车：把人放到车旁边
+    const side = new THREE.Vector3(2.2, 0, 0).applyAxisAngle(new THREE.Vector3(0,1,0), driving.rotation.y);
+    player.position.copy(driving.position).add(side);
+    player.position.y = 0;
+    player.visible = true;
+    driving.userData.moving = false;
+    driving.userData.speed = 0;
+    driving = null;
+    actionBtn.textContent = "上车";
+    speedoEl.style.display = "none";
+    tipEl.textContent = "自由探索吧，走到车旁可以上车";
+  } else {
+    const car = nearestCar();
+    if (!car){ tipEl.textContent = "附近没有车，走近一辆车再点上车"; return; }
+    driving = car;
+    car.userData.moving = false;
+    player.visible = false;
+    camYaw = car.rotation.y + Math.PI;
+    actionBtn.textContent = "下车";
+    speedoEl.style.display = "block";
+    tipEl.textContent = "油门/刹车 + 摇杆转向，撞到车会涨通缉星！";
+  }
+}
+
+/* ---------- 碰撞：圆形 vs 建筑盒子 ---------- */
+function collideBuildings(pos, radius){
+  colliders.forEach(b => {
+    const cx = Math.max(b.minX, Math.min(pos.x, b.maxX));
+    const cz = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+    const dx = pos.x - cx, dz = pos.z - cz;
+    const d2 = dx*dx + dz*dz;
+    if (d2 < radius*radius){
+      if (d2 > 0.0001){
+        const d = Math.sqrt(d2);
+        pos.x = cx + dx/d*radius;
+        pos.z = cz + dz/d*radius;
+      } else {
+        pos.x = b.maxX + radius;
+      }
+    }
+  });
+  const limit = WORLD/2 + 30;
+  pos.x = Math.max(-limit, Math.min(limit, pos.x));
+  pos.z = Math.max(-limit, Math.min(limit, pos.z));
+}
+
+/* ---------- HUD ---------- */
+const moneyEl = document.getElementById("money");
+const starsEl = document.getElementById("stars");
+const speedNumEl = document.getElementById("speedNum");
+function updateHud(){
+  moneyEl.textContent = "$" + String(money).padStart(8, "0");
+  starsEl.textContent = stars > 0 ? "★".repeat(stars) + "☆".repeat(5-stars) : "";
+}
+updateHud();
+
+/* ---------- 小地图 ---------- */
+const minimap = document.getElementById("minimap").getContext("2d");
+function drawMinimap(){
+  const S = 264, scale = S / 340;
+  const focus = driving ? driving.position : player.position;
+  minimap.fillStyle = "#3d5a41"; minimap.fillRect(0,0,S,S);
+  minimap.fillStyle = "#596068";
+  roadPositions.forEach(p => {
+    const x = S/2 + (p - focus.x)*scale;
+    const y = S/2 + (p - focus.z)*scale;
+    minimap.fillRect(x - ROAD_W*scale/2, 0, ROAD_W*scale, S);
+    minimap.fillRect(0, y - ROAD_W*scale/2, S, ROAD_W*scale);
+  });
+  minimap.fillStyle = "#ffd866";
+  cars.forEach(car => {
+    const x = S/2 + (car.position.x - focus.x)*scale;
+    const y = S/2 + (car.position.z - focus.z)*scale;
+    if (x>0 && x<S && y>0 && y<S) minimap.fillRect(x-2.5, y-2.5, 5, 5);
+  });
+  minimap.fillStyle = "#51e07a";
+  cashPickups.forEach(c => {
+    if (!c.visible) return;
+    const x = S/2 + (c.position.x - focus.x)*scale;
+    const y = S/2 + (c.position.z - focus.z)*scale;
+    if (x>0 && x<S && y>0 && y<S){ minimap.beginPath(); minimap.arc(x,y,3,0,7); minimap.fill(); }
+  });
+  // 玩家箭头
+  const heading = driving ? driving.rotation.y : player.rotation.y;
+  minimap.save();
+  minimap.translate(S/2, S/2);
+  minimap.rotate(-heading + Math.PI);
+  minimap.fillStyle = "#fff";
+  minimap.strokeStyle = "#222"; minimap.lineWidth = 2;
+  minimap.beginPath();
+  minimap.moveTo(0, -11); minimap.lineTo(7, 8); minimap.lineTo(0, 4); minimap.lineTo(-7, 8);
+  minimap.closePath(); minimap.fill(); minimap.stroke();
+  minimap.restore();
+  minimap.fillStyle = "#fff";
+  minimap.font = "bold 20px sans-serif";
+  minimap.fillText("N", S/2-7, 24);
+}
+/* ---------- 主循环 ---------- */
+const clock = new THREE.Clock();
+let elapsed = 0;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt;
+
+  /* 输入方向（相对相机） */
+  let ix = joy.x, iy = joy.y;
+  if (keys["a"] || keys["arrowleft"]) ix -= 1;
+  if (keys["d"] || keys["arrowright"]) ix += 1;
+  if (keys["w"] || keys["arrowup"]) iy -= 1;
+  if (keys["s"] || keys["arrowdown"]) iy += 1;
+  const inputLen = Math.min(1, Math.hypot(ix, iy));
+
+  if (!driving){
+    /* ----- 步行 ----- */
+    if (inputLen > 0.12){
+      const run = touchBtn.run || keys["shift"];
+      const speed = (run ? 9.5 : 5.2) * inputLen;
+      const moveAngle = camYaw + Math.atan2(ix, -iy) + Math.PI;
+      player.position.x += Math.sin(moveAngle) * speed * dt;
+      player.position.z += Math.cos(moveAngle) * speed * dt;
+      // 人物朝向平滑转过去
+      let diff = moveAngle - player.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI*2;
+      while (diff < -Math.PI) diff += Math.PI*2;
+      player.rotation.y += diff * Math.min(1, dt*12);
+      walkPhase += dt * (run ? 13 : 9);
+    }
+    const swing = inputLen > 0.12 ? Math.sin(walkPhase) * 0.65 : 0;
+    const limbs = player.userData.limbs;
+    limbs[0].rotation.x = swing; limbs[1].rotation.x = -swing;
+    limbs[2].rotation.x = -swing; limbs[3].rotation.x = swing;
+    collideBuildings(player.position, 0.55);
+    if (nearestCar()) tipEl.textContent = "点绿色「上车」按钮开这辆车";
+  } else {
+    /* ----- 驾驶 ----- */
+    const car = driving;
+    const gas = touchBtn.gas || keys["w"] || keys["arrowup"] || joy.y < -0.35;
+    const brake = touchBtn.brake || keys["s"] || keys["arrowdown"] || joy.y > 0.45;
+    let steerInput = 0;
+    if (keys["a"] || keys["arrowleft"]) steerInput += 1;
+    if (keys["d"] || keys["arrowright"]) steerInput -= 1;
+    steerInput -= joy.x;
+    steerInput = Math.max(-1, Math.min(1, steerInput));
+
+    if (gas) car.userData.speed += 17 * dt;
+    else if (brake) car.userData.speed -= (car.userData.speed > 0.5 ? 30 : 11) * dt;
+    else car.userData.speed -= car.userData.speed * 0.55 * dt; // 松油门滑行
+    if (keys[" "]) car.userData.speed -= car.userData.speed * 2.4 * dt; // 手刹
+    car.userData.speed = Math.max(-13, Math.min(42, car.userData.speed));
+
+    const steerAmount = steerInput * 0.55 *
+      Math.min(1, Math.abs(car.userData.speed)/9) * Math.sign(car.userData.speed || 1);
+    car.rotation.y += steerAmount * dt * 1.9;
+    car.userData.steer += (steerInput*0.5 - car.userData.steer) * dt*8;
+
+    const oldX = car.position.x, oldZ = car.position.z;
+    car.position.x += Math.sin(car.rotation.y) * car.userData.speed * dt;
+    car.position.z += Math.cos(car.rotation.y) * car.userData.speed * dt;
+    collideBuildings(car.position, 1.7);
+    if (Math.hypot(car.position.x-oldX, car.position.z-oldZ) < Math.abs(car.userData.speed)*dt*0.35
+        && Math.abs(car.userData.speed) > 6){
+      car.userData.speed *= 0.35; // 撞墙减速
+    }
+    // 车轮转动 + 前轮转向
+    car.userData.wheels.forEach((w, i) => {
+      w.rotation.x += car.userData.speed * dt / 0.38;
+      if (i < 2) w.rotation.y = car.userData.steer;
+    });
+    player.position.copy(car.position);
+    speedNumEl.textContent = Math.round(Math.abs(car.userData.speed) * 3.6);
+    // 开车时相机慢慢转到车后方
+    if (Math.abs(car.userData.speed) > 4 && !dragging){
+      let target = car.rotation.y + Math.PI;
+      let diff = target - camYaw;
+      while (diff > Math.PI) diff -= Math.PI*2;
+      while (diff < -Math.PI) diff += Math.PI*2;
+      camYaw += diff * dt * 1.6;
+    }
+    // 撞到其他车：涨通缉星
+    cars.forEach(other => {
+      if (other === car) return;
+      if (other.position.distanceTo(car.position) < 3.4 && Math.abs(car.userData.speed) > 7){
+        if (stars < 5){ stars++; updateHud(); }
+        starTimer = 0;
+        car.userData.speed *= 0.45;
+        tipEl.textContent = "💥 撞车了！警察注意到你了";
+      }
+    });
+  }
+
+  /* 车流 */
+  cars.forEach(car => {
+    if (!car.userData.moving || car === driving) return;
+    if (car.userData.axis === "z") car.position.z += car.userData.dir * car.userData.speed * dt;
+    else car.position.x += car.userData.dir * car.userData.speed * dt;
+    car.userData.wheels.forEach(w => w.rotation.x += car.userData.speed * dt / 0.38);
+    const lim = WORLD/2 + 24;
+    if (Math.abs(car.position.x) > lim || Math.abs(car.position.z) > lim)
+      placeCarOnRoad(car, true);
+  });
+
+  /* 路人散步 */
+  peds.forEach(ped => {
+    ped.position.z += ped.userData.dir * ped.userData.speed * dt;
+    ped.rotation.y = ped.userData.dir > 0 ? 0 : Math.PI;
+    ped.userData.phase += dt * 8;
+    const s = Math.sin(ped.userData.phase) * 0.5;
+    const l = ped.userData.limbs;
+    l[0].rotation.x = s; l[1].rotation.x = -s; l[2].rotation.x = -s; l[3].rotation.x = s;
+    if (Math.abs(ped.position.z) > WORLD/2) ped.userData.dir *= -1;
+  });
+
+  /* 现金旋转 + 拾取 */
+  const focusPos = driving ? driving.position : player.position;
+  cashPickups.forEach(cash => {
+    if (!cash.visible) return;
+    cash.rotation.y += dt * 2.4;
+    cash.position.y = 0.7 + Math.sin(elapsed*3 + cash.position.x) * 0.18;
+    if (cash.position.distanceTo(focusPos) < 2.4){
+      cash.visible = false;
+      money += 100; updateHud();
+      tipEl.textContent = "💵 捡到 $100！";
+      setTimeout(() => cash.visible = true, 20000);
+    }
+  });
+
+  /* 通缉星慢慢消退 */
+  if (stars > 0){
+    starTimer += dt;
+    if (starTimer > 18){ stars--; starTimer = 0; updateHud(); }
+  }
+
+  /* 相机跟随 */
+  const dist = driving ? 13.5 : 9;
+  const height = dist * Math.sin(camPitch) + 1.6;
+  const back = dist * Math.cos(camPitch);
+  const camTarget = new THREE.Vector3(
+    focusPos.x + Math.sin(camYaw) * back,
+    height,
+    focusPos.z + Math.cos(camYaw) * back
+  );
+  camera.position.lerp(camTarget, Math.min(1, dt*7));
+  camera.lookAt(focusPos.x, focusPos.y + 1.7, focusPos.z);
+
+  /* 阳光阴影跟着玩家走，影子才清晰 */
+  sun.position.set(focusPos.x - 120, 140, focusPos.z - 80);
+  sun.target.position.copy(focusPos);
+
+  drawMinimap();
+  renderer.render(scene, camera);
+}
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+camera.position.set(0, 7, 26);
+animate();
+document.getElementById("loading").style.display = "none";
+</script>
+</body>
+</html>

@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>忍者格斗场</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100dvh; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:8px; padding:10px; color:#fff; overflow:hidden;
+    background:radial-gradient(circle at 50% 0%, #31456e, #10182c 65%);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; touch-action:none; }
+  h1 { margin:0; font-size:24px; letter-spacing:2px; }
+  h1 small { font-size:12px; color:#ffb35c; letter-spacing:0; }
+  canvas { width:min(97vw, 860px); aspect-ratio:16/9; border-radius:14px;
+    border:3px solid rgba(255,255,255,.28); box-shadow:0 14px 40px rgba(0,0,0,.5);
+    background:#1b2a4a; touch-action:none; }
+  #message { margin:0; min-height:22px; font-size:15px; color:#ffe1a8; text-align:center; }
+  .controls { width:min(97vw,860px); display:flex; justify-content:space-between; align-items:flex-end; }
+  .pad, .skills { display:flex; gap:9px; align-items:flex-end; }
+  button { border:2px solid rgba(255,255,255,.55); color:#fff; font-weight:800;
+    background:rgba(20,32,58,.72); border-radius:50%; width:58px; height:58px; font-size:13px; }
+  button:active { transform:scale(.94); background:rgba(255,150,50,.85); }
+  #btnAtk { width:78px; height:78px; background:rgba(226,84,32,.82); font-size:17px; }
+  #btnUlt { background:rgba(124,58,237,.82); }
+  #startButton { width:auto; height:auto; border-radius:999px; padding:10px 26px;
+    background:#e25420; border:0; font-size:16px; }
+  .tip { margin:0; font-size:12px; color:#aebbd6; text-align:center; }
+</style>
+</head>
+<body>
+<h1>🥷 忍者格斗场 <small>横版对决</small></h1>
+<canvas id="game" width="960" height="540"></canvas>
+<p id="message">点「开始对决」，打败对面的忍者！</p>
+<div class="controls">
+  <div class="pad">
+    <button id="btnLeft">◀</button>
+    <button id="btnRight">▶</button>
+    <button id="btnJump">跳</button>
+  </div>
+  <button id="startButton">开始对决</button>
+  <div class="skills">
+    <button id="btnClone">分身</button>
+    <button id="btnSub">替身</button>
+    <button id="btnUlt">奥义</button>
+    <button id="btnAtk">攻击</button>
+  </div>
+</div>
+<p class="tip">电脑：A/D 移动，W 跳，J 攻击，K 分身，L 替身，U 奥义（查克拉满时）</p>
+
+<script>
+"use strict";
+/* ============================================================
+   忍者格斗场 —— 横版忍者对决小游戏
+   玩法灵感：移动、连击、技能、奥义、查克拉、替身术
+   ============================================================ */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const message = document.getElementById("message");
+const W = canvas.width, H = canvas.height;
+const GROUND = 462;
+const keys = {};
+const hold = { left:false, right:false };
+
+let player, enemy, projectiles, particles, clones, floaters;
+let playing = false, frame = 0, shake = 0, slowmo = 0;
+let combo = 0, comboTimer = 0, wins = 0, losses = 0;
+let banner = "", bannerTimer = 0;
+
+/* ---------- 音效（浏览器合成，不用音频文件） ---------- */
+let audioCtx = null;
+function initAudio(){
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+}
+function tone(f1, f2, dur, vol, type){
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  const now = audioCtx.currentTime;
+  o.type = type || "square";
+  o.frequency.setValueAtTime(f1, now);
+  o.frequency.exponentialRampToValueAtTime(Math.max(f2,1), now+dur);
+  g.gain.setValueAtTime(vol, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now+dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(now); o.stop(now+dur);
+}
+const sfx = {
+  hit:  () => tone(220, 70, 0.12, 0.12, "sawtooth"),
+  swing:() => tone(700, 180, 0.09, 0.035, "triangle"),
+  jump: () => tone(300, 620, 0.14, 0.05),
+  boom: () => { tone(160, 35, 0.5, 0.2, "sawtooth"); tone(900, 120, 0.35, 0.08); },
+  poof: () => tone(500, 90, 0.22, 0.08, "triangle"),
+  ult:  () => { tone(180, 980, 0.45, 0.1, "sawtooth"); }
+};
+
+/* ---------- 忍者 ---------- */
+function makeNinja(x, facing, colors, name){
+  return {
+    x, y:GROUND, vx:0, vy:0, facing, name, colors,
+    hp:100, chakra:35, state:"idle", stateTime:0,
+    attackCooldown:0, hurtTime:0, aiTimer:0, aiPlan:"approach",
+    comboStep:0, onGround:true, ultUsed:false
+  };
+}
+function resetGame(){
+  player = makeNinja(240, 1,
+    { hair:"#f7c948", cloth:"#f97316", dark:"#1e3a8a", skin:"#f2c49b", band:"#2563eb" }, "你");
+  enemy = makeNinja(720, -1,
+    { hair:"#232733", cloth:"#334155", dark:"#111827", skin:"#eec39f", band:"#dc2626" }, "暗影忍者");
+  projectiles = []; particles = []; clones = []; floaters = [];
+  combo = 0; comboTimer = 0; frame = 0; shake = 0;
+  banner = "战斗开始！"; bannerTimer = 80;
+}
+resetGame();
+
+function burst(x, y, color, n, speed){
+  for (let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2, s = (0.4+Math.random())*(speed||5);
+    particles.push({ x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s-2,
+      life:26+Math.random()*22, color, size:2+Math.random()*4 });
+  }
+}
+function floater(x, y, text, color){
+  floaters.push({ x, y, text, color:color||"#fff", life:46 });
+}
+
+function hurt(target, attacker, dmg, knock){
+  if (target.hp <= 0) return;
+  const blocking = target.state === "block" && target.onGround;
+  if (blocking){
+    dmg = Math.ceil(dmg * 0.18); knock *= 0.3;
+    floater(target.x, target.y-150, "格挡", "#93c5fd");
+    burst(target.x - target.facing*24, target.y-95, "#93c5fd", 8, 4);
+  }
+  target.hp = Math.max(0, target.hp - dmg);
+  target.vx = attacker.facing * knock;
+  target.hurtTime = 13;
+  if (!blocking) target.state = "hurt", target.stateTime = 0;
+  attacker.chakra = Math.min(100, attacker.chakra + 7);
+  target.chakra = Math.min(100, target.chakra + 5);
+  burst(target.x, target.y-95, "#ffd166", 12, 6);
+  floater(target.x, target.y-165, "-" + dmg, blocking ? "#bfdbfe" : "#fff");
+  sfx.hit();
+  if (attacker === player){
+    combo++; comboTimer = 95;
+  }
+  if (target.hp <= 0) endRound(attacker);
+}
+
+function meleeAttack(n, foe){
+  if (!playing || n.attackCooldown > 0 || n.hp <= 0) return;
+  n.attackCooldown = 21;
+  n.comboStep = (n.comboStep + 1) % 3;
+  n.state = "attack"; n.stateTime = 0;
+  sfx.swing();
+  const reach = 92;
+  const dx = foe.x - n.x;
+  if (Math.abs(dx) < reach && Math.sign(dx) === n.facing && Math.abs(foe.y - n.y) < 105){
+    const dmg = [6, 7, 11][n.comboStep];
+    hurt(foe, n, dmg, n.comboStep === 2 ? 11 : 5);
+    if (n.comboStep === 2) shake = Math.max(shake, 5);
+  }
+}
+
+function useClone(n, foe){
+  if (!playing || n.chakra < 25 || n.hp <= 0) {
+    if (n === player) message.textContent = "查克拉不够！攻击敌人可以积攒查克拉";
+    return;
+  }
+  n.chakra -= 25;
+  n.state = "cast"; n.stateTime = 0;
+  sfx.poof();
+  burst(n.x, n.y-70, "#e5e7eb", 26, 5);
+  clones.push({ x:n.x - n.facing*70, y:GROUND, facing:n.facing,
+    colors:n.colors, life:210, attackTimer:26, owner:n, foe });
+  floater(n.x, n.y-175, "影分身！", "#fde68a");
+}
+
+function useSubstitution(n){
+  if (!playing || n.chakra < 18 || n.hp <= 0) {
+    if (n === player) message.textContent = "替身术需要 18 点查克拉";
+    return;
+  }
+  n.chakra -= 18;
+  burst(n.x, n.y-70, "#d6c7a8", 30, 6);
+  sfx.poof();
+  // 原地留一截木桩，自己闪到对手身后
+  particles.push({ log:true, x:n.x, y:GROUND, vx:0, vy:0, life:70, size:1, color:"#8a5a33" });
+  const foe = n === player ? enemy : player;
+  n.x = Math.max(60, Math.min(W-60, foe.x - foe.facing*95));
+  n.facing = foe.x > n.x ? 1 : -1;
+  n.vx = 0; n.hurtTime = 0;
+  burst(n.x, n.y-70, "#e5e7eb", 22, 5);
+  floater(n.x, n.y-175, "替身术！", "#a7f3d0");
+}
+
+function useUltimate(n, foe){
+  if (!playing || n.hp <= 0) return;
+  if (n.chakra < 100){
+    if (n === player) message.textContent = "奥义需要查克拉全满，继续攻击积攒吧";
+    return;
+  }
+  n.chakra = 0;
+  n.state = "cast"; n.stateTime = 0;
+  banner = n === player ? "螺旋丸！" : "暗影螺旋丸！";
+  bannerTimer = 70; slowmo = 26; shake = 8;
+  sfx.ult();
+  projectiles.push({ x:n.x + n.facing*46, y:n.y-96, vx:n.facing*13.5,
+    owner:n, foe, r:27, life:110 });
+}
+
+function endRound(winner){
+  playing = false;
+  banner = winner === player ? "胜利！" : "败北…";
+  bannerTimer = 999;
+  if (winner === player){ wins++; message.textContent = "🎉 你赢了！点「再来一局」继续挑战"; }
+  else { losses++; message.textContent = "输了也没关系，点「再来一局」再战"; }
+  document.getElementById("startButton").textContent = "再来一局";
+  burst(winner.x, winner.y-110, "#ffd166", 50, 8);
+  sfx.boom();
+}
+/* ---------- 敌人 AI ---------- */
+function updateEnemy(dt){
+  const n = enemy, foe = player;
+  n.aiTimer -= dt;
+  const dx = foe.x - n.x, dist = Math.abs(dx);
+  n.facing = dx > 0 ? 1 : -1;
+  if (n.aiTimer <= 0){
+    n.aiTimer = 34 + Math.random()*42;
+    const r = Math.random();
+    if (n.chakra >= 100 && r < 0.75) n.aiPlan = "ult";
+    else if (dist > 300 && r < 0.3) n.aiPlan = "clone";
+    else if (n.hp < 38 && r < 0.28) n.aiPlan = "sub";
+    else if (dist < 120 && r < 0.3) n.aiPlan = "block";
+    else if (dist < 105) n.aiPlan = "attack";
+    else n.aiPlan = r < 0.82 ? "approach" : "retreat";
+  }
+  const speed = 4.1;
+  if (n.hurtTime > 0) return;
+  switch (n.aiPlan){
+    case "approach": if (dist > 78) n.x += n.facing * speed * dt; else meleeAttack(n, foe); break;
+    case "retreat": n.x -= n.facing * speed * 0.8 * dt; break;
+    case "attack": meleeAttack(n, foe); n.aiPlan = "approach"; break;
+    case "block": n.state = "block"; break;
+    case "clone": useClone(n, foe); n.aiPlan = "approach"; break;
+    case "sub": useSubstitution(n); n.aiPlan = "attack"; break;
+    case "ult": useUltimate(n, foe); n.aiPlan = "approach"; break;
+  }
+  if (dist < 150 && Math.random() < 0.008 && n.onGround){
+    n.vy = -15; n.onGround = false;
+  }
+}
+
+/* ---------- 更新 ---------- */
+function physics(n, dt){
+  n.attackCooldown = Math.max(0, n.attackCooldown - dt);
+  n.hurtTime = Math.max(0, n.hurtTime - dt);
+  n.stateTime += dt;
+  if (n.state === "attack" && n.stateTime > 15) n.state = "idle";
+  if (n.state === "cast" && n.stateTime > 22) n.state = "idle";
+  if (n.state === "hurt" && n.hurtTime <= 0) n.state = "idle";
+  n.x += n.vx * dt;
+  n.vx *= Math.pow(0.82, dt);
+  if (!n.onGround || n.y < GROUND){
+    n.vy += 0.85 * dt;
+    n.y += n.vy * dt;
+    if (n.y >= GROUND){ n.y = GROUND; n.vy = 0; n.onGround = true; }
+  }
+  n.x = Math.max(55, Math.min(W-55, n.x));
+  n.chakra = Math.min(100, n.chakra + dt * 0.045);
+}
+
+function update(dt){
+  frame++;
+  if (comboTimer > 0){ comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+  if (bannerTimer > 0 && bannerTimer < 900) bannerTimer -= dt;
+  shake = Math.max(0, shake - dt*0.7);
+
+  if (playing){
+    /* 玩家移动 */
+    const left = hold.left || keys["a"] || keys["arrowleft"];
+    const right = hold.right || keys["d"] || keys["arrowright"];
+    if (player.hurtTime <= 0){
+      if (left){ player.x -= 5.4*dt; player.facing = -1; player.state = "run"; }
+      else if (right){ player.x += 5.4*dt; player.facing = 1; player.state = "run"; }
+      else if (player.state === "run") player.state = "idle";
+    }
+    updateEnemy(dt);
+  }
+  physics(player, dt); physics(enemy, dt);
+
+  /* 分身会自动冲向敌人攻击 */
+  clones = clones.filter(c => {
+    c.life -= dt;
+    const dx = c.foe.x - c.x;
+    c.facing = dx > 0 ? 1 : -1;
+    if (Math.abs(dx) > 74) c.x += c.facing * 5.6 * dt;
+    c.attackTimer -= dt;
+    if (c.attackTimer <= 0 && Math.abs(dx) < 96 && c.foe.hp > 0){
+      c.attackTimer = 42;
+      hurt(c.foe, c.owner, 5, 4);
+      burst(c.foe.x, c.foe.y-95, "#fde68a", 8, 5);
+    }
+    if (c.life <= 0) burst(c.x, c.y-70, "#e5e7eb", 18, 4);
+    return c.life > 0;
+  });
+
+  /* 螺旋丸飞行 */
+  projectiles = projectiles.filter(p => {
+    p.x += p.vx * dt; p.life -= dt;
+    burst(p.x, p.y, "#7dd3fc", 2, 2.4);
+    if (Math.abs(p.x - p.foe.x) < 52 && Math.abs(p.y - (p.foe.y-92)) < 92){
+      hurt(p.foe, p.owner, 26, 15);
+      burst(p.x, p.y, "#38bdf8", 55, 9);
+      burst(p.x, p.y, "#ffffff", 26, 6);
+      shake = 13; sfx.boom();
+      return false;
+    }
+    return p.life > 0 && p.x > -60 && p.x < W+60;
+  });
+
+  particles = particles.filter(p => {
+    p.life -= dt;
+    if (!p.log){ p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 0.22*dt; }
+    return p.life > 0;
+  });
+  floaters = floaters.filter(f => { f.y -= dt*1.1; f.life -= dt; return f.life > 0; });
+}
+
+/* ---------- 画背景：忍者村黄昏 ---------- */
+function drawBackground(){
+  const sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0, "#2b3a67"); sky.addColorStop(0.55, "#7c5a8e");
+  sky.addColorStop(0.8, "#e8835a"); sky.addColorStop(1, "#f7b267");
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+  // 太阳
+  ctx.fillStyle = "#ffe8b0";
+  ctx.beginPath(); ctx.arc(770, 128, 46, 0, 7); ctx.fill();
+  ctx.fillStyle = "rgba(255,232,176,0.28)";
+  ctx.beginPath(); ctx.arc(770, 128, 74, 0, 7); ctx.fill();
+  // 远山（影岩的感觉）
+  ctx.fillStyle = "#4a4468";
+  ctx.beginPath();
+  ctx.moveTo(0, 360); ctx.lineTo(150, 190); ctx.lineTo(300, 330);
+  ctx.lineTo(470, 170); ctx.lineTo(640, 340); ctx.lineTo(800, 215);
+  ctx.lineTo(W, 350); ctx.lineTo(W, GROUND); ctx.lineTo(0, GROUND);
+  ctx.closePath(); ctx.fill();
+  // 村子屋顶剪影
+  ctx.fillStyle = "#2e2a44";
+  const roofs = [[0,392,150],[130,408,180],[300,386,160],[450,410,190],[630,390,170],[790,406,170]];
+  roofs.forEach(([x,y,w]) => {
+    ctx.fillRect(x+12, y, w-24, GROUND-y);
+    ctx.beginPath();
+    ctx.moveTo(x, y+4); ctx.lineTo(x+w/2, y-34); ctx.lineTo(x+w, y+4);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ffd98a";
+    for (let i=0;i<4;i++) ctx.fillRect(x+26+i*(w-52)/3, y+18+(i%2)*20, 11, 13);
+    ctx.fillStyle = "#2e2a44";
+  });
+  // 地面
+  ctx.fillStyle = "#5b4a3a"; ctx.fillRect(0, GROUND, W, H-GROUND);
+  ctx.fillStyle = "#6e5a45"; ctx.fillRect(0, GROUND, W, 10);
+  ctx.strokeStyle = "rgba(0,0,0,0.22)"; ctx.lineWidth = 2;
+  for (let x=0;x<W;x+=72){
+    ctx.beginPath(); ctx.moveTo(x, GROUND+12); ctx.lineTo(x-24, H); ctx.stroke();
+  }
+}
+
+/* ---------- 画忍者 ---------- */
+function drawNinja(n, ghost){
+  const { x, y, facing, colors } = n;
+  const t = frame * 0.32;
+  const running = n.state === "run" && n.onGround;
+  const legSwing = running ? Math.sin(t)*17 : 7;
+  const bob = running ? Math.abs(Math.sin(t))*4 : Math.sin(frame*0.08 + x)*1.6;
+  const hurtFlash = n.hurtTime > 0 && Math.floor(frame/3)%2 === 0;
+  ctx.save();
+  ctx.translate(x, y - bob);
+  ctx.scale(facing, 1);
+  ctx.globalAlpha = ghost ? 0.72 : 1;
+  // 影子
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath(); ctx.ellipse(0, bob+4, 34, 8, 0, 0, 7); ctx.fill();
+  const cloth = hurtFlash ? "#ffffff" : colors.cloth;
+  const dark = hurtFlash ? "#fca5a5" : colors.dark;
+  ctx.lineCap = "round";
+  // 腿
+  ctx.strokeStyle = dark; ctx.lineWidth = 15;
+  ctx.beginPath(); ctx.moveTo(0,-62); ctx.lineTo(-legSwing, -6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,-62); ctx.lineTo(legSwing, -6); ctx.stroke();
+  // 鞋
+  ctx.fillStyle = "#1f2937";
+  ctx.fillRect(-legSwing-9, -11, 20, 8); ctx.fillRect(legSwing-7, -11, 20, 8);
+  // 身体
+  ctx.fillStyle = cloth;
+  roundRect(-21, -124, 43, 66, 12); ctx.fill();
+  ctx.fillStyle = dark; ctx.fillRect(-21, -74, 43, 10); // 腰带
+  ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fillRect(-4, -124, 8, 50); // 拉链
+  // 后手臂
+  ctx.strokeStyle = cloth; ctx.lineWidth = 13;
+  const armSwing = running ? Math.sin(t)*15 : 5;
+  ctx.beginPath(); ctx.moveTo(-8,-112); ctx.lineTo(-20-armSwing*0.5, -70); ctx.stroke();
+  // 前手臂：攻击时挥拳，施法时结印，格挡时交叉
+  ctx.strokeStyle = colors.skin; ctx.lineWidth = 12;
+  if (n.state === "attack"){
+    const reach = 46 + Math.sin(Math.min(n.stateTime/9,1)*Math.PI)*26;
+    ctx.beginPath(); ctx.moveTo(12,-112); ctx.lineTo(reach, -104); ctx.stroke();
+    ctx.fillStyle = "#fff7cc";
+    ctx.beginPath(); ctx.arc(reach+8, -104, 13, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(255,220,120,0.8)"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(18, -104, 52, -0.8, 0.55); ctx.stroke();
+  } else if (n.state === "cast"){
+    ctx.beginPath(); ctx.moveTo(12,-112); ctx.lineTo(30,-92); ctx.stroke();
+    ctx.fillStyle = "#7dd3fc";
+    ctx.beginPath(); ctx.arc(38, -92, 15+Math.sin(frame*0.7)*3, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(38, -92, 22, frame*0.4, frame*0.4+4); ctx.stroke();
+  } else if (n.state === "block"){
+    ctx.beginPath(); ctx.moveTo(10,-118); ctx.lineTo(30,-82); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10,-84); ctx.lineTo(30,-118); ctx.stroke();
+    ctx.strokeStyle = "rgba(147,197,253,0.85)"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(14, -98, 46, -1.15, 1.15); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(12,-112); ctx.lineTo(24+armSwing*0.5, -72); ctx.stroke();
+  }
+  // 头
+  ctx.fillStyle = colors.skin;
+  ctx.beginPath(); ctx.arc(2, -146, 24, 0, 7); ctx.fill();
+  // 刺猬头
+  ctx.fillStyle = colors.hair;
+  for (let i=0;i<7;i++){
+    const a = -2.75 + i*0.42;
+    ctx.beginPath();
+    ctx.moveTo(2+Math.cos(a)*15, -152+Math.sin(a)*13);
+    ctx.lineTo(2+Math.cos(a)*38, -158+Math.sin(a)*34);
+    ctx.lineTo(2+Math.cos(a+0.3)*16, -150+Math.sin(a+0.3)*13);
+    ctx.closePath(); ctx.fill();
+  }
+  // 护额
+  ctx.fillStyle = colors.band; ctx.fillRect(-21, -160, 47, 13);
+  ctx.fillStyle = "#d7dee8"; roundRect(-3, -159, 24, 11, 3); ctx.fill();
+  ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(9, -153.5, 4, 0.6, 5.6); ctx.stroke();
+  // 护额飘带
+  ctx.strokeStyle = colors.band; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(-20,-154);
+  ctx.quadraticCurveTo(-42, -146+Math.sin(frame*0.25)*5, -52, -126); ctx.stroke();
+  // 眼睛
+  ctx.fillStyle = "#1f2937";
+  ctx.beginPath(); ctx.arc(15, -140, 3.2, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+/* ---------- 血条 / 查克拉 / 连击 ---------- */
+function drawBar(x, y, w, ratio, color, flip){
+  ctx.fillStyle = "rgba(0,0,0,0.55)";
+  roundRect(x-3, y-3, w+6, 20, 8); ctx.fill();
+  ctx.fillStyle = "#3f4756"; roundRect(x, y, w, 14, 6); ctx.fill();
+  ctx.fillStyle = color;
+  const bw = Math.max(0, w*ratio);
+  roundRect(flip ? x+w-bw : x, y, bw, 14, 6); ctx.fill();
+}
+function drawHud(){
+  drawBar(28, 24, 360, player.hp/100, "#4ade80", false);
+  drawBar(W-388, 24, 360, enemy.hp/100, "#f87171", true);
+  drawBar(28, 50, 280, player.chakra/100, player.chakra>=100 ? "#facc15" : "#38bdf8", false);
+  drawBar(W-308, 50, 280, enemy.chakra/100, "#38bdf8", true);
+  ctx.font = "800 19px sans-serif"; ctx.fillStyle = "#fff";
+  ctx.textAlign = "left"; ctx.fillText("🥷 你  胜 " + wins, 30, 92);
+  ctx.textAlign = "right"; ctx.fillText("暗影忍者  胜 " + losses + " 👤", W-30, 92);
+  ctx.textAlign = "center";
+  ctx.font = "800 22px sans-serif"; ctx.fillStyle = "#ffe1a8";
+  ctx.fillText("VS", W/2, 42);
+  if (player.chakra >= 100){
+    ctx.font = "800 17px sans-serif"; ctx.fillStyle = "#fde047";
+    ctx.fillText("奥义就绪！点「奥义」", 168, 92);
+  }
+  if (combo >= 2){
+    ctx.textAlign = "left";
+    ctx.font = "900 40px sans-serif"; ctx.fillStyle = "#ffb35c";
+    ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 6;
+    ctx.strokeText(combo + " 连击!", 34, 160);
+    ctx.fillText(combo + " 连击!", 34, 160);
+  }
+  if (bannerTimer > 0){
+    ctx.textAlign = "center";
+    ctx.font = "900 58px sans-serif";
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(0,0,0,0.65)"; ctx.lineWidth = 10;
+    ctx.strokeText(banner, W/2, 215); ctx.fillText(banner, W/2, 215);
+  }
+}
+
+function draw(){
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+  drawBackground();
+  clones.forEach(c => drawNinja({ ...c, state:"run", onGround:true, hurtTime:0 }, true));
+  drawNinja(enemy, false);
+  drawNinja(player, false);
+  /* 螺旋丸 */
+  projectiles.forEach(p => {
+    const grad = ctx.createRadialGradient(p.x,p.y,2,p.x,p.y,p.r+16);
+    grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.35, "#7dd3fc");
+    grad.addColorStop(1, "rgba(56,189,248,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r+16, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#e0f2fe"; ctx.lineWidth = 4;
+    for (let i=0;i<3;i++){
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r-5-i*6, frame*0.55+i*2.1, frame*0.55+i*2.1+3.6);
+      ctx.stroke();
+    }
+  });
+  particles.forEach(p => {
+    if (p.log){
+      ctx.fillStyle = "#8a5a33";
+      roundRect(p.x-15, p.y-72, 30, 72, 9); ctx.fill();
+      ctx.fillStyle = "#c69a68";
+      ctx.beginPath(); ctx.ellipse(p.x, p.y-72, 15, 6, 0, 0, 7); ctx.fill();
+    } else {
+      ctx.globalAlpha = Math.min(1, p.life/22);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  });
+  floaters.forEach(f => {
+    ctx.globalAlpha = Math.min(1, f.life/26);
+    ctx.font = "900 25px sans-serif"; ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(0,0,0,0.65)"; ctx.lineWidth = 5;
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+    ctx.globalAlpha = 1;
+  });
+  ctx.restore();
+  drawHud();
+}
+
+/* ---------- 输入 ---------- */
+function jump(){
+  if (playing && player.onGround && player.hurtTime <= 0){
+    player.vy = -15.5; player.onGround = false; sfx.jump();
+  }
+}
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === "w" || k === "arrowup") jump();
+  if (k === "j") meleeAttack(player, enemy);
+  if (k === "k") useClone(player, enemy);
+  if (k === "l") useSubstitution(player);
+  if (k === "u") useUltimate(player, enemy);
+});
+addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+function bindHold(id, prop){
+  const el = document.getElementById(id);
+  el.addEventListener("pointerdown", e => { e.preventDefault(); hold[prop] = true; });
+  ["pointerup","pointerleave","pointercancel"].forEach(ev =>
+    el.addEventListener(ev, () => hold[prop] = false));
+}
+bindHold("btnLeft", "left"); bindHold("btnRight", "right");
+document.getElementById("btnJump").addEventListener("click", jump);
+document.getElementById("btnAtk").addEventListener("click", () => { initAudio(); meleeAttack(player, enemy); });
+document.getElementById("btnClone").addEventListener("click", () => { initAudio(); useClone(player, enemy); });
+document.getElementById("btnSub").addEventListener("click", () => { initAudio(); useSubstitution(player); });
+document.getElementById("btnUlt").addEventListener("click", () => { initAudio(); useUltimate(player, enemy); });
+document.getElementById("startButton").addEventListener("click", () => {
+  initAudio(); resetGame(); playing = true;
+  document.getElementById("startButton").textContent = "重新开始";
+  message.textContent = "攻击积攒查克拉，满了就能放奥义螺旋丸！";
+});
+
+/* 固定 60 次/秒更新，手机刷新率再高也不会加速 */
+let last = performance.now(), acc = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  acc += Math.min(now - last, 100); last = now;
+  const step = 1000/60;
+  while (acc >= step){
+    if (slowmo > 0){ slowmo--; if (frame % 2 === 0) update(0.55); }
+    else update(1);
+    acc -= step;
+  }
+  draw();
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

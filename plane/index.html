@@ -158,7 +158,13 @@
 
     function resetGame() {
       // 玩家飞机：一开始在画面下方中间。
-      player = { x: canvas.width / 2, y: canvas.height - 70, size: 68 };
+      player = {
+        x: canvas.width / 2,
+        y: canvas.height - 70,
+        targetX: canvas.width / 2, // 手指想让小狗去的位置
+        targetY: canvas.height - 70,
+        size: 68
+      };
       bullets = [];       // 小狗的子弹
       enemyBullets = [];  // 面罩猫的子弹
       enemies = [];       // 面罩猫列表
@@ -286,6 +292,12 @@
       if (keys.ArrowRight || keys.d) player.x += step;
       if (keys.ArrowUp || keys.w) player.y -= step;
       if (keys.ArrowDown || keys.s) player.y += step;
+      player.targetX = player.x;
+      player.targetY = player.y;
+
+      // 手指拖动时小狗平滑跟随，不会一下子瞬移过去。
+      player.x += (player.targetX - player.x) * 0.4;
+      player.y += (player.targetY - player.y) * 0.4;
 
       // 不让飞机飞出画面
       player.x = Math.max(24, Math.min(canvas.width - 24, player.x));
@@ -375,11 +387,29 @@
       });
     }
 
-    function loop() {
-      if (!playing) return;
-      update();
+    // 游戏速度按真实时间走，不按屏幕刷新次数走。
+    // 不然高刷新率手机（比如 120Hz）会让游戏快一倍，一摸屏幕就感觉加速。
+    let loopRunning = false;
+    let lastTime = 0;
+    let accumulated = 0;
+    const STEP_MS = 1000 / 60; // 固定每秒更新 60 次
+
+    function loop(now) {
+      if (!playing) {
+        loopRunning = false;
+        return;
+      }
+      if (!lastTime) lastTime = now;
+      accumulated += Math.min(now - lastTime, 100); // 切后台回来也别一下跳太远
+      lastTime = now;
+
+      while (accumulated >= STEP_MS) {
+        update();
+        accumulated -= STEP_MS;
+        if (!playing) break;
+      }
       draw();
-      requestAnimationFrame(loop); // 请浏览器在下一帧继续调用我
+      requestAnimationFrame(loop);
     }
 
     function startGame() {
@@ -388,7 +418,13 @@
       playing = true;
       message.textContent = "加油！躲开面罩猫和它的粉色子弹，分数越高节奏越快！";
       startButton.textContent = "重新开始";
-      requestAnimationFrame(loop);
+      // 只允许一个游戏循环在跑，重复点开始也不会叠加加速。
+      if (!loopRunning) {
+        loopRunning = true;
+        lastTime = 0;
+        accumulated = 0;
+        requestAnimationFrame(loop);
+      }
     }
 
     function gameOver() {
@@ -428,8 +464,8 @@
     function movePlayerToTouch(event) {
       const rect = canvas.getBoundingClientRect();
       const touch = event.touches[0];
-      player.x = (touch.clientX - rect.left) * (canvas.width / rect.width);
-      player.y = (touch.clientY - rect.top) * (canvas.height / rect.height) - 50;
+      player.targetX = (touch.clientX - rect.left) * (canvas.width / rect.width);
+      player.targetY = (touch.clientY - rect.top) * (canvas.height / rect.height) - 50;
     }
     canvas.addEventListener("touchstart", event => {
       event.preventDefault();

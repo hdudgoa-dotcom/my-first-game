@@ -6,7 +6,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
 font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#game{position:fixed;inset:0}canvas{display:block}
+#game{position:fixed;inset:0;filter:sepia(.22) saturate(.88) contrast(1.03) brightness(1.03)}canvas{display:block}
 #vhs{position:fixed;inset:0;z-index:8;pointer-events:none;
 background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px)}
 #vig{position:fixed;inset:0;z-index:9;pointer-events:none;
@@ -132,21 +132,22 @@ const TOTAL_TAPES=5;
 // 昼夜：白天240s 黄昏40s 夜晚90s 黎明25s
 const DAY=240,DUSK=40,NIGHT=90,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
 let cycleT=0,darkness=0,phase='day',phaseWarned={};
-const houseColors=[0xf2e3c2,0xe8d3ae,0xd7e6ea,0xf0d2c8,0xdce8c8,0xe9dcf0,0xf5e7bc,0xd2e2e8,0xefdcc0,0xe2ecd4,0xf0e0d0,0xd8e8dc,0xe6d8ea,0xf5ecd2,0xdce4f0];
-// 房子位置（山丘上，朝向土路）side:-1左 1右
+const houseColors=[0xf3ead6,0xefe3cc,0xf6efdd,0xe9dfc9,0xf1e7d2,0xece0c8,0xf5ecd8,0xe7dbc2,0xf2e8d4,0xeee4ce,0xf4ebda,0xe9dec6,0xf1e6d0,0xede1ca,0xf3ead6,0xece0c8];
+// 房子散布在各个山丘顶和坡上，距离拉开，不沿一条路排队；门朝小镇中心
 const HOUSES=[];
-// [side, z, 距路距离] 分布不均匀：有的紧挨土路，有的在远山丘上，有的在山坳里
-[[-1,58,19],[-1,41,30],[-1,27,16.5],[-1,9,34],[-1,-4,18],[-1,-19,27],[-1,-36,17],[-1,-55,31],
- [1,49,26],[1,33,17],[1,15,36],[1,-1,20],[1,-14,30],[1,-31,16.5],[1,-49,28]].forEach((p,i)=>{
-  HOUSES.push({side:p[0],z:p[1],x:p[0]*p[2],idx:i});
+[[-40,60],[-17,45],[25,54],[48,36],[-50,24],[-7,27],[19,13],[54,3],
+ [-35,-3],[-13,-19],[29,-15],[50,-31],[-48,-35],[-21,-49],[17,-45],[39,-59]].forEach((p,i)=>{
+  HOUSES.push({side:p[0]<0?-1:1,x:p[0],z:p[1],idx:i});
 });
-function roadX(z){return Math.sin(z*0.035)*4.5;}
+function roadX(z){return Math.sin(z*0.045)*9+Math.sin(z*0.017+1.2)*6;}
 function rawH(x,z){
   let h=2.4*Math.sin(x*0.045+1.3)*Math.cos(z*0.042)
        +1.7*Math.sin((x*0.7+z)*0.055+0.6)
        +1.1*Math.cos(z*0.09-x*0.03);
-  const hills=[[-30,44,8,22],[28,36,7,20],[-38,8,9,24],[36,-2,8,22],[-26,-28,7,20],[30,-42,9,23],
-    [0,-84,10,28],[-44,-58,8,20],[44,58,8,20],[-14,68,6,18],[18,-68,7,20],[52,-24,8,20],[-52,30,7,19]];
+  const hills=[[-40,60,7,20],[-17,45,5,17],[25,54,8,21],[48,36,6,18],[-50,24,8,20],[-7,27,4,15],
+    [19,13,6,18],[54,3,7,19],[-35,-3,5,17],[-13,-19,7,19],[29,-15,5,16],[50,-31,8,20],
+    [-48,-35,6,18],[-21,-49,8,20],[17,-45,5,17],[39,-59,7,19],
+    [0,-88,10,28],[-62,-58,8,22],[64,58,8,22],[-14,78,6,20],[18,-74,7,20],[66,-24,8,20],[-66,34,7,20],[2,34,4,16],[-2,-34,4,16]];
   for(const g of hills){const dx=x-g[0],dz=z-g[1];h+=g[2]*Math.exp(-(dx*dx+dz*dz)/(g[3]*g[3]));}
   return h;
 }
@@ -175,11 +176,11 @@ function canvasTex(w,h,draw,rx,ry){
 let grassTex,dirtTex,sidingTex,roofTex,woodTex;
 function makeTextures(){
   grassTex=canvasTex(256,256,(g,w,h)=>{
-    g.fillStyle='#5d8f3c';g.fillRect(0,0,w,h);
+    g.fillStyle='#a9b26b';g.fillRect(0,0,w,h);
     for(let i=0;i<5200;i++){const x=Math.random()*w,y=Math.random()*h;
-      g.strokeStyle=['#4c7c30','#6da348','#7fb455','#55853a','#8fbf62'][i%5];
+      g.strokeStyle=['#8fa055','#b7bd77','#c6c98a','#97a85e','#d0d29a'][i%5];
       g.beginPath();g.moveTo(x,y);g.lineTo(x+(Math.random()*4-2),y-3-Math.random()*5);g.stroke();}
-    for(let i=0;i<26;i++){g.fillStyle='rgba(120,150,70,.35)';
+    for(let i=0;i<26;i++){g.fillStyle='rgba(196,196,128,.35)';
       g.beginPath();g.arc(Math.random()*w,Math.random()*h,14+Math.random()*26,0,7);g.fill();}
   },60,60);
   dirtTex=canvasTex(256,256,(g,w,h)=>{
@@ -218,8 +219,8 @@ function box(w,h,d,c,x,y,z,parent,collide,tex){
 }
 function buildSky(){
   skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-    uniforms:{top:{value:new THREE.Color(0x3f8fb8)},mid:{value:new THREE.Color(0x8fd0c8)},
-      bot:{value:new THREE.Color(0xd8ecd2)}},
+    uniforms:{top:{value:new THREE.Color(0x6fa8c8)},mid:{value:new THREE.Color(0xa9c9dc)},
+      bot:{value:new THREE.Color(0xe9ecd2)}},
     vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;varying vec3 vP;'+
       'void main(){float h=normalize(vP).y;vec3 c=h>0.25?mix(mid,top,smoothstep(0.25,0.75,h))'+
@@ -248,12 +249,12 @@ function buildSky(){
       g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
   });
   cloudTex.wrapS=cloudTex.wrapT=THREE.ClampToEdgeWrapping;
-  for(let i=0;i<16;i++){
+  for(let i=0;i<32;i++){
     const sp2=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,
-      opacity:0.75+Math.random()*0.25,depthWrite:false,fog:false}));
+      opacity:0.85+Math.random()*0.15,depthWrite:false,fog:false}));
     const s=55+Math.random()*70;
     sp2.scale.set(s,s*0.36,1);
-    sp2.position.set(-240+Math.random()*480,58+Math.random()*44,-260+Math.random()*460);
+    sp2.position.set(-260+Math.random()*520,46+Math.random()*46,-280+Math.random()*500);
     scene.add(sp2);clouds.push(sp2);
   }
 }
@@ -262,8 +263,8 @@ function buildTerrain(){
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,colors=[];
-  const c1=new THREE.Color(0x6da348),c2=new THREE.Color(0x4c7c30),
-        c3=new THREE.Color(0x93c25e),c4=new THREE.Color(0x7a9a4a),tmp=new THREE.Color();
+  const c1=new THREE.Color(0xb0b96f),c2=new THREE.Color(0x8f9f58),
+        c3=new THREE.Color(0xc9cd8d),c4=new THREE.Color(0xa8a86a),tmp=new THREE.Color();
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),z=pos.getZ(i),h=terrainH(x,z);
     pos.setY(i,h);
@@ -292,11 +293,27 @@ function buildTerrain(){
   rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   rg.setIndex(idx);rg.computeVertexNormals();
   scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:dirtTex})));
+  // 分叉小路：从主土路蜿蜒通到每间房门口
+  for(const hh of HOUSES){
+    const sx=roadX(hh.z),sz=hh.z,ex=hh.x-hh.side*4.6,ez=hh.z;
+    const bp=[],bu=[],bi=[];
+    for(let i=0;i<=14;i++){
+      const t=i/14,cx=sx+(ex-sx)*t,cz=sz+(ez-sz)*t+Math.sin(t*Math.PI)*(hh.side*-2.2);
+      bp.push(cx,terrainH(cx,cz-1.15)+0.05,cz-1.15,cx,terrainH(cx,cz+1.15)+0.05,cz+1.15);
+      bu.push(0,t*6,1,t*6);
+      if(i<14){const a=i*2;bi.push(a,a+1,a+2,a+1,a+3,a+2);}
+    }
+    const bg=new THREE.BufferGeometry();
+    bg.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));
+    bg.setAttribute('uv',new THREE.Float32BufferAttribute(bu,2));
+    bg.setIndex(bi);bg.computeVertexNormals();
+    scene.add(new THREE.Mesh(bg,new THREE.MeshLambertMaterial({map:dirtTex})));
+  }
   // 草丛（实例化，近路和房子周围）
   const bladeTex=canvasTex(64,64,(g,w,h)=>{
     g.clearRect(0,0,w,h);
     for(let i=0;i<9;i++){const x=6+i*6.5;
-      g.strokeStyle=['#4c7c30','#6da348','#86bd58'][i%3];g.lineWidth=3;
+      g.strokeStyle=['#8fa055','#b7bd77','#c6c98a'][i%3];g.lineWidth=3;
       g.beginPath();g.moveTo(x,h);g.quadraticCurveTo(x+3,h*0.5,x+(Math.random()*10-5),4);g.stroke();}
   });
   bladeTex.wrapS=bladeTex.wrapT=THREE.ClampToEdgeWrapping;
@@ -329,36 +346,56 @@ function buildTerrain(){
   scene.add(flowers);
 }
 function buildFences(){
-  // 白色尖栅栏沿土路两侧蜿蜒（实例化尖桩 + 横杆）
-  const picketGeo=new THREE.BoxGeometry(0.09,0.95,0.05);
-  const picketMat=mat(0xf4f0e4);
-  const positions=[];
-  for(let side=-1;side<=1;side+=2){
-    for(let z=70;z>=-72;z-=0.55){
-      if(HOUSES.some(hh=>hh.side===side&&Math.abs(z-hh.z)<3.2))continue; // 房子门口留口
-      const x=roadX(z)+side*4.6;
-      positions.push({x,z,y:terrainH(x,z),rot:Math.atan2(roadX(z-1)-roadX(z+1),2)});
+  // 白栅栏：围出每间房的院落（门口留缺口）+ 沿山丘蜿蜒的几段路边栅栏
+  const picketGeo=new THREE.BoxGeometry(0.11,1.05,0.05);
+  const picketMat=mat(0xffffff);
+  const positions=[],rails=[];
+  function fenceLine(x1,z1,x2,z2,gapAt){
+    const len=Math.hypot(x2-x1,z2-z1),n=Math.max(2,Math.floor(len/0.55));
+    for(let i=0;i<=n;i++){
+      const t=i/n,x=x1+(x2-x1)*t,z=z1+(z2-z1)*t;
+      if(gapAt&&Math.hypot(x-gapAt[0],z-gapAt[1])<1.7)continue;
+      positions.push({x,z,y:terrainH(x,z),rot:Math.atan2(x2-x1,z2-z1)});
+    }
+    const rn=Math.max(1,Math.floor(len/2.2));
+    for(let i=0;i<rn;i++){
+      const t1=i/rn,t2=(i+1)/rn;
+      const ax=x1+(x2-x1)*t1,az=z1+(z2-z1)*t1,bx=x1+(x2-x1)*t2,bz=z1+(z2-z1)*t2;
+      if(gapAt&&Math.hypot((ax+bx)/2-gapAt[0],(az+bz)/2-gapAt[1])<1.9)continue;
+      rails.push([ax,az,bx,bz]);
     }
   }
+  for(const hh of HOUSES){
+    const hx=hh.x,hz=hh.z,doorX=hx-hh.side*7.6;
+    // 院落四边（房子朝中心，院子向外扩）
+    fenceLine(hx-7.6,hz-7,hx+7.6,hz-7);
+    fenceLine(hx-7.6,hz+7,hx+7.6,hz+7);
+    fenceLine(hx-7.6,hz-7,hx-7.6,hz+7,hh.side<0?null:[doorX,hz]);
+    fenceLine(hx+7.6,hz-7,hx+7.6,hz+7,hh.side<0?[doorX,hz]:null);
+  }
+  // 蜿蜒路边栅栏（分段，不连续排队）
+  [[-1,66,38],[1,44,16],[-1,20,-8],[1,-2,-30],[-1,-24,-52],[1,-40,-68]].forEach(seg=>{
+    let px0=null,pz0=null;
+    for(let z=seg[1];z>=seg[2];z-=2.2){
+      const x=roadX(z)+seg[0]*4.8;
+      if(px0!==null)fenceLine(px0,pz0,x,z);
+      px0=x;pz0=z;
+    }
+  });
   const inst=new THREE.InstancedMesh(picketGeo,picketMat,positions.length);
   const dummy=new THREE.Object3D();
   positions.forEach((p,i)=>{
-    dummy.position.set(p.x,p.y+0.45,p.z);
+    dummy.position.set(p.x,p.y+0.5,p.z);
     dummy.rotation.set(0,p.rot,0);dummy.scale.set(1,1,1);
     dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
   });
   scene.add(inst);
-  // 横杆分段
-  for(let side=-1;side<=1;side+=2){
-    for(let z=70;z>=-72;z-=2.2){
-      if(HOUSES.some(hh=>hh.side===side&&Math.abs(z-hh.z)<3.4))continue;
-      const x1=roadX(z)+side*4.6,x2=roadX(z-2.2)+side*4.6;
-      const y1=terrainH(x1,z),y2=terrainH(x2,z-2.2);
-      const len=Math.hypot(x2-x1,2.2,y2-y1);
-      const rail=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.09,len),picketMat);
-      rail.position.set((x1+x2)/2,(y1+y2)/2+0.62,z-1.1);
-      rail.lookAt(x2,y2+0.62,z-2.2);scene.add(rail);
-    }
+  for(const r of rails){
+    const y1=terrainH(r[0],r[1]),y2=terrainH(r[2],r[3]);
+    const len=Math.hypot(r[2]-r[0],r[3]-r[1],y2-y1);
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.09,len),picketMat);
+    rail.position.set((r[0]+r[2])/2,(y1+y2)/2+0.68,(r[1]+r[3])/2);
+    rail.lookAt(r[2],y2+0.68,r[3]);scene.add(rail);
   }
 }
 function setDoorCollider(d){
@@ -374,7 +411,7 @@ function insideHouse(hh){
 function buildHouse(hh){
   const side=hh.side,hx=hh.x,hz=hh.z,baseY=pads[hh.idx].h;
   const color=houseColors[hh.idx%houseColors.length];
-  const roofC=[0x8a5540,0x6e4a52,0x7d4636,0x5f6068][hh.idx%4];
+  const roofC=[0x7a4a32,0x6b3f2c,0x83543a,0x5f3a2a][hh.idx%4];
   const g=new THREE.Group();g.position.set(hx,baseY,hz);
   g.rotation.y=side<0?Math.PI/2:-Math.PI/2; // 本地 +z 朝土路
   scene.add(g);
@@ -549,8 +586,8 @@ function buildHouse(hh){
   const bush2=bush.clone();bush2.position.set(3.6,0.5,D/2+0.9);bush2.scale.setScalar(0.8);g.add(bush2);
 }
 function buildTown(){
-  scene.fog=new THREE.Fog(0xcfe4d4,45,260);
-  hemi=new THREE.HemisphereLight(0xbfe3ff,0x5d8f4c,0.95);scene.add(hemi);
+  scene.fog=new THREE.Fog(0xd8e2d2,45,280);
+  hemi=new THREE.HemisphereLight(0xd6e8f2,0xa8b06a,0.95);scene.add(hemi);
   sunLight=new THREE.DirectionalLight(0xfff0d0,1.05);
   sunLight.position.set(60,80,30);scene.add(sunLight);
   buildSky();buildTerrain();buildFences();
@@ -795,8 +832,8 @@ function toast(msg,ms){
 }
 // ===== 昼夜系统 =====
 const SKY={
-  day:{top:new THREE.Color(0x3f8fb8),mid:new THREE.Color(0x8fd0c8),bot:new THREE.Color(0xd8ecd2),
-       fog:new THREE.Color(0xcfe4d4),hemi:0.95,sun:1.05,sunC:new THREE.Color(0xfff0d0)},
+  day:{top:new THREE.Color(0x6fa8c8),mid:new THREE.Color(0xa9c9dc),bot:new THREE.Color(0xe9ecd2),
+       fog:new THREE.Color(0xd8e2d2),hemi:0.95,sun:1.05,sunC:new THREE.Color(0xfff0d0)},
   dusk:{top:new THREE.Color(0x3a3a6e),mid:new THREE.Color(0xc86a7a),bot:new THREE.Color(0xf0a868),
        fog:new THREE.Color(0xb88a7a),hemi:0.55,sun:0.5,sunC:new THREE.Color(0xff8a4a)},
   night:{top:new THREE.Color(0x060a1e),mid:new THREE.Color(0x101a38),bot:new THREE.Color(0x1c2a3a),

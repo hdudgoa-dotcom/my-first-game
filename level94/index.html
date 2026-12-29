@@ -1,12 +1,14 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v4</title>
+<title>94号街区 v5</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
 font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#game{position:fixed;inset:0;filter:sepia(.22) saturate(.88) contrast(1.03) brightness(1.03)}canvas{display:block}
+#game{position:fixed;inset:0;filter:sepia(.10) saturate(1.5) contrast(1.09) brightness(.80)}
+#game.hallu{animation:halluWarp .28s steps(2) infinite}
+@keyframes halluWarp{0%{transform:translate(0,0) skewX(0deg)}25%{transform:translate(-6px,3px) skewX(1.6deg)}50%{transform:translate(5px,-4px) skewX(-1.8deg) scale(1.015)}75%{transform:translate(-3px,-2px) skewX(.9deg)}100%{transform:translate(0,0)}}canvas{display:block}
 #vhs{position:fixed;inset:0;z-index:8;pointer-events:none;
 background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px)}
 #vig{position:fixed;inset:0;z-index:9;pointer-events:none;
@@ -69,7 +71,19 @@ padding:8px 10px;font-size:13px;font-weight:700;line-height:1.5;pointer-events:a
 border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;cursor:pointer;margin-left:4px}
 #bag button:active{background:rgba(255,200,80,.6)}
 #flashBatt.low{color:#ff5566;animation:blink .6s steps(1) infinite}
-#searchWrap{bottom:calc(196px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:210px;opacity:0}
+#sanWrap{left:16px;bottom:calc(182px + env(safe-area-inset-bottom));width:130px}
+#sanBar{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}
+#sanFill{height:100%;width:100%;background:#9fd8ff;border-radius:4px}
+#sanFill.low{background:#ff4455;animation:blink .5s steps(1) infinite}
+#sanTxt{font-size:12px;margin-bottom:3px}
+#halluFx{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,transparent 32%,rgba(90,0,120,.55) 78%,rgba(20,0,30,.9) 100%)}
+#boxPanel{position:fixed;z-index:40;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;text-align:center;background:rgba(24,16,10,.55);border:2px solid rgba(255,220,170,.45);border-radius:16px;padding:12px 18px;pointer-events:auto;min-width:250px}
+#boxTitle{font-size:15px;font-weight:800;margin-bottom:8px;text-shadow:0 2px 5px #000}
+#boxInside{background:rgba(60,38,20,.6);border:1.5px inset rgba(255,220,170,.35);border-radius:10px;padding:14px 10px;margin-bottom:10px;font-size:15px}
+#boxPanel button{pointer-events:auto;cursor:pointer;border-radius:999px;font-weight:800;border:2px solid rgba(255,255,255,.5);color:#fff;padding:10px 22px;font-size:16px;margin:0 4px}
+#boxTake{background:rgba(170,40,60,.75)}
+#boxClose{background:rgba(40,40,55,.65);font-size:14px;padding:8px 16px}
+#searchWrap{display:none}
 #searchBar{height:10px;background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
 #searchFill{height:100%;width:0%;background:#8fd0c8;border-radius:5px}
 #searchTxt{font-size:13px;text-align:center;margin-bottom:3px;font-weight:700}
@@ -87,6 +101,8 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <div class="hud" id="tapeHud">📼 0 / 5</div>
 <div class="hud" id="obj">☀️ 白天安全，进屋搜集 5 盘录像带</div>
 <div class="hud" id="phaseHud">☀️ 白天</div>
+<div class="hud" id="halluFx"></div>
+<div class="hud" id="sanWrap"><div id="sanTxt">🧠 理智</div><div id="sanBar"><div id="sanFill"></div></div></div>
 <div class="hud" id="stamWrap"><div id="stamTxt">体力</div><div id="stamBar"><div id="stamFill"></div></div></div>
 <div class="hud" id="toast"></div><div class="hud" id="prompt"></div>
 <div class="hud" id="searchWrap"><div id="searchTxt">搜索中…</div><div id="searchBar"><div id="searchFill"></div></div></div>
@@ -95,6 +111,7 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <div>🥛 杏仁水 <span id="bagWater">0</span><button id="drinkBtn">喝</button></div>
 <div>🔋 电池 <span id="bagBatt">0</span><button id="battBtn">换</button></div>
 <div id="flashBatt">🔦 电量 100%</div></div>
+<div id="boxPanel"><div id="boxTitle">抽屉</div><div id="boxInside"></div><button id="boxTake">拿取</button><button id="boxClose">关上</button></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="btns">
 <button class="gbtn" id="flashBtn">🔦<br>手电</button>
@@ -103,9 +120,9 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v4 · TAPE 94 · PLAY ▶</div>
-<p>☀️ 白天进屋翻抽屉搜集 <b>5 盘录像带</b>，天黑怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
-房子能开关门，每间有柜子可躲；杏仁水/电池存背包，集齐去巴士站逃离。<br>
+<h1>94号街区</h1><div class="ver">v5 · TAPE 94 · PLAY ▶</div>
+<p>☀️ 白天进屋<b>手动开抽屉</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
+🧠 <b>理智值约 1 分钟降到底</b>，到底会出幻觉怪物（能杀你！），喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
 </div>
@@ -124,15 +141,17 @@ let scene,camera,renderer;
 let playing=false,started=false,dead=false,won=false,hidden=false,hideTimer=0;
 let yaw=0,pitch=0,px=0,pz=40,jumpY=0,vy=0,grounded=true;
 let stamina=100,flashOn=false,tapes=0,elapsed=0,moving=false,flashToastCd=0;
-let bag={water:0,batt:0},flashPower=100,searching=null,searchT=0,hideSaved=null;
+let bag={water:0,batt:0},flashPower=100,openSpot=null,hideSaved=null;
+let sanity=100,halluActive=false,halluState={x:0,z:0},sanWarned=false;
 const keys={},colliders=[],tapeItems=[],waters=[],wardrobes=[],clouds=[],lampLights=[],winMats=[],houseLights=[],doors=[],searchSpots=[],batteries=[];
-let smiler,mannequin,flash,exitGlow,hemi,sunLight,skyMat,sunBall,moonBall,stars;
+let smiler,mannequin,halluMon,flash,exitGlow,hemi,sunLight,skyMat,sunBall,moonBall,stars;
 let smilerState={x:0,z:-30,active:false},mannState={x:8,z:-6,active:false};
 const TOTAL_TAPES=5;
 // 昼夜：白天240s 黄昏40s 夜晚90s 黎明25s
 const DAY=240,DUSK=40,NIGHT=90,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
 let cycleT=0,darkness=0,phase='day',phaseWarned={};
-const houseColors=[0xf3ead6,0xefe3cc,0xf6efdd,0xe9dfc9,0xf1e7d2,0xece0c8,0xf5ecd8,0xe7dbc2,0xf2e8d4,0xeee4ce,0xf4ebda,0xe9dec6,0xf1e6d0,0xede1ca,0xf3ead6,0xece0c8];
+// 马卡龙色房子：粉/蓝/紫/黄/绿/米白
+const houseColors=[0xf6c6d4,0xaecfe8,0xcdbce8,0xf6e3a1,0xb5dfc0,0xf3ead6,0xf2b8a0,0xa8d8d8,0xe8b7e0,0xbcd4f2,0xf6d8a8,0xc4e2b8,0xf0c0c8,0xb8c8ec,0xe4d4f0,0xf3ead6];
 // 房子散布在各个山丘顶和坡上，距离拉开，不沿一条路排队；门朝小镇中心
 const HOUSES=[];
 [[-40,60],[-17,45],[25,54],[48,36],[-50,24],[-7,27],[19,13],[54,3],
@@ -794,6 +813,30 @@ function buildEntities(){
     leg.position.set(s*0.14,0.43,0);mannequin.add(leg);
   });
   mannequin.visible=false;
+  // 幻觉怪物：半透明紫影红眼，理智到底才出现
+  halluMon=new THREE.Group();scene.add(halluMon);
+  const hMat=new THREE.MeshBasicMaterial({color:0x3a0a4a,transparent:true,opacity:0.82});
+  const hBody=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.55,2.7,8),hMat);
+  hBody.position.y=1.35;halluMon.add(hBody);
+  const hHead=new THREE.Mesh(new THREE.SphereGeometry(0.36,10,10),hMat);
+  hHead.position.y=2.95;halluMon.add(hHead);
+  [-0.14,0.14].forEach(dx=>{
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.075,8,8),
+      new THREE.MeshBasicMaterial({color:0xff2233}));
+    eye.position.set(dx,3.05,0.31);halluMon.add(eye);
+  });
+  for(let i=0;i<8;i++){
+    const a=(i/7-0.5)*2.0;
+    const tooth=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.2,5),
+      new THREE.MeshBasicMaterial({color:0xffd0d8}));
+    tooth.position.set(Math.sin(a)*0.23,2.76-Math.cos(a)*0.1+0.1,0.32);
+    tooth.rotation.x=Math.PI;halluMon.add(tooth);
+  }
+  [-1,1].forEach(sd=>{
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.04,2.2,6),hMat);
+    arm.position.set(sd*0.52,1.5,0);arm.rotation.z=sd*0.3;halluMon.add(arm);
+  });
+  halluMon.visible=false;
 }
 function init(){
   makeTextures();
@@ -801,6 +844,7 @@ function init(){
   camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,900);
   renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.72; // 降低曝光
   renderer.setSize(innerWidth,innerHeight);
   $('game').appendChild(renderer.domElement);
   buildTown();buildEntities();
@@ -814,10 +858,14 @@ function reset(){
   px=roadX(68);pz=68;yaw=0;pitch=0;jumpY=0;vy=0;grounded=true;
   stamina=100;tapes=0;dead=false;won=false;hidden=false;hideTimer=0;
   flashOn=false;elapsed=0;cycleT=0;darkness=0;phase='day';phaseWarned={};
-  bag={water:0,batt:1};flashPower=100;searching=null;searchT=0;hideSaved=null;
+  bag={water:1,batt:1};flashPower=100;openSpot=null;hideSaved=null;
+  sanity=100;halluActive=false;sanWarned=false;closeBox();
+  if(halluMon)halluMon.visible=false;
+  $('game').classList.remove('hallu');$('halluFx').style.opacity=0;
+  $('sanFill').style.width='100%';$('sanFill').classList.remove('low');
   doors.forEach(d=>{d.open=false;d.broken=false;d.angle=0;d.target=0;d.breakT=0;
     d.pivot.rotation.y=0;setDoorCollider(d);});
-  searchSpots.forEach(sp=>sp.done=false);
+  searchSpots.forEach(sp=>{sp.done=false;sp.opened=false;});
   batteries.forEach(b=>{b.taken=false;b.g.visible=true;});
   updateBag();
   smilerState={x:0,z:-30,active:false};mannState={x:9,z:-8,active:false};
@@ -853,8 +901,8 @@ const SKY={
        fog:new THREE.Color(0xd8e2d2),hemi:0.95,sun:1.05,sunC:new THREE.Color(0xfff0d0)},
   dusk:{top:new THREE.Color(0x3a3a6e),mid:new THREE.Color(0xc86a7a),bot:new THREE.Color(0xf0a868),
        fog:new THREE.Color(0xb88a7a),hemi:0.55,sun:0.5,sunC:new THREE.Color(0xff8a4a)},
-  night:{top:new THREE.Color(0x060a1e),mid:new THREE.Color(0x101a38),bot:new THREE.Color(0x1c2a3a),
-       fog:new THREE.Color(0x0c1420),hemi:0.22,sun:0.08,sunC:new THREE.Color(0x8aa8d8)}
+  night:{top:new THREE.Color(0x000000),mid:new THREE.Color(0x000000),bot:new THREE.Color(0x010102),
+       fog:new THREE.Color(0x020204),hemi:0.07,sun:0.03,sunC:new THREE.Color(0x8aa8d8)}
 };
 function lerpSky(a,b,t){
   skyMat.uniforms.top.value.copy(a.top).lerp(b.top,t);
@@ -872,10 +920,10 @@ function applyDayNight(){
     label='☀️ 白天';remain=DAY-t;}
   else if(t<DAY+DUSK){phase='dusk';const k=(t-DAY)/DUSK;darkness=k*0.75;
     lerpSky(SKY.day,SKY.dusk,Math.min(1,k*1.6));
-    if(k>0.55)lerpSky(SKY.dusk,SKY.night,(k-0.55)/0.45*0.7);
+    if(k>0.55)lerpSky(SKY.dusk,SKY.night,(k-0.55)/0.45);
     label='🌆 黄昏，天要黑了';remain=DAY+DUSK-t;}
   else if(t<DAY+DUSK+NIGHT){phase='night';darkness=0.75+0.25*Math.min(1,(t-DAY-DUSK)/12);
-    lerpSky(SKY.dusk,SKY.night,Math.min(1,0.7+(t-DAY-DUSK)/40));
+    lerpSky(SKY.dusk,SKY.night,Math.min(1,0.85+(t-DAY-DUSK)/25));
     label='🌙 夜晚，怪物出没';remain=DAY+DUSK+NIGHT-t;}
   else{phase='dawn';const k=(t-DAY-DUSK-NIGHT)/DAWN;darkness=1-k;
     lerpSky(SKY.night,SKY.day,k);
@@ -889,7 +937,7 @@ function applyDayNight(){
   moonBall.material.opacity=darkness;
   stars.material.opacity=darkness*0.95;
   clouds.forEach(c=>{
-    c.material.color.setRGB(1-darkness*0.82,1-darkness*0.8,1-darkness*0.72);
+    c.material.color.setRGB(1-darkness*0.98,1-darkness*0.98,1-darkness*0.97);
   });
   lampLights.forEach(l=>{l.pl.intensity=darkness*0.85;
     l.bulb.material.color.setHex(l.beacon?(darkness>0.35?0xff2233:0x882222):(darkness>0.35?0xffd98a:0xd8d8d8));});
@@ -936,8 +984,9 @@ function updateBag(){
 function drinkWater(){
   if(!playing||dead||won)return;
   if(bag.water<=0){toast('背包里没有杏仁水，去房子里找',2000);return;}
-  if(stamina>92){toast('体力还满着，先留着',1600);return;}
-  bag.water--;stamina=100;beep(520,0.15);toast('喝下杏仁水，体力恢复！',1800);updateBag();
+  if(stamina>92&&sanity>92){toast('体力和理智都满着，先留着',1600);return;}
+  bag.water--;stamina=100;sanity=Math.min(100,sanity+60);sanWarned=sanity<30;
+  beep(520,0.15);toast('喝下杏仁水，体力恢复，理智回升！',1800);updateBag();
 }
 function useBattery(){
   if(!playing||dead||won)return;
@@ -948,9 +997,8 @@ function useBattery(){
 }
 function nearestInteract(){
   if(hidden)return{type:'unhide',label:'点互动推开柜门出去（还能躲 '+Math.ceil(12-hideTimer)+' 秒）'};
-  if(searching)return{type:'searching',label:'🔍 正在翻找…别走开'};
   for(const sp of searchSpots)if(!sp.done&&dist2(px,pz,sp.x,sp.z)<2.0)
-    return{type:'search',label:'🔍 点互动翻找'+sp.name,item:sp};
+    return{type:'search',label:'🗄️ 点互动打开'+sp.name,item:sp};
   for(const w of waters)if(!w.taken&&dist2(px,pz,w.x,w.z)<2.0)
     return{type:'water',label:w.fountain?'🥛 点互动装一瓶杏仁水进背包':'🥛 点互动把杏仁水放进背包',item:w};
   for(const b of batteries)if(!b.taken&&dist2(px,pz,b.x,b.z)<2.0)
@@ -963,6 +1011,21 @@ function nearestInteract(){
   if(dist2(px,pz,ex,-74.5)<3.2)
     return{type:'exit',label:tapes>=TOTAL_TAPES?'🚌 点互动上巴士逃离！':'🚌 还差 '+(TOTAL_TAPES-tapes)+' 盘录像带'};
   return null;
+}
+const LOOT_UI={tape:['📼','一盘录像带！','拿走录像带'],water:['🥛','一瓶杏仁水','放进背包'],
+  batt:['🔋','一节电池','放进背包'],none:['🕸️','空空的，什么都没有','关上']};
+function openBox(sp){
+  openSpot=sp;sp.opened=true;beep(300,0.1,'sine',0.06);setTimeout(()=>beep(210,0.12,'sine',0.05),90);
+  const ui=LOOT_UI[sp.loot];
+  $('boxTitle').textContent='🗄️ '+sp.name+'（已打开）';
+  $('boxInside').innerHTML='<span style="font-size:34px">'+ui[0]+'</span><br>'+ui[1];
+  $('boxTake').textContent=ui[2];
+  $('boxPanel').style.display='block';
+}
+function closeBox(){openSpot=null;const bp=$('boxPanel');if(bp)bp.style.display='none';}
+function takeFromBox(){
+  if(!openSpot||!playing||dead||won)return;
+  const sp=openSpot;closeBox();finishSearch(sp);
 }
 function finishSearch(sp){
   sp.done=true;
@@ -986,9 +1049,7 @@ function interact(){
   if(!playing||dead||won)return;
   const n=nearestInteract();if(!n)return;
   if(n.type==='search'){
-    searching=n.item;searchT=0;beep(420,0.08);
-    $('searchWrap').style.opacity=1;
-    $('searchTxt').textContent='🔍 翻找'+n.item.name+'中…';
+    openBox(n.item);
   }else if(n.type==='water'){
     if(n.item.fountain){n.item.uses--;if(n.item.uses<=0)n.item.taken=true;}
     else{n.item.taken=true;n.item.g.visible=false;}
@@ -1018,14 +1079,14 @@ function exitWardrobe(){
   hidden=false;$('hideSlats').style.opacity=0;beep(240,0.15);
   if(hideSaved){px=hideSaved.x;pz=hideSaved.z;yaw=hideSaved.yaw;hideSaved=null;}
 }
-function endGame(win){
+function endGame(win,cause){
   if(win)won=true;else dead=true;playing=false;stopMusic();
   $('endTitle').textContent=win?'逃出来了！':'信号中断';
   $('endSub').textContent=win?'TAPE 94 · END':'NO SIGNAL';
   const sec=Math.round(elapsed);
   $('endText').innerHTML=win
     ?'巴士翻过山丘时，天刚好亮了。<br>5 盘录像带都在包里——没人会相信你。<br>用时 '+Math.floor(sec/60)+' 分 '+(sec%60)+' 秒'
-    :'画面最后定格在一张笑脸 / 一具塑料模特上。<br>录像带进度 '+tapes+' / '+TOTAL_TAPES+'，坚持了 '+Math.floor(sec/60)+' 分 '+(sec%60)+' 秒。<br>下次记得：天黑前进屋，手电照笑魇，眼睛盯模特，柜子能躲一会儿。';
+    :cause==='hallu'?'你倒在山丘上，眼睛还盯着不存在的东西。<br>理智崩溃时，幻觉也能杀人——下次记得喝杏仁水。<br>录像带进度 ':'画面最后定格在一张笑脸 / 一具塑料模特上。<br>录像带进度 '+tapes+' / '+TOTAL_TAPES+'，坚持了 '+Math.floor(sec/60)+' 分 '+(sec%60)+' 秒。<br>下次记得：天黑前进屋，手电照笑魇，眼睛盯模特，柜子能躲一会儿。';
   $('endScreen').style.display='flex';
   if(!win){beep(90,0.7);glitchBurst();}
 }
@@ -1066,7 +1127,9 @@ function loop(now){
   const bob=playing&&moving&&grounded?Math.sin(now*0.011)*0.05:Math.sin(now*0.0016)*0.015;
   camera.position.set(px,groundY+1.62+jumpY+bob,pz);
   camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
-  camera.rotation.z=playing&&moving?Math.sin(now*0.0055)*0.006:0;
+  camera.rotation.z=(playing&&moving?Math.sin(now*0.0055)*0.006:0)
+    +(halluActive?Math.sin(now*0.02)*0.035:0);
+  if(halluActive)camera.position.y+=Math.sin(now*0.03)*0.05;
   flash.position.copy(camera.position);
   const fx=-Math.sin(yaw)*Math.cos(pitch),fy=Math.sin(pitch),fz=-Math.cos(yaw)*Math.cos(pitch);
   flash.target.position.set(px+fx*10,camera.position.y+fy*10,pz+fz*10);
@@ -1122,20 +1185,26 @@ function update(dt){
       beep(200,0.3);}
     if(Math.floor(elapsed*2)!==Math.floor((elapsed-dt)*2))updateBag();
   }
-  // 搜索进度（走开或被打断就取消）
-  if(searching){
-    if(hidden||dist2(px,pz,searching.x,searching.z)>2.4){
-      searching=null;$('searchWrap').style.opacity=0;
-      toast('搜索被打断了',1500);
-    }else{
-      searchT+=dt;
-      $('searchFill').style.width=Math.min(100,searchT/2.4*100)+'%';
-      if(searchT>=2.4){
-        const sp=searching;searching=null;searchT=0;
-        $('searchWrap').style.opacity=0;$('searchFill').style.width='0%';
-        finishSearch(sp);
-      }
-    }
+  // 开箱后走远自动关上（没拿的东西还在）
+  if(openSpot&&(hidden||dist2(px,pz,openSpot.x,openSpot.z)>2.8))closeBox();
+  // 理智值：约 60 秒降到底，喝杏仁水恢复
+  sanity=Math.max(0,sanity-dt*(100/60));
+  const sf=$('sanFill');sf.style.width=sanity+'%';
+  sf.classList.toggle('low',sanity<30);
+  if(sanity<30&&sanity>0&&!sanWarned){sanWarned=true;
+    toast('🧠 理智快撑不住了……快喝杏仁水！',3000);beep(180,0.4,'sine',0.08);}
+  if(sanity<=0&&!halluActive){
+    halluActive=true;halluMon.visible=true;
+    const a=Math.random()*Math.PI*2;
+    halluState.x=px+Math.sin(a)*14;halluState.z=pz+Math.cos(a)*14;
+    $('game').classList.add('hallu');$('halluFx').style.opacity=1;
+    toast('👁️ 理智崩溃了……你开始看到不该看的东西！',3600);
+    beep(70,0.9,'sawtooth',0.07);glitchBurst();
+  }
+  if(halluActive&&sanity>15){
+    halluActive=false;halluMon.visible=false;
+    $('game').classList.remove('hallu');$('halluFx').style.opacity=0;
+    toast('幻觉消失了……',2200);
   }
   // 门动画 + 怪物破门
   for(const d of doors){
@@ -1231,6 +1300,23 @@ function update(dt){
     if(d<8)danger=Math.max(danger,(1-d/8)*0.85);
     if(d<1.05&&!hidden)return endGame(false);
   }
+  // 幻觉怪物：理智到底出现，能杀死玩家（躲柜子没用，它在你脑子里）
+  if(halluActive){
+    const d=dist2(px,pz,halluState.x,halluState.z);
+    if(d>0.9){
+      const sp=3.35,dx=(px-halluState.x)/(d||1),dz=(pz-halluState.z)/(d||1);
+      halluState.x+=dx*sp*dt;halluState.z+=dz*sp*dt; // 幻觉穿墙
+    }
+    halluMon.position.set(halluState.x,
+      terrainH(halluState.x,halluState.z)+Math.sin(elapsed*7)*0.12,halluState.z);
+    halluMon.rotation.y=Math.atan2(px-halluState.x,pz-halluState.z);
+    halluMon.rotation.z=Math.sin(elapsed*11)*0.08;
+    halluMon.visible=Math.random()>0.12; // 闪烁
+    if(d<12)danger=Math.max(danger,1-d/12);
+    if(Math.random()<0.05)beep(1200+Math.random()*900,0.16,'sine',0.035); // 耳边怪声
+    if(Math.random()<0.012)glitchBurst();
+    if(d<1.1)return endGame(false,'hallu');
+  }
   $('danger').style.opacity=danger*(0.55+Math.sin(elapsed*10)*0.2);
   if(danger>0.55&&Math.random()<0.03)beep(70+Math.random()*40,0.25,'sine',0.09);
 }
@@ -1242,16 +1328,20 @@ function startGame(){
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
     screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});
   }catch(e){}
-  toast('☀️ 白天更长了，进屋翻抽屉搜录像带，天黑前关门躲好',3400);
+  toast('☀️ 进屋手动开抽屉搜录像带；理智约1分钟到底，记得喝杏仁水！',3600);
   beep(660,0.12);startMusic();
 }
 $('startButton').addEventListener('click',startGame);
 $('restartButton').addEventListener('click',()=>{started=false;startGame();});
 $('interactBtn').addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
 $('interactBtn').addEventListener('click',interact);
-$('flashBtn').addEventListener('click',toggleFlash);
+let flashTouchAt=0;
+$('flashBtn').addEventListener('touchstart',e=>{e.preventDefault();flashTouchAt=Date.now();toggleFlash();},{passive:false});
+$('flashBtn').addEventListener('click',()=>{if(Date.now()-flashTouchAt>400)toggleFlash();});
 $('drinkBtn').addEventListener('click',drinkWater);
 $('battBtn').addEventListener('click',useBattery);
+$('boxTake').addEventListener('click',takeFromBox);
+$('boxClose').addEventListener('click',()=>{beep(240,0.1);closeBox();});
 $('jumpBtn').addEventListener('touchstart',e=>{e.preventDefault();tryJump();},{passive:false});
 $('jumpBtn').addEventListener('click',tryJump);
 const runBtn=$('runBtn');

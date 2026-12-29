@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v5</title>
+<title>94号街区 v6</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -120,9 +120,9 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v5 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v6 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>手动开抽屉</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
-🧠 <b>理智值约 1 分钟降到底</b>，到底会出幻觉怪物（能杀你！），喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
+🧠 <b>理智值约 30 秒降到底</b>，到底会出幻觉怪物（能杀你！），喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
 </div>
@@ -1187,8 +1187,8 @@ function update(dt){
   }
   // 开箱后走远自动关上（没拿的东西还在）
   if(openSpot&&(hidden||dist2(px,pz,openSpot.x,openSpot.z)>2.8))closeBox();
-  // 理智值：约 60 秒降到底，喝杏仁水恢复
-  sanity=Math.max(0,sanity-dt*(100/60));
+  // 理智值：约 30 秒降到底，喝杏仁水恢复
+  sanity=Math.max(0,sanity-dt*(100/30));
   const sf=$('sanFill');sf.style.width=sanity+'%';
   sf.classList.toggle('low',sanity<30);
   if(sanity<30&&sanity>0&&!sanWarned){sanWarned=true;
@@ -1328,7 +1328,7 @@ function startGame(){
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
     screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});
   }catch(e){}
-  toast('☀️ 进屋手动开抽屉搜录像带；理智约1分钟到底，记得喝杏仁水！',3600);
+  toast('☀️ 进屋手动开抽屉搜录像带；理智约30秒到底，记得喝杏仁水！',3600);
   beep(660,0.12);startMusic();
 }
 $('startButton').addEventListener('click',startGame);

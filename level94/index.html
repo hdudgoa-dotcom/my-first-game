@@ -583,22 +583,81 @@ function buildTown(){
       top2.position.set(x+0.9,y+2.8,z+0.4);scene.add(top2);
     }
   }
-  // 水塔（参考图地标）
-  [[-38,-62],[36,-18],[-46,52]].forEach(p=>{
-    const y=terrainH(p[0],p[1]),wt=new THREE.Group();
-    wt.position.set(p[0],y,p[1]);scene.add(wt);
-    [[-2.6,-2.6],[2.6,-2.6],[-2.6,2.6],[2.6,2.6]].forEach(q=>{
-      const leg=box(0.42,16,0.42,0x7a8088,q[0],8,q[1],wt);
-      leg.rotation.z=q[0]>0?0.06:-0.06;leg.rotation.x=q[1]>0?-0.06:0.06;
+  // 水塔地标 x4（散布在山丘上，远处就能看见，帮玩家辨认方向）
+  [[-38,-62,1.15],[36,-18,1.0],[-46,52,1.05],[44,44,0.9]].forEach(p=>{
+    const y=terrainH(p[0],p[1]),wt=new THREE.Group(),S=p[2];
+    wt.position.set(p[0],y,p[1]);wt.scale.setScalar(S);scene.add(wt);
+    const steel=mat(0x7a8088),steelD=mat(0x5d646c);
+    // 四条斜腿 + 混凝土脚墩
+    [[-2.7,-2.7],[2.7,-2.7],[-2.7,2.7],[2.7,2.7]].forEach(q=>{
+      const leg=box(0.42,16.5,0.42,0x7a8088,q[0],8.25,q[1],wt);
+      leg.rotation.z=q[0]>0?0.055:-0.055;leg.rotation.x=q[1]>0?-0.055:0.055;
+      box(1.1,0.7,1.1,0x9a948a,q[0]*1.06,0.35,q[1]*1.06,wt);
     });
-    box(6.4,0.3,0.3,0x7a8088,0,6,0,wt);box(0.3,0.3,6.4,0x7a8088,0,10,0,wt);
-    const tank=new THREE.Mesh(new THREE.CylinderGeometry(4.6,4.6,5.6,16),mat(0xc4d2da));
-    tank.position.y=18.6;wt.add(tank);
-    const band=new THREE.Mesh(new THREE.CylinderGeometry(4.68,4.68,0.5,16),mat(0x8aa2ae));
-    band.position.y=16.4;wt.add(band);
-    const cone=new THREE.Mesh(new THREE.ConeGeometry(5.1,2.6,16),mat(0x96584a));
-    cone.position.y=22.7;wt.add(cone);
-    colliders.push({x1:p[0]-3,x2:p[0]+3,z1:p[1]-3,z2:p[1]+3});
+    // 横梁 + 交叉斜撑（三层）
+    [4.5,9,13.5].forEach(hy=>{
+      box(5.9,0.26,0.26,0x6a7078,0,hy,-2.62,wt);box(5.9,0.26,0.26,0x6a7078,0,hy,2.62,wt);
+      box(0.26,0.26,5.9,0x6a7078,-2.62,hy,0,wt);box(0.26,0.26,5.9,0x6a7078,2.62,hy,0,wt);
+    });
+    for(let lvl=0;lvl<3;lvl++){
+      const y0=2.2+lvl*4.5;
+      [-2.62,2.62].forEach(fz=>{
+        const d1=box(0.16,6.4,0.16,0x5d646c,0,y0+2.25,fz,wt);d1.rotation.z=0.72;
+        const d2=box(0.16,6.4,0.16,0x5d646c,0,y0+2.25,fz,wt);d2.rotation.z=-0.72;
+      });
+      [-2.62,2.62].forEach(fx=>{
+        const d1=box(0.16,6.4,0.16,0x5d646c,fx,y0+2.25,0,wt);d1.rotation.x=0.72;
+        const d2=box(0.16,6.4,0.16,0x5d646c,fx,y0+2.25,0,wt);d2.rotation.x=-0.72;
+      });
+    }
+    // 中央输水管
+    const pipe=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.34,16.5,10),steelD);
+    pipe.position.y=8.25;wt.add(pipe);
+    // 爬梯（两根竖杆+横档）+ 护笼环
+    [-0.28,0.28].forEach(dx=>box(0.07,16,0.07,0x4a5058,dx,8,3.05,wt));
+    for(let ry=0.8;ry<16;ry+=0.55)box(0.62,0.06,0.06,0x4a5058,0,ry,3.05,wt);
+    for(let ry=5;ry<16;ry+=2.2){
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.035,6,14,Math.PI),steelD);
+      ring.position.set(0,ry,3.05);ring.rotation.x=Math.PI/2;ring.rotation.z=Math.PI;
+      wt.add(ring);
+    }
+    // 水箱：筒体+铆钉带+竖向拼缝+底部锥斗
+    const tank=new THREE.Mesh(new THREE.CylinderGeometry(4.6,4.6,5.6,20),mat(0xc4d2da));
+    tank.position.y=19.2;wt.add(tank);
+    [16.7,18.6,20.5,21.9].forEach(by=>{
+      const band=new THREE.Mesh(new THREE.CylinderGeometry(4.68,4.68,0.34,20),mat(0x8aa2ae));
+      band.position.y=by;wt.add(band);
+    });
+    for(let i=0;i<12;i++){
+      const a=i/12*Math.PI*2;
+      const seam=box(0.09,5.6,0.09,0x9ab2be,Math.cos(a)*4.62,19.2,Math.sin(a)*4.62,wt);
+      seam.rotation.y=-a;
+    }
+    const hopper=new THREE.Mesh(new THREE.CylinderGeometry(4.6,0.7,2.2,20),mat(0xaebfca));
+    hopper.position.y=15.3;wt.add(hopper);
+    // 箱顶走道栏杆
+    const walk=new THREE.Mesh(new THREE.CylinderGeometry(5.0,5.0,0.16,20),steelD);
+    walk.position.y=22.05;wt.add(walk);
+    for(let i=0;i<16;i++){
+      const a=i/16*Math.PI*2;
+      box(0.06,0.95,0.06,0x5d646c,Math.cos(a)*4.95,22.6,Math.sin(a)*4.95,wt);
+    }
+    [22.65,23.05].forEach(ry=>{
+      const rail=new THREE.Mesh(new THREE.TorusGeometry(4.95,0.035,6,40),steelD);
+      rail.position.y=ry;rail.rotation.x=Math.PI/2;wt.add(rail);
+    });
+    // 锥形顶 + 顶尖小球 + 夜里红灯
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(4.85,2.7,20),
+      new THREE.MeshLambertMaterial({color:0x96584a,map:roofTex}));
+    cone.position.y=23.5;wt.add(cone);
+    box(0.14,1.1,0.14,0x5d646c,0,25.3,0,wt);
+    const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.24,10,10),
+      new THREE.MeshBasicMaterial({color:0x882222}));
+    beacon.position.y=25.95;wt.add(beacon);
+    lampLights.push({pl:new THREE.PointLight(0xff3344,0,20),bulb:beacon,beacon:true});
+    lampLights[lampLights.length-1].pl.position.set(p[0],y+25.95*S,p[1]);
+    scene.add(lampLights[lampLights.length-1].pl);
+    colliders.push({x1:p[0]-3.2*S,x2:p[0]+3.2*S,z1:p[1]-3.2*S,z2:p[1]+3.2*S});
   });
   // 杏仁水喷泉（镇中心）
   {
@@ -779,7 +838,7 @@ function applyDayNight(){
     c.material.color.setRGB(1-darkness*0.82,1-darkness*0.8,1-darkness*0.72);
   });
   lampLights.forEach(l=>{l.pl.intensity=darkness*0.85;
-    l.bulb.material.color.setHex(darkness>0.35?0xffd98a:0xd8d8d8);});
+    l.bulb.material.color.setHex(l.beacon?(darkness>0.35?0xff2233:0x882222):(darkness>0.35?0xffd98a:0xd8d8d8));});
   houseLights.forEach(pl=>pl.intensity=darkness*0.85);
   winMats.forEach(m=>m.color.setHex(darkness>0.35?0xffd98a:0x39505e));
   const mm=Math.floor(remain/60),ss=Math.floor(remain%60);

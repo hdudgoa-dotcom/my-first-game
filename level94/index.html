@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v2</title>
+<title>94号街区 v3</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -58,6 +58,18 @@ text-align:center;padding:20px;pointer-events:none;background:linear-gradient(18
 color:#fff;background:linear-gradient(180deg,#c22a44,#7d1428);border-radius:999px;padding:16px 52px;
 box-shadow:0 10px 30px rgba(0,0,0,.6)}
 #endScreen{display:none}
+#bag{position:fixed;z-index:21;right:14px;top:calc(74px + env(safe-area-inset-top));
+background:rgba(10,8,20,.38);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;
+padding:8px 10px;font-size:13px;font-weight:700;line-height:1.5;pointer-events:auto;min-width:128px}
+#bag .bagTitle{font-size:12px;opacity:.85;letter-spacing:2px}
+#bag button{pointer-events:auto;background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.45);
+border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;cursor:pointer;margin-left:4px}
+#bag button:active{background:rgba(255,200,80,.6)}
+#flashBatt.low{color:#ff5566;animation:blink .6s steps(1) infinite}
+#searchWrap{bottom:calc(196px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:210px;opacity:0}
+#searchBar{height:10px;background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
+#searchFill{height:100%;width:0%;background:#8fd0c8;border-radius:5px}
+#searchTxt{font-size:13px;text-align:center;margin-bottom:3px;font-weight:700}
 #rotateTip{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
 background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800;line-height:1.8}
 @media (orientation:portrait){#rotateTip{display:flex}}
@@ -74,6 +86,12 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <div class="hud" id="phaseHud">☀️ 白天</div>
 <div class="hud" id="stamWrap"><div id="stamTxt">体力</div><div id="stamBar"><div id="stamFill"></div></div></div>
 <div class="hud" id="toast"></div><div class="hud" id="prompt"></div>
+<div class="hud" id="searchWrap"><div id="searchTxt">搜索中…</div><div id="searchBar"><div id="searchFill"></div></div></div>
+<div id="bag"><div class="bagTitle">🎒 背包</div>
+<div>📼 录像带 <span id="bagTapes">0/5</span></div>
+<div>🥛 杏仁水 <span id="bagWater">0</span><button id="drinkBtn">喝</button></div>
+<div>🔋 电池 <span id="bagBatt">0</span><button id="battBtn">换</button></div>
+<div id="flashBatt">🔦 电量 100%</div></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="btns">
 <button class="gbtn" id="flashBtn">🔦<br>手电</button>
@@ -82,13 +100,13 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v2 · TAPE 94 · PLAY ▶</div>
-<p>连绵山丘上的小镇，房子散落在草坡上，白天阳光明媚、空无一人。<br>
-☀️ <b>白天</b>没有怪物，进每间房子搜集 <b>5 盘录像带</b>；🌆 天慢慢黑下来，音乐停止，怪物就会出现！<br>
+<h1>94号街区</h1><div class="ver">v3 · TAPE 94 · PLAY ▶</div>
+<p>更大的山丘小镇，15 间房子散落在山上山下，白天阳光明媚、空无一人。<br>
+☀️ <b>白天更长</b>，没有怪物，进房子翻抽屉床边搜集藏起来的 <b>5 盘录像带</b>（有的房子没有）；🌆 天慢慢黑下来，音乐停止，怪物就会出现！<br>
 😬 <b>笑魇</b>怕手电筒光（照住它会变慢）；<b>塑料模特</b>没人看着时才动，盯住它！<br>
-每间房都有<b>柜子</b>可以钻进去躲怪物（不能久躲）。集齐去街尾巴士站逃离。<br>
+所有房子都能<b>开关门</b>（关门能挡怪物一会儿，它会破门）；每间房有<b>柜子</b>，钻进去透过门缝看外面躲怪物（不能久躲）。<br>🎒 <b>背包</b>：杏仁水和电池先存起来，需要时点「喝/换」；手电筒会耗电，没电换电池。集齐去街尾巴士站逃离。<br>
 📱 左摇杆移动 · 右半屏滑动转视角 · 按钮：互动/跳跃/手电/疾跑<br>
-💻 WASD 移动 · 鼠标转视角 · 空格跳跃 · Shift 疾跑 · E 互动 · F 手电</p>
+💻 WASD 移动 · 鼠标转视角 · 空格跳跃 · Shift 疾跑 · E 互动 · F 手电 · Q 喝水 · R 换电池</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
 </div>
 <div class="screen" id="endScreen">
@@ -100,31 +118,35 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ===== 《94号街区》v2：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
+// ===== 《94号街区》v3：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
 const $=id=>document.getElementById(id);
 let scene,camera,renderer;
 let playing=false,started=false,dead=false,won=false,hidden=false,hideTimer=0;
 let yaw=0,pitch=0,px=0,pz=40,jumpY=0,vy=0,grounded=true;
 let stamina=100,flashOn=false,tapes=0,elapsed=0,moving=false,flashToastCd=0;
-const keys={},colliders=[],tapeItems=[],waters=[],wardrobes=[],clouds=[],lampLights=[],winMats=[],houseLights=[];
+let bag={water:0,batt:0},flashPower=100,searching=null,searchT=0,hideSaved=null;
+const keys={},colliders=[],tapeItems=[],waters=[],wardrobes=[],clouds=[],lampLights=[],winMats=[],houseLights=[],doors=[],searchSpots=[],batteries=[];
 let smiler,mannequin,flash,exitGlow,hemi,sunLight,skyMat,sunBall,moonBall,stars;
 let smilerState={x:0,z:-30,active:false},mannState={x:8,z:-6,active:false};
 const TOTAL_TAPES=5;
-// 昼夜：白天150s 黄昏35s 夜晚75s 黎明25s
-const DAY=150,DUSK=35,NIGHT=75,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
+// 昼夜：白天240s 黄昏40s 夜晚90s 黎明25s
+const DAY=240,DUSK=40,NIGHT=90,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
 let cycleT=0,darkness=0,phase='day',phaseWarned={};
-const houseColors=[0xf2e3c2,0xe8d3ae,0xd7e6ea,0xf0d2c8,0xdce8c8,0xe9dcf0,0xf5e7bc,0xd2e2e8,0xefdcc0,0xe2ecd4];
+const houseColors=[0xf2e3c2,0xe8d3ae,0xd7e6ea,0xf0d2c8,0xdce8c8,0xe9dcf0,0xf5e7bc,0xd2e2e8,0xefdcc0,0xe2ecd4,0xf0e0d0,0xd8e8dc,0xe6d8ea,0xf5ecd2,0xdce4f0];
 // 房子位置（山丘上，朝向土路）side:-1左 1右
 const HOUSES=[];
-[[-1,34],[-1,18],[-1,2],[-1,-14],[-1,-30],[1,26],[1,10],[1,-6],[1,-22],[1,-38]].forEach((p,i)=>{
-  HOUSES.push({side:p[0],z:p[1],x:p[0]*(17+(i%3)*2.5),idx:i});
+// [side, z, 距路距离] 分布不均匀：有的紧挨土路，有的在远山丘上，有的在山坳里
+[[-1,58,19],[-1,41,30],[-1,27,16.5],[-1,9,34],[-1,-4,18],[-1,-19,27],[-1,-36,17],[-1,-55,31],
+ [1,49,26],[1,33,17],[1,15,36],[1,-1,20],[1,-14,30],[1,-31,16.5],[1,-49,28]].forEach((p,i)=>{
+  HOUSES.push({side:p[0],z:p[1],x:p[0]*p[2],idx:i});
 });
 function roadX(z){return Math.sin(z*0.035)*4.5;}
 function rawH(x,z){
   let h=2.4*Math.sin(x*0.045+1.3)*Math.cos(z*0.042)
        +1.7*Math.sin((x*0.7+z)*0.055+0.6)
        +1.1*Math.cos(z*0.09-x*0.03);
-  const hills=[[-26,22,7,20],[24,4,8,22],[-22,-22,8,20],[27,-30,7,19],[0,-62,9,26],[-34,-44,8,18],[34,32,7,18]];
+  const hills=[[-30,44,8,22],[28,36,7,20],[-38,8,9,24],[36,-2,8,22],[-26,-28,7,20],[30,-42,9,23],
+    [0,-84,10,28],[-44,-58,8,20],[44,58,8,20],[-14,68,6,18],[18,-68,7,20],[52,-24,8,20],[-52,30,7,19]];
   for(const g of hills){const dx=x-g[0],dz=z-g[1];h+=g[2]*Math.exp(-(dx*dx+dz*dz)/(g[3]*g[3]));}
   return h;
 }
@@ -202,7 +224,7 @@ function buildSky(){
     fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;varying vec3 vP;'+
       'void main(){float h=normalize(vP).y;vec3 c=h>0.25?mix(mid,top,smoothstep(0.25,0.75,h))'+
       ':mix(bot,mid,smoothstep(-0.08,0.25,h));gl_FragColor=vec4(c,1.0);}'});
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(280,24,16),skyMat));
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(420,24,16),skyMat));
   sunBall=new THREE.Mesh(new THREE.SphereGeometry(9,16,16),
     new THREE.MeshBasicMaterial({color:0xfff2c0,fog:false}));
   scene.add(sunBall);
@@ -211,7 +233,7 @@ function buildSky(){
   scene.add(moonBall);
   // 星星
   const sg=new THREE.BufferGeometry(),sp=[];
-  for(let i=0;i<700;i++){const a=Math.random()*Math.PI*2,e=Math.random()*Math.PI*0.48+0.05,r=260;
+  for(let i=0;i<700;i++){const a=Math.random()*Math.PI*2,e=Math.random()*Math.PI*0.48+0.05,r=390;
     sp.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r);}
   sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
   stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.6,
@@ -231,12 +253,12 @@ function buildSky(){
       opacity:0.75+Math.random()*0.25,depthWrite:false,fog:false}));
     const s=55+Math.random()*70;
     sp2.scale.set(s,s*0.36,1);
-    sp2.position.set(-180+Math.random()*360,52+Math.random()*38,-190+Math.random()*330);
+    sp2.position.set(-240+Math.random()*480,58+Math.random()*44,-260+Math.random()*460);
     scene.add(sp2);clouds.push(sp2);
   }
 }
 function buildTerrain(){
-  const size=260,seg=130;
+  const size=400,seg=150;
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,colors=[];
@@ -257,12 +279,12 @@ function buildTerrain(){
   scene.add(ground);
   // 蜿蜒土路（带状几何，贴地形）
   const pts=[],uvs=[],idx=[];
-  for(let z=52;z>=-56;z-=2){
+  for(let z=74;z>=-82;z-=2){
     const cx=roadX(z),dx=(roadX(z-2)-roadX(z+2))/4;
     const len=Math.hypot(1,dx),nx=1/len,nz=dx/len,W=3.1;
     pts.push(cx-nx*W,terrainH(cx-nx*W,z-nz*W)+0.06,z-nz*W);
     pts.push(cx+nx*W,terrainH(cx+nx*W,z+nz*W)+0.06,z+nz*W);
-    uvs.push(0,(52-z)/4,1,(52-z)/4);
+    uvs.push(0,(74-z)/4,1,(74-z)/4);
   }
   for(let i=0;i<pts.length/3-2;i+=2)idx.push(i,i+1,i+2,i+1,i+3,i+2);
   const rg=new THREE.BufferGeometry();
@@ -280,11 +302,11 @@ function buildTerrain(){
   bladeTex.wrapS=bladeTex.wrapT=THREE.ClampToEdgeWrapping;
   const bladeGeo=new THREE.PlaneGeometry(0.85,0.6);bladeGeo.translate(0,0.3,0);
   const bladeMat=new THREE.MeshLambertMaterial({map:bladeTex,alphaTest:0.35,side:THREE.DoubleSide});
-  const COUNT=2600,grass=new THREE.InstancedMesh(bladeGeo,bladeMat,COUNT);
+  const COUNT=3400,grass=new THREE.InstancedMesh(bladeGeo,bladeMat,COUNT);
   const dummy=new THREE.Object3D();let placed=0,tries=0;
   while(placed<COUNT&&tries<COUNT*4){
     tries++;
-    const x=-55+Math.random()*110,z=-58+Math.random()*112;
+    const x=-78+Math.random()*156,z=-82+Math.random()*158;
     if(Math.abs(x-roadX(z))<3.6)continue;
     if(HOUSES.some(hh=>Math.hypot(x-hh.x,z-hh.z)<6.4))continue;
     dummy.position.set(x,terrainH(x,z)-0.03,z);
@@ -299,7 +321,7 @@ function buildTerrain(){
     new THREE.MeshBasicMaterial({color:0xffffff}),260);
   const fc=[new THREE.Color(0xffffff),new THREE.Color(0xffd76a),new THREE.Color(0xff9ec4)];
   for(let i=0;i<260;i++){
-    const x=-50+Math.random()*100,z=-55+Math.random()*108;
+    const x=-72+Math.random()*144,z=-78+Math.random()*150;
     dummy.position.set(x,terrainH(x,z)+0.22,z);dummy.rotation.set(0,0,0);
     dummy.scale.set(1,1,1);dummy.updateMatrix();
     flowers.setMatrixAt(i,dummy.matrix);flowers.setColorAt(i,fc[i%3]);
@@ -312,7 +334,7 @@ function buildFences(){
   const picketMat=mat(0xf4f0e4);
   const positions=[];
   for(let side=-1;side<=1;side+=2){
-    for(let z=48;z>=-50;z-=0.55){
+    for(let z=70;z>=-72;z-=0.55){
       if(HOUSES.some(hh=>hh.side===side&&Math.abs(z-hh.z)<3.2))continue; // 房子门口留口
       const x=roadX(z)+side*4.6;
       positions.push({x,z,y:terrainH(x,z),rot:Math.atan2(roadX(z-1)-roadX(z+1),2)});
@@ -328,7 +350,7 @@ function buildFences(){
   scene.add(inst);
   // 横杆分段
   for(let side=-1;side<=1;side+=2){
-    for(let z=48;z>=-50;z-=2.2){
+    for(let z=70;z>=-72;z-=2.2){
       if(HOUSES.some(hh=>hh.side===side&&Math.abs(z-hh.z)<3.4))continue;
       const x1=roadX(z)+side*4.6,x2=roadX(z-2.2)+side*4.6;
       const y1=terrainH(x1,z),y2=terrainH(x2,z-2.2);
@@ -338,6 +360,16 @@ function buildFences(){
       rail.lookAt(x2,y2+0.62,z-2.2);scene.add(rail);
     }
   }
+}
+function setDoorCollider(d){
+  // 关门时门洞被挡住；开门/破门后放行
+  if(!d.open&&!d.broken){
+    if(d.house.side<0){d.col.x1=d.x-0.25;d.col.x2=d.x+0.25;d.col.z1=d.z-0.85;d.col.z2=d.z+0.85;}
+    else{d.col.x1=d.x-0.25;d.col.x2=d.x+0.25;d.col.z1=d.z-0.85;d.col.z2=d.z+0.85;}
+  }else{d.col.x1=d.col.x2=d.col.z1=d.col.z2=9999;}
+}
+function insideHouse(hh){
+  return Math.abs(px-hh.x)<4.4&&Math.abs(pz-hh.z)<4.8;
 }
 function buildHouse(hh){
   const side=hh.side,hx=hh.x,hz=hh.z,baseY=pads[hh.idx].h;
@@ -380,7 +412,18 @@ function buildHouse(hh){
   lbox(0.14,2.4,0.36,0xf4f0e4,-0.82,fy+1.2,D/2);
   lbox(0.14,2.4,0.36,0xf4f0e4,0.82,fy+1.2,D/2);
   lbox(1.8,0.16,0.36,0xf4f0e4,0,fy+2.42,D/2);
-  const door=lbox(0.08,2.3,1.35,0x7a4a30,-0.72,fy+1.15,D/2-0.55,true,woodTex);
+  // 可开关的门（铰链在左侧，关门挡怪物，怪物会破门）
+  const doorPivot=new THREE.Group();doorPivot.position.set(-0.72,fy,D/2);g.add(doorPivot);
+  const doorMesh=new THREE.Mesh(new THREE.BoxGeometry(1.42,2.3,0.09),
+    new THREE.MeshLambertMaterial({color:0x7a4a30,map:woodTex}));
+  doorMesh.position.set(0.71,1.15,0);doorPivot.add(doorMesh);
+  const doorKnob=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8),mat(0xd8c898));
+  doorKnob.position.set(1.28,1.12,0.1);doorPivot.add(doorKnob);
+  const doorCol={x1:0,x2:0,z1:0,z2:0};colliders.push(doorCol);
+  const doorWp=toWorld(0,D/2);
+  const doorObj={pivot:doorPivot,open:false,broken:false,angle:0,target:0,
+    x:doorWp.x,z:doorWp.z,col:doorCol,house:hh,breakT:0,shake:0};
+  doors.push(doorObj);setDoorCollider(doorObj);
   // 门廊：台阶+柱子+小顶
   lbox(2.6,0.22,1.6,0xa89a84,0,0.22,D/2+0.8);
   lbox(2.2,0.18,1.1,0xb2a48e,0,0.42,D/2+0.55);
@@ -451,8 +494,11 @@ function buildHouse(hh){
     const knob=new THREE.Mesh(new THREE.SphereGeometry(0.05,8,8),mat(0xd8c898));
     knob.position.set(wardX+dx,fy+1.28,wardZ+0.52);g.add(knob);
   });
-  const wardFront=toWorld(wardX,wardZ+1.15);
-  wardrobes.push({x:wardFront.x,z:wardFront.z});
+  const wardFront=toWorld(wardX,wardZ+1.25);
+  const wardInside=toWorld(wardX,wardZ+0.1);
+  // 柜内朝向：面朝柜门（本地 +z 方向转世界）
+  const wardYaw=side<0?-Math.PI/2:Math.PI/2;
+  wardrobes.push({x:wardFront.x,z:wardFront.z,ix:wardInside.x,iz:wardInside.z,yaw:wardYaw});
   // 吊灯
   const cord=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.7,5),mat(0x333333));
   cord.position.set(0,fy+H-0.35,0);g.add(cord);
@@ -461,20 +507,25 @@ function buildHouse(hh){
   shade.position.set(0,fy+H-0.82,0);g.add(shade);
   const pl=new THREE.PointLight(0xffc98a,0,12);pl.position.set(hx,baseY+fy+H-1,hz);
   scene.add(pl);houseLights.push(pl);
-  // 录像带（5间房）/ 杏仁水（其余房）
-  const tapeHouses=[0,2,5,7,9];
-  if(tapeHouses.includes(hh.idx)){
-    const wp=toWorld(-1.8,-2.2);
-    const tg=new THREE.Group();tg.position.set(-1.8,fy+0.95,-2.2);g.add(tg);
-    box(0.58,0.1,0.36,0x181820,0,0,0,tg);
-    box(0.42,0.11,0.22,0xe8e0c8,0,0.01,0,tg);
-    [-0.14,0.14].forEach(dx=>{
-      const reel=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.12,10),mat(0xf4f0e4));
-      reel.position.set(dx,0.01,0);tg.add(reel);
-    });
-    const glow=new THREE.PointLight(0x88ccff,0.7,5);glow.position.y=0.5;tg.add(glow);
-    tapeItems.push({g:tg,x:wp.x,z:wp.z,taken:false});
-  }else{
+  // 搜索点：抽屉柜/床边/沙发后/桌下——录像带藏起来，要翻找（有的房子没有）
+  const dresserSpots=[[-3.3,-3.1],[3.3,1.2],[-0.2,-3.25],[3.35,-0.6],[-3.35,0.2]];
+  const spotPos=dresserSpots[hh.idx%dresserSpots.length];
+  // 抽屉柜家具
+  lbox(1.5,1.05,0.62,0x7d5836,spotPos[0],fy+0.53,spotPos[1],true,woodTex);
+  [0.28,0.58,0.88].forEach(dy=>lbox(1.34,0.22,0.05,0x8a6844,spotPos[0],fy+dy,spotPos[1]+0.33,false,woodTex));
+  [-0.35,0.35].forEach(dx=>[0.28,0.58,0.88].forEach(dy=>{
+    const dk=new THREE.Mesh(new THREE.SphereGeometry(0.04,8,8),mat(0xd8c898));
+    dk.position.set(spotPos[0]+dx,fy+dy,spotPos[1]+0.38);g.add(dk);
+  }));
+  const spotNames=['抽屉柜','床边柜','墙角抽屉','柜子旁','窗边抽屉'];
+  const tapeHouses=[1,4,7,10,13];
+  const loot=tapeHouses.includes(hh.idx)?'tape'
+    :(hh.idx%3===0?'water':(hh.idx%3===1?'batt':'none'));
+  const spotWp=toWorld(spotPos[0],spotPos[1]+0.9);
+  searchSpots.push({x:spotWp.x,z:spotWp.z,loot:loot,done:false,
+    name:spotNames[hh.idx%spotNames.length]});
+  // 明面杏仁水（部分房子桌上，拾取进背包）
+  if(hh.idx%2===0){
     const wp=toWorld(-1.8,-2.2);
     const wg=new THREE.Group();wg.position.set(-1.8,fy+0.84,-2.2);g.add(wg);
     const bottle=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,0.46,10),
@@ -484,20 +535,28 @@ function buildHouse(hh){
     cap.position.y=0.52;wg.add(cap);
     waters.push({g:wg,x:wp.x,z:wp.z,taken:false});
   }
+  // 明面电池（部分房子沙发旁）
+  if(hh.idx%3===2){
+    const bp=toWorld(2.9,2.2);
+    const bg=new THREE.Group();bg.position.set(2.9,fy+0.12,2.2);g.add(bg);
+    box(0.34,0.14,0.14,0x2a8a4a,0,0,0,bg);
+    box(0.1,0.15,0.15,0xffd76a,0.1,0,0,bg);
+    batteries.push({g:bg,x:bp.x,z:bp.z,taken:false});
+  }
   // 院子小树/灌木
   const bush=new THREE.Mesh(new THREE.SphereGeometry(0.65,8,7),mat(0x4c7c30));
   bush.position.set(-3.4,0.55,D/2+1.1);g.add(bush);
   const bush2=bush.clone();bush2.position.set(3.6,0.5,D/2+0.9);bush2.scale.setScalar(0.8);g.add(bush2);
 }
 function buildTown(){
-  scene.fog=new THREE.Fog(0xcfe4d4,40,190);
+  scene.fog=new THREE.Fog(0xcfe4d4,45,260);
   hemi=new THREE.HemisphereLight(0xbfe3ff,0x5d8f4c,0.95);scene.add(hemi);
   sunLight=new THREE.DirectionalLight(0xfff0d0,1.05);
   sunLight.position.set(60,80,30);scene.add(sunLight);
   buildSky();buildTerrain();buildFences();
   HOUSES.forEach(buildHouse);
   // 路灯（夜里亮）
-  for(let z=-44;z<=44;z+=16){
+  for(let z=-68;z<=68;z+=16){
     const x=roadX(z)+((z/16)%2===0?-4.1:4.1),y=terrainH(x,z);
     box(0.16,4.6,0.16,0x3a3f45,x,y+2.3,z,null,true);
     const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.27,10,10),
@@ -507,8 +566,8 @@ function buildTown(){
     scene.add(pl);lampLights.push({pl,bulb});
   }
   // 树（松树+圆冠树，散布山丘）
-  for(let i=0;i<46;i++){
-    const x=(Math.random()<0.5?-1:1)*(10+Math.random()*38),z=-56+Math.random()*112;
+  for(let i=0;i<80;i++){
+    const x=(Math.random()<0.5?-1:1)*(10+Math.random()*58),z=-80+Math.random()*156;
     if(HOUSES.some(hh=>Math.hypot(x-hh.x,z-hh.z)<8))continue;
     const y=terrainH(x,z);
     box(0.34,2.0,0.34,0x6a4a30,x,y+1,z,null,true);
@@ -524,8 +583,8 @@ function buildTown(){
       top2.position.set(x+0.9,y+2.8,z+0.4);scene.add(top2);
     }
   }
-  // 水塔 x2（参考图地标）
-  [[-30,-46],[30,-12]].forEach(p=>{
+  // 水塔（参考图地标）
+  [[-38,-62],[36,-18],[-46,52]].forEach(p=>{
     const y=terrainH(p[0],p[1]),wt=new THREE.Group();
     wt.position.set(p[0],y,p[1]);scene.add(wt);
     [[-2.6,-2.6],[2.6,-2.6],[-2.6,2.6],[2.6,2.6]].forEach(q=>{
@@ -553,26 +612,26 @@ function buildTown(){
     const orb=new THREE.Mesh(new THREE.SphereGeometry(0.42,10,10),mat(0xcac2b0));
     orb.position.set(fx,fy+2.4,fz);scene.add(orb);
     colliders.push({x1:fx-2.3,x2:fx+2.3,z1:fz-2.3,z2:fz+2.3});
-    waters.push({g:new THREE.Group(),x:fx+2.8,z:fz,taken:false,fountain:true});
+    waters.push({g:new THREE.Group(),x:fx+2.8,z:fz,taken:false,fountain:true,uses:3});
   }
   // 出口：土路尽头巴士站
   {
-    const ex=roadX(-50),ey=terrainH(ex,-50);
-    box(0.18,3.4,0.18,0x3a3f45,ex+4.6,ey+1.7,-50,null,true);
-    box(1.7,1.05,0.1,0x2a6a8a,ex+4.6,ey+3.2,-50);
-    box(3.6,0.14,1.6,0x6e4a52,ex+4.6,ey+2.75,-48.6);
-    box(2.6,0.12,0.55,0x8a6844,ex+4.6,ey+0.75,-48.8,null,true,woodTex);
+    const ex=roadX(-74),ey=terrainH(ex,-74);
+    box(0.18,3.4,0.18,0x3a3f45,ex+4.6,ey+1.7,-74,null,true);
+    box(1.7,1.05,0.1,0x2a6a8a,ex+4.6,ey+3.2,-74);
+    box(3.6,0.14,1.6,0x6e4a52,ex+4.6,ey+2.75,-72.6);
+    box(2.6,0.12,0.55,0x8a6844,ex+4.6,ey+0.75,-72.8,null,true,woodTex);
     exitGlow=new THREE.Mesh(new THREE.PlaneGeometry(4.2,3.8),
       new THREE.MeshBasicMaterial({color:0x66ffcc,transparent:true,opacity:0,side:THREE.DoubleSide}));
-    exitGlow.position.set(ex,ey+1.9,-51.5);scene.add(exitGlow);
-    box(0.16,3.8,0.16,0x334455,ex-2.1,ey+1.9,-51.5,null,true);
-    box(0.16,3.8,0.16,0x334455,ex+2.1,ey+1.9,-51.5,null,true);
-    box(4.4,0.2,0.2,0x334455,ex,ey+3.85,-51.5);
+    exitGlow.position.set(ex,ey+1.9,-75.5);scene.add(exitGlow);
+    box(0.16,3.8,0.16,0x334455,ex-2.1,ey+1.9,-75.5,null,true);
+    box(0.16,3.8,0.16,0x334455,ex+2.1,ey+1.9,-75.5,null,true);
+    box(4.4,0.2,0.2,0x334455,ex,ey+3.85,-75.5);
   }
   // 边界
-  colliders.push({x1:-58,x2:-57,z1:-60,z2:56},{x1:57,x2:58,z1:-60,z2:56},
-    {x1:-58,x2:58,z1:54,z2:55},{x1:-58,x2:roadX(-52)-2.4,z1:-53.5,z2:-52.5},
-    {x1:roadX(-52)+2.4,x2:58,z1:-53.5,z2:-52.5});
+  colliders.push({x1:-82,x2:-81,z1:-86,z2:80},{x1:81,x2:82,z1:-86,z2:80},
+    {x1:-82,x2:82,z1:78,z2:79},{x1:-82,x2:roadX(-76)-2.4,z1:-77.5,z2:-76.5},
+    {x1:roadX(-76)+2.4,x2:82,z1:-77.5,z2:-76.5});
 }
 function buildEntities(){
   smiler=new THREE.Group();scene.add(smiler);
@@ -626,7 +685,7 @@ function buildEntities(){
 function init(){
   makeTextures();
   scene=new THREE.Scene();
-  camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,600);
+  camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,900);
   renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
   renderer.setSize(innerWidth,innerHeight);
@@ -639,15 +698,21 @@ function init(){
   reset();requestAnimationFrame(loop);
 }
 function reset(){
-  px=roadX(44);pz=44;yaw=0;pitch=0;jumpY=0;vy=0;grounded=true;
+  px=roadX(68);pz=68;yaw=0;pitch=0;jumpY=0;vy=0;grounded=true;
   stamina=100;tapes=0;dead=false;won=false;hidden=false;hideTimer=0;
   flashOn=false;elapsed=0;cycleT=0;darkness=0;phase='day';phaseWarned={};
+  bag={water:0,batt:1};flashPower=100;searching=null;searchT=0;hideSaved=null;
+  doors.forEach(d=>{d.open=false;d.broken=false;d.angle=0;d.target=0;d.breakT=0;
+    d.pivot.rotation.y=0;setDoorCollider(d);});
+  searchSpots.forEach(sp=>sp.done=false);
+  batteries.forEach(b=>{b.taken=false;b.g.visible=true;});
+  updateBag();
   smilerState={x:0,z:-30,active:false};mannState={x:9,z:-8,active:false};
   smiler.visible=false;mannequin.visible=false;
   tapeItems.forEach(t=>{t.taken=false;t.g.visible=true;});
   waters.forEach(w=>{w.taken=false;if(w.g)w.g.visible=true;});
   $('tapeHud').textContent='📼 0 / '+TOTAL_TAPES;
-  $('obj').textContent='☀️ 白天安全，进屋搜集 '+TOTAL_TAPES+' 盘录像带';
+  $('obj').textContent='☀️ 白天安全，进屋翻抽屉搜集 '+TOTAL_TAPES+' 盘录像带';
   $('hideSlats').style.opacity=0;$('danger').style.opacity=0;
   $('flashBtn').classList.remove('on');
   if(exitGlow)exitGlow.material.opacity=0;
@@ -747,41 +812,98 @@ function applyDayNight(){
     if(mannState.active){mannState.active=false;mannequin.visible=false;}
   }
 }
+function updateBag(){
+  $('bagTapes').textContent=tapes+'/'+TOTAL_TAPES;
+  $('bagWater').textContent=bag.water;
+  $('bagBatt').textContent=bag.batt;
+  const fb=$('flashBatt');
+  fb.textContent='🔦 电量 '+Math.ceil(flashPower)+'%';
+  fb.classList.toggle('low',flashPower<25);
+}
+function drinkWater(){
+  if(!playing||dead||won)return;
+  if(bag.water<=0){toast('背包里没有杏仁水，去房子里找',2000);return;}
+  if(stamina>92){toast('体力还满着，先留着',1600);return;}
+  bag.water--;stamina=100;beep(520,0.15);toast('喝下杏仁水，体力恢复！',1800);updateBag();
+}
+function useBattery(){
+  if(!playing||dead||won)return;
+  if(bag.batt<=0){toast('背包里没有电池，去房子里找',2000);return;}
+  if(flashPower>90){toast('手电电量还足，先留着',1600);return;}
+  bag.batt--;flashPower=100;beep(760,0.1);setTimeout(()=>beep(980,0.12),110);
+  toast('换上新电池，手电满电！',1800);updateBag();
+}
 function nearestInteract(){
-  if(hidden)return{type:'unhide',label:'点互动离开柜子（还能躲 '+Math.ceil(12-hideTimer)+' 秒）'};
-  for(const t of tapeItems)if(!t.taken&&dist2(px,pz,t.x,t.z)<2.1)
-    return{type:'tape',label:'📼 点互动拿录像带',item:t};
+  if(hidden)return{type:'unhide',label:'点互动推开柜门出去（还能躲 '+Math.ceil(12-hideTimer)+' 秒）'};
+  if(searching)return{type:'searching',label:'🔍 正在翻找…别走开'};
+  for(const sp of searchSpots)if(!sp.done&&dist2(px,pz,sp.x,sp.z)<2.0)
+    return{type:'search',label:'🔍 点互动翻找'+sp.name,item:sp};
   for(const w of waters)if(!w.taken&&dist2(px,pz,w.x,w.z)<2.0)
-    return{type:'water',label:w.fountain?'🥛 点互动喝杏仁水喷泉':'🥛 点互动喝杏仁水',item:w};
+    return{type:'water',label:w.fountain?'🥛 点互动装一瓶杏仁水进背包':'🥛 点互动把杏仁水放进背包',item:w};
+  for(const b of batteries)if(!b.taken&&dist2(px,pz,b.x,b.z)<2.0)
+    return{type:'batt',label:'🔋 点互动把电池放进背包',item:b};
   for(const wd of wardrobes)if(dist2(px,pz,wd.x,wd.z)<2.0)
     return{type:'hide',label:'🚪 点互动钻进柜子躲怪物',item:wd};
-  const ex=roadX(-50);
-  if(dist2(px,pz,ex,-50.5)<3.0)
+  for(const d of doors)if(!d.broken&&dist2(px,pz,d.x,d.z)<2.4)
+    return{type:'door',label:d.open?'🚪 点互动关门':'🚪 点互动开门',item:d};
+  const ex=roadX(-74);
+  if(dist2(px,pz,ex,-74.5)<3.2)
     return{type:'exit',label:tapes>=TOTAL_TAPES?'🚌 点互动上巴士逃离！':'🚌 还差 '+(TOTAL_TAPES-tapes)+' 盘录像带'};
   return null;
+}
+function finishSearch(sp){
+  sp.done=true;
+  if(sp.loot==='tape'){
+    tapes++;$('tapeHud').textContent='📼 '+tapes+' / '+TOTAL_TAPES;updateBag();
+    beep(880,0.12);setTimeout(()=>beep(1320,0.16),120);
+    if(tapes>=TOTAL_TAPES){$('obj').textContent='🚌 去土路尽头巴士站逃离！';
+      exitGlow.material.opacity=0.4;toast('在'+sp.name+'里找到最后一盘！快去巴士站！',3400);}
+    else toast('在'+sp.name+'里找到录像带 '+tapes+' / '+TOTAL_TAPES,2800);
+  }else if(sp.loot==='water'){
+    bag.water++;updateBag();beep(620,0.12);
+    toast('在'+sp.name+'里找到杏仁水，已放进背包',2400);
+  }else if(sp.loot==='batt'){
+    bag.batt++;updateBag();beep(760,0.12);
+    toast('在'+sp.name+'里找到电池，已放进背包',2400);
+  }else{
+    beep(300,0.15);toast('翻遍了'+sp.name+'，什么都没有…',2200);
+  }
 }
 function interact(){
   if(!playing||dead||won)return;
   const n=nearestInteract();if(!n)return;
-  if(n.type==='tape'){
-    n.item.taken=true;n.item.g.visible=false;tapes++;
-    $('tapeHud').textContent='📼 '+tapes+' / '+TOTAL_TAPES;
-    beep(880,0.12);setTimeout(()=>beep(1320,0.16),120);
-    if(tapes>=TOTAL_TAPES){$('obj').textContent='🚌 去土路尽头巴士站逃离！';
-      exitGlow.material.opacity=0.4;toast('集齐了！快去土路尽头的巴士站！',3200);}
-    else toast('拿到录像带 '+tapes+' / '+TOTAL_TAPES,2400);
+  if(n.type==='search'){
+    searching=n.item;searchT=0;beep(420,0.08);
+    $('searchWrap').style.opacity=1;
+    $('searchTxt').textContent='🔍 翻找'+n.item.name+'中…';
   }else if(n.type==='water'){
-    if(!n.item.fountain){n.item.taken=true;n.item.g.visible=false;}
-    stamina=100;beep(520,0.15);toast('喝下杏仁水，体力恢复！',1800);
+    if(n.item.fountain){n.item.uses--;if(n.item.uses<=0)n.item.taken=true;}
+    else{n.item.taken=true;n.item.g.visible=false;}
+    bag.water++;updateBag();beep(620,0.12);
+    toast('杏仁水放进背包（现有 '+bag.water+' 瓶），点背包「喝」使用',2400);
+  }else if(n.type==='batt'){
+    n.item.taken=true;n.item.g.visible=false;
+    bag.batt++;updateBag();beep(760,0.12);
+    toast('电池放进背包（现有 '+bag.batt+' 节），手电没电点「换」',2400);
+  }else if(n.type==='door'){
+    const d=n.item;d.open=!d.open;d.target=d.open?-1.85:0;setDoorCollider(d);
+    beep(d.open?340:260,0.14,'sine',0.06);
+    toast(d.open?'门开了':'门关上了，能挡怪物一会儿',1600);
   }else if(n.type==='hide'){
+    hideSaved={x:px,z:pz,yaw:yaw,pitch:pitch};
+    px=n.item.ix;pz=n.item.iz;yaw=n.item.yaw;pitch=0;
     hidden=true;hideTimer=0;$('hideSlats').style.opacity=1;beep(180,0.2);
-    toast('钻进柜子……屏住呼吸，最多躲 12 秒',2400);
+    toast('钻进柜子了，透过门缝看外面……最多躲 12 秒',2800);
   }else if(n.type==='unhide'){
-    hidden=false;$('hideSlats').style.opacity=0;beep(240,0.15);
+    exitWardrobe();
   }else if(n.type==='exit'){
     if(tapes>=TOTAL_TAPES)endGame(true);
     else toast('巴士司机摇头：录像带还没集齐',2200);
   }
+}
+function exitWardrobe(){
+  hidden=false;$('hideSlats').style.opacity=0;beep(240,0.15);
+  if(hideSaved){px=hideSaved.x;pz=hideSaved.z;yaw=hideSaved.yaw;hideSaved=null;}
 }
 function endGame(win){
   if(win)won=true;else dead=true;playing=false;stopMusic();
@@ -836,11 +958,12 @@ function loop(now){
   const fx=-Math.sin(yaw)*Math.cos(pitch),fy=Math.sin(pitch),fz=-Math.cos(yaw)*Math.cos(pitch);
   flash.target.position.set(px+fx*10,camera.position.y+fy*10,pz+fz*10);
   flash.visible=flashOn;
-  flash.intensity=flashOn?(Math.random()<0.02?0.6:1.7):0;
+  flash.intensity=flashOn?((flashPower<25&&Math.random()<0.16)||Math.random()<0.02?0.5:1.7):0;
   tapeItems.forEach((t,i)=>{if(!t.taken)t.g.rotation.y=now*0.002+i;});
+  batteries.forEach((b,i)=>{if(!b.taken)b.g.rotation.y=now*0.003+i;});
   if(exitGlow&&tapes>=TOTAL_TAPES)exitGlow.material.opacity=0.3+Math.sin(now*0.005)*0.15;
   clouds.forEach((c,i)=>{c.position.x+=dt*(0.7+i%3*0.25);
-    if(c.position.x>210)c.position.x=-210;});
+    if(c.position.x>270)c.position.x=-270;});
   if(playing){
     // DV 时间码跟随昼夜：白天上午 → 夜里深夜
     const dayFrac=(cycleT/CYCLE);
@@ -868,12 +991,59 @@ function tryJump(){
 }
 function toggleFlash(){
   if(!playing)return;
+  if(!flashOn&&flashPower<=0){
+    toast(bag.batt>0?'手电没电了，点背包「换」装电池':'手电没电了，去找电池！',2600);
+    beep(220,0.15);return;
+  }
   flashOn=!flashOn;
   $('flashBtn').classList.toggle('on',flashOn);
   beep(flashOn?900:500,0.06);
 }
 function update(dt){
   elapsed+=dt;
+  // 手电耗电
+  if(flashOn){
+    flashPower=Math.max(0,flashPower-dt*1.15);
+    if(flashPower<=0){flashOn=false;$('flashBtn').classList.remove('on');
+      toast(bag.batt>0?'手电没电了！点背包「换」装电池':'手电没电了，去找电池！',3000);
+      beep(200,0.3);}
+    if(Math.floor(elapsed*2)!==Math.floor((elapsed-dt)*2))updateBag();
+  }
+  // 搜索进度（走开或被打断就取消）
+  if(searching){
+    if(hidden||dist2(px,pz,searching.x,searching.z)>2.4){
+      searching=null;$('searchWrap').style.opacity=0;
+      toast('搜索被打断了',1500);
+    }else{
+      searchT+=dt;
+      $('searchFill').style.width=Math.min(100,searchT/2.4*100)+'%';
+      if(searchT>=2.4){
+        const sp=searching;searching=null;searchT=0;
+        $('searchWrap').style.opacity=0;$('searchFill').style.width='0%';
+        finishSearch(sp);
+      }
+    }
+  }
+  // 门动画 + 怪物破门
+  for(const d of doors){
+    if(Math.abs(d.angle-d.target)>0.01){
+      d.angle+=(d.target-d.angle)*Math.min(1,dt*7);
+      d.pivot.rotation.y=d.angle+(d.shake>0?Math.sin(elapsed*46)*0.05*d.shake:0);
+    }
+    if(d.shake>0)d.shake=Math.max(0,d.shake-dt*2);
+    if(!d.open&&!d.broken&&insideHouse(d.house)){
+      const mNear=(smilerState.active&&dist2(smilerState.x,smilerState.z,d.x,d.z)<2.2)
+        ||(mannState.active&&dist2(mannState.x,mannState.z,d.x,d.z)<2.2);
+      if(mNear){
+        d.breakT+=dt;d.shake=1;
+        if(Math.random()<0.06)beep(90+Math.random()*50,0.2,'sine',0.1);
+        if(d.breakT>4.5){
+          d.broken=true;d.open=true;d.target=-2.4;setDoorCollider(d);
+          toast('💥 怪物把门撞破了！',3000);beep(70,0.6,'sine',0.14);glitchBurst();
+        }
+      }else d.breakT=Math.max(0,d.breakT-dt*0.5);
+    }
+  }
   cycleT=(cycleT+dt)%CYCLE;
   applyDayNight();
   let mx=joyX,mz=joyY;
@@ -884,8 +1054,8 @@ function update(dt){
   const len=Math.hypot(mx,mz);moving=len>0.15&&!hidden;
   const wantRun=(runHeld||keys['ShiftLeft']||keys['ShiftRight'])&&moving;
   const running=wantRun&&stamina>1;
-  if(running)stamina=Math.max(0,stamina-26*dt);
-  else stamina=Math.min(100,stamina+13*dt);
+  if(running)stamina=Math.max(0,stamina-32*dt);
+  else stamina=Math.min(100,stamina+10*dt);
   $('stamFill').style.width=stamina+'%';
   if(moving){
     const sp=running?6.6:3.8,nx=mx/Math.max(1,len),nz=mz/Math.max(1,len);
@@ -903,7 +1073,7 @@ function update(dt){
   if(hidden){
     hideTimer+=dt;
     if(hideTimer>=12){
-      hidden=false;$('hideSlats').style.opacity=0;
+      exitWardrobe();
       toast('柜子里太闷了，你被迫出来了！',2400);beep(200,0.25);
     }
   }
@@ -915,7 +1085,7 @@ function update(dt){
   if(smilerState.active){
     const d=dist2(px,pz,smilerState.x,smilerState.z);
     const lit=flashOn&&lookingAt(smilerState.x,smilerState.z)>0.8&&d<28;
-    let sp=(hidden?1.1:(lit?0.5:2.5))+tapes*0.12+(darkness-0.55)*1.2;
+    let sp=(hidden?1.3:(lit?0.55:3.0))+tapes*0.18+(darkness-0.55)*1.6;
     if(!hidden||d>4){
       const dx=(px-smilerState.x)/(d||1),dz=(pz-smilerState.z)/(d||1);
       const nx=smilerState.x+dx*sp*dt,nz=smilerState.z+dz*sp*dt;
@@ -936,7 +1106,7 @@ function update(dt){
     const d=dist2(px,pz,mannState.x,mannState.z);
     const watched=!hidden&&lookingAt(mannState.x,mannState.z)>0.42&&d<34;
     if(!watched&&d>1.0){
-      const sp=hidden?0.9:4.4;
+      const sp=hidden?1.1:5.0;
       const dx=(px-mannState.x)/(d||1),dz=(pz-mannState.z)/(d||1);
       const nx=mannState.x+dx*sp*dt,nz=mannState.z+dz*sp*dt;
       if(!collide(nx,mannState.z))mannState.x=nx;
@@ -959,7 +1129,7 @@ function startGame(){
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
     screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});
   }catch(e){}
-  toast('☀️ 白天安全，进屋搜录像带，天黑前找地方躲',3200);
+  toast('☀️ 白天更长了，进屋翻抽屉搜录像带，天黑前关门躲好',3400);
   beep(660,0.12);startMusic();
 }
 $('startButton').addEventListener('click',startGame);
@@ -967,6 +1137,8 @@ $('restartButton').addEventListener('click',()=>{started=false;startGame();});
 $('interactBtn').addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});
 $('interactBtn').addEventListener('click',interact);
 $('flashBtn').addEventListener('click',toggleFlash);
+$('drinkBtn').addEventListener('click',drinkWater);
+$('battBtn').addEventListener('click',useBattery);
 $('jumpBtn').addEventListener('touchstart',e=>{e.preventDefault();tryJump();},{passive:false});
 $('jumpBtn').addEventListener('click',tryJump);
 const runBtn=$('runBtn');
@@ -1018,6 +1190,8 @@ addEventListener('mousemove',e=>{
 addEventListener('keydown',e=>{keys[e.code]=true;
   if(e.code==='KeyE')interact();
   if(e.code==='KeyF')toggleFlash();
+  if(e.code==='KeyQ')drinkWater();
+  if(e.code==='KeyR')useBattery();
   if(e.code==='Space'){tryJump();e.preventDefault();}
   if(['ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();});
 addEventListener('keyup',e=>keys[e.code]=false);

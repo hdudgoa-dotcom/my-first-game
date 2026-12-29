@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v13</title>
+<title>94号街区 v14</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -120,7 +120,7 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v13 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v14 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里手电照住怪物会让它减速，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
@@ -634,9 +634,9 @@ function buildHouse(hh){
     lbox(0.1,0.78,0.1,0x6a4a30,p[0],fy+0.39,p[1]));
   col(-1.8,-2.2,2.2,1.15);
   lbox(0.5,0.5,0.5,0x7a5a3a,-1.8,fy+0.25,-0.9,true);
-  lbox(2.5,0.55,1.05,0x8a4a5a,1.6,fy+0.45,2.7,true);       // 沙发座
-  lbox(2.5,0.85,0.28,0x7a3f4f,1.6,fy+0.85,3.15,true);      // 沙发背
-  [-1,1].forEach(s=>lbox(0.3,0.75,1.05,0x7a3f4f,1.6+s*1.25,fy+0.6,2.7,true));
+  lbox(2.4,0.55,1.0,0x8a4a5a,2.75,fy+0.45,3.05,true);      // 沙发座（靠前墙右角，不挡门）
+  lbox(2.4,0.85,0.26,0x7a3f4f,2.75,fy+0.85,3.45,true);     // 沙发背
+  [-1,1].forEach(s=>lbox(0.28,0.75,1.0,0x7a3f4f,2.75+s*1.2,fy+0.6,3.05,true));
   lbox(1.5,0.5,2.5,0x5a6e8a,-3.1,fy+0.4,1.9,true);         // 床
   lbox(1.5,0.18,2.5,0xe8e2d4,-3.1,fy+0.72,1.9);
   lbox(1.1,0.16,0.55,0xffffff,-3.1,fy+0.85,0.95);
@@ -693,8 +693,8 @@ function buildHouse(hh){
   }
   // 明面电池（部分房子沙发旁）
   if(hh.idx%3===2){
-    const bp=toWorld(2.9,2.2);
-    const bg=new THREE.Group();bg.position.set(2.9,fy+0.12,2.2);g.add(bg);
+    const bp=toWorld(2.9,1.85);
+    const bg=new THREE.Group();bg.position.set(2.9,fy+0.12,1.85);g.add(bg);
     box(0.34,0.14,0.14,0x2a8a4a,0,0,0,bg);
     box(0.1,0.15,0.15,0xffd76a,0.1,0,0,bg);
     batteries.push({g:bg,x:bp.x,z:bp.z,taken:false});

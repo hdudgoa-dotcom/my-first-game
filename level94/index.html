@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v12</title>
+<title>94号街区 v13</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -120,8 +120,8 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v12 · TAPE 94 · PLAY ▶</div>
-<p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
+<h1>94号街区</h1><div class="ver">v13 · TAPE 94 · PLAY ▶</div>
+<p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里手电照住怪物会让它减速，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
@@ -149,9 +149,9 @@ let terrainMesh,blackHole,bhRing,flashMonT=3,flashMonShow=0;
 const houseGroups=[];
 let smilerState={x:0,z:-30,active:false},mannState={x:8,z:-6,active:false};
 const TOTAL_TAPES=5;
-// 昼夜：白天240s 黄昏15s（v12缩短） 夜晚90s 黎明25s
-const DAY=240,DUSK=15,NIGHT=90,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
-let cycleT=0,darkness=0,phase='day',phaseWarned={};
+// 昼夜：白天120s(2分钟) 黄昏15s 夜晚60s(1分钟) 黎明25s
+const DAY=120,DUSK=15,NIGHT=60,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
+let cycleT=0,darkness=0,phase='day',phaseWarned={},dnTick=0;
 // 马卡龙色房子：粉/蓝/紫/黄/绿/米白
 const houseColors=[0xf6c6d4,0xaecfe8,0xcdbce8,0xf6e3a1,0xb5dfc0,0xf3ead6,0xf2b8a0,0xa8d8d8,0xe8b7e0,0xbcd4f2,0xf6d8a8,0xc4e2b8,0xf0c0c8,0xb8c8ec,0xe4d4f0,0xf3ead6,0xf6c6d4,0xaecfe8,0xf6e3a1,0xb5dfc0,0xcdbce8,0xf2b8a0,0xa8d8d8,0xe8b7e0];
 // 房子散布在各个山丘顶和坡上，距离拉开，不沿一条路排队；门朝小镇中心
@@ -244,10 +244,15 @@ function makeTextures(){
       g.bezierCurveTo(w*0.3,y+4,w*0.6,y-4,w,y+2);g.stroke();}
   },1,1);
 }
-function mat(c){return new THREE.MeshLambertMaterial({color:c});}
+const _matCache={},_geoCache={};
+function mat(c){return _matCache[c]||(_matCache[c]=new THREE.MeshLambertMaterial({color:c}));}
 function box(w,h,d,c,x,y,z,parent,collide,tex){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
-    tex?new THREE.MeshLambertMaterial({color:c,map:tex}):mat(c));
+  const gk=w+','+h+','+d;
+  const geo=_geoCache[gk]||(_geoCache[gk]=new THREE.BoxGeometry(w,h,d));
+  let material;
+  if(tex){const mk=c+'|'+tex.uuid;material=_matCache[mk]||(_matCache[mk]=new THREE.MeshLambertMaterial({color:c,map:tex}));}
+  else material=mat(c);
+  const m=new THREE.Mesh(geo,material);
   m.position.set(x,y,z);(parent||scene).add(m);
   if(collide)colliders.push({x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2});
   return m;
@@ -308,26 +313,61 @@ function buildSky(){
   blackHole.add(bhRing);
   blackHole.position.set(-70,122,-235);blackHole.lookAt(0,16,40);
   blackHole.visible=false;scene.add(blackHole); // 固定在远处天空，不跟随玩家/屏幕
-  // 白云（精灵，飘动）
-  const cloudTex=canvasTex(256,128,(g,w,h)=>{
-    g.clearRect(0,0,w,h);
-    for(let i=0;i<26;i++){const x=40+Math.random()*(w-80),y=45+Math.random()*40,r=18+Math.random()*30;
-      const gr=g.createRadialGradient(x,y,0,x,y,r);
-      gr.addColorStop(0,'rgba(255,255,255,.85)');gr.addColorStop(1,'rgba(255,255,255,0)');
-      g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();}
-  });
-  cloudTex.wrapS=cloudTex.wrapT=THREE.ClampToEdgeWrapping;
-  for(let i=0;i<32;i++){
-    const sp2=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,
-      opacity:0.85+Math.random()*0.15,depthWrite:false,fog:false}));
-    const s=55+Math.random()*70;
-    sp2.scale.set(s,s*0.36,1);
-    sp2.position.set(-260+Math.random()*520,46+Math.random()*46,-280+Math.random()*500);
+  // 白云（精灵，飘动）：积云质感——顶部受光、底部阴影、平底，3种形态
+  function makeCloudTex(seed){
+    const t=canvasTex(512,256,(g,w,h)=>{
+      g.clearRect(0,0,w,h);
+      let sd=seed;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+      const puffs=[];
+      const n=22+Math.floor(rnd()*8);
+      for(let i=0;i<n;i++){
+        const fx=(i/(n-1)-0.5)*2;               // -1..1
+        const cx=w/2+fx*w*0.36+(rnd()-0.5)*36;
+        const dome=Math.cos(fx*Math.PI*0.42);    // 中间高、两边低
+        const cy=h*0.62-dome*h*0.20+(rnd()-0.5)*16;
+        const r=(26+rnd()*44)*(0.55+dome*0.65);
+        puffs.push([cx,cy,r]);
+      }
+      // 先画底部阴影层（蓝灰）
+      for(const q of puffs){
+        const gr=g.createRadialGradient(q[0],q[1]+q[2]*0.42,0,q[0],q[1]+q[2]*0.42,q[2]);
+        gr.addColorStop(0,'rgba(148,164,186,.55)');
+        gr.addColorStop(0.7,'rgba(168,182,202,.28)');
+        gr.addColorStop(1,'rgba(180,194,212,0)');
+        g.fillStyle=gr;g.beginPath();g.arc(q[0],q[1]+q[2]*0.42,q[2],0,7);g.fill();
+      }
+      // 主体：上亮下暗的径向渐变
+      for(const q of puffs){
+        const gr=g.createRadialGradient(q[0]-q[2]*0.25,q[1]-q[2]*0.45,q[2]*0.08,q[0],q[1],q[2]);
+        gr.addColorStop(0,'rgba(255,255,255,.96)');
+        gr.addColorStop(0.55,'rgba(244,248,252,.82)');
+        gr.addColorStop(0.85,'rgba(205,216,230,.38)');
+        gr.addColorStop(1,'rgba(190,204,222,0)');
+        g.fillStyle=gr;g.beginPath();g.arc(q[0],q[1],q[2],0,7);g.fill();
+      }
+      // 平底阴影带
+      const base=g.createLinearGradient(0,h*0.58,0,h*0.82);
+      base.addColorStop(0,'rgba(150,166,188,0)');
+      base.addColorStop(0.55,'rgba(150,166,188,.30)');
+      base.addColorStop(1,'rgba(150,166,188,0)');
+      g.fillStyle=base;
+      g.beginPath();g.ellipse(w/2,h*0.70,w*0.38,h*0.11,0,0,7);g.fill();
+    });
+    t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+    return t;
+  }
+  const cloudTexes=[makeCloudTex(12345),makeCloudTex(98765),makeCloudTex(55555)];
+  for(let i=0;i<26;i++){
+    const sp2=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTexes[i%3],transparent:true,
+      opacity:0.78+Math.random()*0.2,depthWrite:false,fog:false}));
+    const sc=60+Math.random()*85;
+    sp2.scale.set(sc,sc*0.42,1);
+    sp2.position.set(-270+Math.random()*540,52+Math.random()*52,-290+Math.random()*510);
     scene.add(sp2);clouds.push(sp2);
   }
 }
 function buildTerrain(){
-  const size=400,seg=330; // 高密度地形网格，贴合 terrainH，防地面穿模
+  const size=400,seg=240; // 高密度地形网格，贴合 terrainH，防地面穿模
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,colors=[];
@@ -387,7 +427,7 @@ function buildTerrain(){
   bladeTex.wrapS=bladeTex.wrapT=THREE.ClampToEdgeWrapping;
   const bladeGeo=new THREE.PlaneGeometry(0.85,0.6);bladeGeo.translate(0,0.3,0);
   const bladeMat=new THREE.MeshLambertMaterial({map:bladeTex,alphaTest:0.35,side:THREE.DoubleSide});
-  const COUNT=3400,grass=new THREE.InstancedMesh(bladeGeo,bladeMat,COUNT);
+  const COUNT=1800,grass=new THREE.InstancedMesh(bladeGeo,bladeMat,COUNT);
   const dummy=new THREE.Object3D();let placed=0,tries=0;
   while(placed<COUNT&&tries<COUNT*4){
     tries++;
@@ -403,9 +443,9 @@ function buildTerrain(){
   // 野花点缀
   const flowerGeo=new THREE.SphereGeometry(0.07,6,5);
   const flowers=new THREE.InstancedMesh(flowerGeo,
-    new THREE.MeshBasicMaterial({color:0xffffff}),260);
+    new THREE.MeshBasicMaterial({color:0xffffff}),140);
   const fc=[new THREE.Color(0xffffff),new THREE.Color(0xffd76a),new THREE.Color(0xff9ec4)];
-  for(let i=0;i<260;i++){
+  for(let i=0;i<140;i++){
     const x=-72+Math.random()*144,z=-78+Math.random()*150;
     dummy.position.set(x,terrainH(x,z)+0.22,z);dummy.rotation.set(0,0,0);
     dummy.scale.set(1,1,1);dummy.updateMatrix();
@@ -419,7 +459,7 @@ function buildFences(){
   const picketMat=mat(0xffffff);
   const positions=[],rails=[];
   function fenceLine(x1,z1,x2,z2,gapAt){
-    const len=Math.hypot(x2-x1,z2-z1),n=Math.max(2,Math.floor(len/0.55));
+    const len=Math.hypot(x2-x1,z2-z1),n=Math.max(2,Math.floor(len/0.85));
     for(let i=0;i<=n;i++){
       const t=i/n,x=x1+(x2-x1)*t,z=z1+(z2-z1)*t;
       if(gapAt&&Math.hypot(x-gapAt[0],z-gapAt[1])<1.7)continue;
@@ -458,13 +498,20 @@ function buildFences(){
     dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
   });
   scene.add(inst);
-  for(const r of rails){
+  // 横杆合并为一个实例化网格（原来几百个独立网格，很吃帧率）
+  const railInst=new THREE.InstancedMesh(new THREE.BoxGeometry(0.05,0.09,1),picketMat,rails.length);
+  const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_up=new THREE.Vector3(0,0,1),
+        _dir=new THREE.Vector3(),_pos=new THREE.Vector3(),_scl=new THREE.Vector3();
+  rails.forEach((r,i)=>{
     const y1=terrainH(r[0],r[1]),y2=terrainH(r[2],r[3]);
-    const len=Math.hypot(r[2]-r[0],r[3]-r[1],y2-y1);
-    const rail=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.09,len),picketMat);
-    rail.position.set((r[0]+r[2])/2,(y1+y2)/2+0.68,(r[1]+r[3])/2);
-    rail.lookAt(r[2],y2+0.68,r[3]);scene.add(rail);
-  }
+    _dir.set(r[2]-r[0],y2-y1,r[3]-r[1]);
+    const len=_dir.length();_dir.normalize();
+    _q.setFromUnitVectors(_up,_dir);
+    _pos.set((r[0]+r[2])/2,(y1+y2)/2+0.68,(r[1]+r[3])/2);
+    _scl.set(1,1,len);
+    _m4.compose(_pos,_q,_scl);railInst.setMatrixAt(i,_m4);
+  });
+  scene.add(railInst);
 }
 function setDoorCollider(d){
   // 关门时门洞被挡住；开门/破门后放行
@@ -918,7 +965,7 @@ function init(){
   scene=new THREE.Scene();
   camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.15,720);
   renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.3)); // 限制像素比，手机更流畅
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.72; // 降低曝光
   renderer.setSize(innerWidth,innerHeight);
   $('game').appendChild(renderer.domElement);
@@ -1016,10 +1063,18 @@ function applyDayNight(){
   clouds.forEach(c=>{
     c.material.color.setRGB(1-darkness*0.98,1-darkness*0.98,1-darkness*0.97);
   });
-  lampLights.forEach(l=>{l.pl.intensity=darkness*0.85;
+  // 性能：几十个点光源全开很卡，只启用离玩家最近的几个
+  const sortedLamps=lampLights.slice().sort((a,b)=>
+    ((a.pl.position.x-px)**2+(a.pl.position.z-pz)**2)-((b.pl.position.x-px)**2+(b.pl.position.z-pz)**2));
+  sortedLamps.forEach((l,i)=>{
+    l.pl.visible=darkness>0.25&&i<3;
+    l.pl.intensity=darkness*0.85;
     l.bulb.material.color.setHex(l.beacon?(darkness>0.35?0xff2233:0x882222):(darkness>0.35?0xffd98a:0xd8d8d8));});
-  houseLights.forEach(pl=>pl.intensity=darkness*0.85);
-  winMats.forEach(m=>m.color.setHex(darkness>0.35?0xffd98a:0x111418));
+  const sortedHouse=houseLights.slice().sort((a,b)=>
+    ((a.position.x-px)**2+(a.position.z-pz)**2)-((b.position.x-px)**2+(b.position.z-pz)**2));
+  sortedHouse.forEach((pl,i)=>{pl.visible=darkness>0.25&&i<3;pl.intensity=darkness*0.85;});
+  const winC=darkness>0.35?0xffd98a:0x111418;
+  if(winMats._lastC!==winC){winMats._lastC=winC;winMats.forEach(m=>m.color.setHex(winC));}
   const mm=Math.floor(remain/60),ss=Math.floor(remain%60);
   $('phaseHud').textContent=label+' · 还剩 '+mm+':'+String(ss).padStart(2,'0');
   // 阶段提示（每周期一次）
@@ -1228,7 +1283,7 @@ function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
 function glitchBurst(){const t=$('track');t.style.transition='none';t.style.top='-80px';
   requestAnimationFrame(()=>{t.style.transition='top .5s linear';t.style.top='110%';});}
 // ===== 主循环：固定 60 次/秒逻辑 =====
-let acc=0,lastT=performance.now(),noiseTick=0;
+let acc=0,lastT=performance.now(),noiseTick=0,fpsAcc=0,fpsN=0;
 function loop(now){
   requestAnimationFrame(loop);
   let dt=(now-lastT)/1000;lastT=now;
@@ -1263,6 +1318,15 @@ function loop(now){
     $('clock').textContent=(hh>=12?'PM ':'AM ')+((hh+11)%12+1)+':'+String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
     const batt=Math.max(5,72-Math.floor(elapsed/14));
     $('batt').textContent=(batt>50?'▰▰▰▱ ':batt>25?'▰▰▱▱ ':'▰▱▱▱ ')+batt+'%';
+  }
+  // 动态分辨率：持续掉帧就降像素比保流畅，流畅了再升回来
+  fpsAcc+=dt;fpsN++;
+  if(fpsAcc>=2){
+    const avg=fpsN/fpsAcc;fpsAcc=0;fpsN=0;
+    const cur=renderer.getPixelRatio();
+    if(avg<42&&cur>0.85)renderer.setPixelRatio(Math.max(0.85,cur-0.2));
+    else if(avg>57&&cur<Math.min(devicePixelRatio,1.3))
+      renderer.setPixelRatio(Math.min(Math.min(devicePixelRatio,1.3),cur+0.15));
   }
   if(++noiseTick%6===0)drawNoise();
   if(Math.random()<0.004)glitchBurst();
@@ -1353,7 +1417,7 @@ function update(dt){
     }
   }
   cycleT=(cycleT+dt)%CYCLE;
-  applyDayNight();
+  if((dnTick=(dnTick+1)%6)===0)applyDayNight(); // 昼夜/灯光每0.1秒更新，省帧率
   let mx=joyX,mz=joyY;
   if(keys['KeyW']||keys['ArrowUp'])mz-=1;
   if(keys['KeyS']||keys['ArrowDown'])mz+=1;
@@ -1392,8 +1456,9 @@ function update(dt){
   // 笑魇（仅夜晚）
   if(smilerState.active){
     const d=dist2(px,pz,smilerState.x,smilerState.z);
-    const lit=flashOn&&lookingAt(smilerState.x,smilerState.z)>0.8&&d<28;
-    let sp=(hidden?1.3:(lit?0.55:3.0))+tapes*0.18+(darkness-0.55)*1.6;
+    const lit=flashOn&&darkness>0.4&&lookingAt(smilerState.x,smilerState.z)>0.72&&d<30;
+    // 夜里手电照住笑魇：大幅减速（不叠加难度加速）
+    let sp=lit?0.45:((hidden?1.3:3.0)+tapes*0.18+(darkness-0.55)*1.6);
     if(!hidden||d>4){
       const dx=(px-smilerState.x)/(d||1),dz=(pz-smilerState.z)/(d||1);
       const nx=smilerState.x+dx*sp*dt,nz=smilerState.z+dz*sp*dt;
@@ -1413,8 +1478,10 @@ function update(dt){
   if(mannState.active){
     const d=dist2(px,pz,mannState.x,mannState.z);
     const watched=!hidden&&lookingAt(mannState.x,mannState.z)>0.42&&d<34;
+    // 夜里手电光束边缘扫到模特也减速；正盯住它则完全不动
+    const litM=flashOn&&darkness>0.4&&lookingAt(mannState.x,mannState.z)>0.18&&d<30;
     if(!watched&&d>1.0){
-      const sp=hidden?1.1:5.0;
+      const sp=hidden?1.1:(litM?1.3:5.0);
       const dx=(px-mannState.x)/(d||1),dz=(pz-mannState.z)/(d||1);
       const nx=mannState.x+dx*sp*dt,nz=mannState.z+dz*sp*dt;
       if(!collide(nx,mannState.z))mannState.x=nx;

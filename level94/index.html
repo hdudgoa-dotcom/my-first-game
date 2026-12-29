@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v9</title>
+<title>94号街区 v10</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -10,11 +10,11 @@ font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-actio
 #game.hallu{animation:halluWarp .34s ease-in-out infinite;will-change:transform,filter}
 @keyframes halluWarp{0%{transform:translate(0,0) skewX(0deg) scale(1,1) rotate(0deg);filter:sepia(.10) saturate(1.5) contrast(1.09) brightness(.80) hue-rotate(0deg)}20%{transform:translate(-10px,5px) skewX(2.6deg) skewY(1.2deg) scale(1.03,.97) rotate(-.5deg);filter:sepia(.2) saturate(2) contrast(1.2) brightness(.72) hue-rotate(28deg)}45%{transform:translate(8px,-7px) skewX(-3deg) skewY(-1.6deg) scale(.97,1.04) rotate(.6deg);filter:sepia(.05) saturate(1.2) contrast(1.25) brightness(.88) hue-rotate(-35deg)}70%{transform:translate(-5px,-3px) skewX(1.8deg) scale(1.02,1.01) rotate(-.3deg);filter:sepia(.25) saturate(1.9) contrast(1.15) brightness(.76) hue-rotate(55deg)}100%{transform:translate(0,0) skewX(0deg) scale(1,1) rotate(0deg);filter:sepia(.10) saturate(1.5) contrast(1.09) brightness(.80) hue-rotate(0deg)}}canvas{display:block}
 #vhs{position:fixed;inset:0;z-index:8;pointer-events:none;
-background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px)}
+background:repeating-linear-gradient(0deg,rgba(0,0,0,.055) 0 1px,transparent 1px 4px)}
 #vig{position:fixed;inset:0;z-index:9;pointer-events:none;
 background:radial-gradient(ellipse at center,transparent 54%,rgba(0,0,0,.5) 100%)}
-#noise{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:.09;width:100%;height:100%}
-#track{position:fixed;left:0;right:0;height:70px;z-index:8;pointer-events:none;opacity:.22;
+#noise{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:.035;width:100%;height:100%}
+#track{position:fixed;left:0;right:0;height:70px;z-index:8;pointer-events:none;opacity:.10;
 background:linear-gradient(180deg,transparent,rgba(255,255,255,.5),transparent);top:-80px}
 .hud{position:fixed;z-index:12;pointer-events:none;font-family:"Courier New",monospace;
 text-shadow:2px 0 rgba(255,0,60,.5),-2px 0 rgba(0,200,255,.5),0 2px 6px #000}
@@ -120,7 +120,7 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v9 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v10 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
@@ -1285,7 +1285,7 @@ function loop(now){
     const batt=Math.max(5,72-Math.floor(elapsed/14));
     $('batt').textContent=(batt>50?'▰▰▰▱ ':batt>25?'▰▰▱▱ ':'▰▱▱▱ ')+batt+'%';
   }
-  if(++noiseTick%3===0)drawNoise();
+  if(++noiseTick%6===0)drawNoise();
   if(Math.random()<0.004)glitchBurst();
   renderer.render(scene,camera);
 }

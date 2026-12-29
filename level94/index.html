@@ -186,10 +186,11 @@ function makeTextures(){
       g.beginPath();g.arc(Math.random()*w,Math.random()*h,14+Math.random()*26,0,7);g.fill();}
   },60,60);
   dirtTex=canvasTex(256,256,(g,w,h)=>{
-    g.fillStyle='#c2a878';g.fillRect(0,0,w,h);
-    for(let i=0;i<2600;i++){g.fillStyle=['#b09668','#d2ba8c','#a68a5c','#cdb488'][i%4];
+    g.fillStyle='#d9d3c1';g.fillRect(0,0,w,h);
+    for(let i=0;i<2600;i++){g.fillStyle=['#c9c2ae','#e6e0cf','#bfb8a2','#ded8c6'][i%4];
       g.fillRect(Math.random()*w,Math.random()*h,3,3);}
-    g.fillStyle='rgba(140,115,80,.5)';g.fillRect(38,0,26,h);g.fillRect(w-64,0,26,h);
+    g.fillStyle='rgba(170,160,135,.35)';g.fillRect(52,0,22,h);g.fillRect(w-74,0,22,h);
+    g.fillStyle='#f6f4ec';g.fillRect(0,0,13,h);g.fillRect(w-13,0,13,h); // 白色路缘
   },1,26);
   sidingTex=canvasTex(256,256,(g,w,h)=>{
     g.fillStyle='#ffffff';g.fillRect(0,0,w,h);
@@ -284,7 +285,7 @@ function buildTerrain(){
   const pts=[],uvs=[],idx=[];
   for(let z=74;z>=-82;z-=2){
     const cx=roadX(z),dx=(roadX(z-2)-roadX(z+2))/4;
-    const len=Math.hypot(1,dx),nx=1/len,nz=dx/len,W=3.1;
+    const len=Math.hypot(1,dx),nx=1/len,nz=dx/len,W=3.6;
     pts.push(cx-nx*W,terrainH(cx-nx*W,z-nz*W)+0.06,z-nz*W);
     pts.push(cx+nx*W,terrainH(cx+nx*W,z+nz*W)+0.06,z+nz*W);
     uvs.push(0,(74-z)/4,1,(74-z)/4);
@@ -413,7 +414,7 @@ function insideHouse(hh){
 function buildHouse(hh){
   const side=hh.side,hx=hh.x,hz=hh.z,baseY=pads[hh.idx].h;
   const color=houseColors[hh.idx%houseColors.length];
-  const roofC=[0x7a4a32,0x6b3f2c,0x83543a,0x5f3a2a][hh.idx%4];
+  const roofC=[0x8a4438,0x7d3b30,0x934c3a,0x843f33][hh.idx%4]; // 红棕瓦屋顶
   const g=new THREE.Group();g.position.set(hx,baseY,hz);
   g.rotation.y=side<0?Math.PI/2:-Math.PI/2; // 本地 +z 朝土路
   scene.add(g);
@@ -472,14 +473,17 @@ function buildHouse(hh){
   // 窗户（框+玻璃，白天暗、夜晚亮）
   function window_(x,y,z,rotY){
     const wg=new THREE.Group();wg.position.set(x,y,z);wg.rotation.y=rotY;g.add(wg);
-    const frame=new THREE.Mesh(new THREE.BoxGeometry(1.24,1.44,0.1),mat(0xf4f0e4));wg.add(frame);
-    const glassMat=new THREE.MeshBasicMaterial({color:0x39505e});
+    const frame=new THREE.Mesh(new THREE.BoxGeometry(1.24,1.44,0.1),mat(0x1a1a1c));wg.add(frame);
+    const glassMat=new THREE.MeshBasicMaterial({color:0x111418});
     const glass=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.25),glassMat);
     glass.position.z=0.06;wg.add(glass);winMats.push(glassMat);
-    const barV=new THREE.Mesh(new THREE.BoxGeometry(0.06,1.25,0.04),mat(0xf4f0e4));
-    barV.position.z=0.08;wg.add(barV);
-    const barH=new THREE.Mesh(new THREE.BoxGeometry(1.05,0.06,0.04),mat(0xf4f0e4));
-    barH.position.z=0.08;wg.add(barH);
+    // 黑色窗格（参考图：多格黑窗）
+    [-0.35,0,0.35].forEach(bx=>{
+      const barV=new THREE.Mesh(new THREE.BoxGeometry(0.07,1.25,0.04),mat(0x0c0c0e));
+      barV.position.set(bx,0,0.08);wg.add(barV);});
+    [-0.42,0,0.42].forEach(by=>{
+      const barH=new THREE.Mesh(new THREE.BoxGeometry(1.05,0.07,0.04),mat(0x0c0c0e));
+      barH.position.set(0,by,0.08);wg.add(barH);});
     const sill=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.1,0.22),mat(0xf4f0e4));
     sill.position.set(0,-0.76,0.05);wg.add(sill);
   }
@@ -593,6 +597,17 @@ function buildTown(){
   sunLight=new THREE.DirectionalLight(0xfff0d0,1.05);
   sunLight.position.set(60,80,30);scene.add(sunLight);
   buildSky();buildTerrain();buildFences();
+  // 黄色菱形路牌（参考图，弯道旁点缀）
+  [62,44,26,8,-10,-28,-46,-62].forEach((z,i)=>{
+    const side=i%2?1:-1,x=roadX(z)+side*4.9,y=terrainH(x,z);
+    box(0.07,1.7,0.07,0x8a8f96,x,y+0.85,z,null,false);
+    const sign=new THREE.Mesh(new THREE.BoxGeometry(0.78,0.78,0.05),
+      new THREE.MeshLambertMaterial({color:0xf2b821}));
+    sign.position.set(x,y+1.95,z);sign.rotation.z=Math.PI/4;
+    sign.rotation.y=side>0?-0.5:0.5;scene.add(sign);
+    const dot=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.42,0.06),mat(0x2a2a2a));
+    dot.position.set(x,y+1.95,z);dot.rotation.y=sign.rotation.y;scene.add(dot);
+  });
   HOUSES.forEach(buildHouse);
   // 路灯（夜里亮）
   for(let z=-68;z<=68;z+=16){
@@ -879,7 +894,7 @@ function applyDayNight(){
   lampLights.forEach(l=>{l.pl.intensity=darkness*0.85;
     l.bulb.material.color.setHex(l.beacon?(darkness>0.35?0xff2233:0x882222):(darkness>0.35?0xffd98a:0xd8d8d8));});
   houseLights.forEach(pl=>pl.intensity=darkness*0.85);
-  winMats.forEach(m=>m.color.setHex(darkness>0.35?0xffd98a:0x39505e));
+  winMats.forEach(m=>m.color.setHex(darkness>0.35?0xffd98a:0x111418));
   const mm=Math.floor(remain/60),ss=Math.floor(remain%60);
   $('phaseHud').textContent=label+' · 还剩 '+mm+':'+String(ss).padStart(2,'0');
   // 阶段提示（每周期一次）

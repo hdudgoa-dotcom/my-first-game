@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v3</title>
+<title>94号街区 v4</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -49,14 +49,17 @@ background:rgba(20,12,30,.32);color:rgba(255,255,255,.92);font-size:13px;font-we
 .gbtn.on{background:rgba(255,190,60,.55);color:#332200}
 #interactBtn{width:78px;height:78px;font-size:16px;background:rgba(120,30,50,.38)}
 #lookLayer{position:fixed;inset:0;z-index:5;pointer-events:auto;touch-action:none}
-.screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;
-text-align:center;padding:20px;pointer-events:none;background:linear-gradient(180deg,rgba(30,60,60,.35),rgba(10,5,18,.68))}
-.screen h1{margin:0;font-size:46px;letter-spacing:6px;text-shadow:3px 0 rgba(255,0,60,.6),-3px 0 rgba(0,200,255,.6)}
-.screen .ver{font-size:14px;opacity:.9;margin-top:2px;font-family:"Courier New",monospace}
-.screen p{font-size:15px;line-height:1.65;margin:12px 0 18px;font-weight:600;max-width:680px}
-.bigBtn{pointer-events:auto;position:relative;z-index:40;border:none;cursor:pointer;font-size:22px;font-weight:800;
-color:#fff;background:linear-gradient(180deg,#c22a44,#7d1428);border-radius:999px;padding:16px 52px;
-box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+text-align:center;padding:calc(14px + env(safe-area-inset-top)) 20px 12px;pointer-events:none;background:linear-gradient(180deg,rgba(30,60,60,.35),rgba(10,5,18,.45))}
+.screen h1{margin:0;font-size:40px;letter-spacing:6px;text-shadow:3px 0 rgba(255,0,60,.6),-3px 0 rgba(0,200,255,.6)}
+.screen .ver{font-size:13px;opacity:.9;margin-top:2px;font-family:"Courier New",monospace}
+.screen p{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
+width:min(920px,94vw);max-height:30vh;overflow:hidden;font-size:12px;line-height:1.45;margin:0;font-weight:600;
+background:rgba(8,10,18,.38);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:8px 14px;pointer-events:none}
+.bigBtn{pointer-events:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:999;border:2px solid rgba(255,255,255,.65);cursor:pointer;font-size:24px;font-weight:800;
+color:#fff;background:linear-gradient(180deg,rgba(194,42,68,.96),rgba(125,20,40,.96));border-radius:999px;padding:18px 58px;
+box-shadow:0 10px 30px rgba(0,0,0,.65);white-space:nowrap}
+.bigBtn:active{transform:translate(-50%,-50%) scale(.97)}
 #endScreen{display:none}
 #bag{position:fixed;z-index:21;right:14px;top:calc(74px + env(safe-area-inset-top));
 background:rgba(10,8,20,.38);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;
@@ -100,13 +103,10 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v3 · TAPE 94 · PLAY ▶</div>
-<p>更大的山丘小镇，15 间房子散落在山上山下，白天阳光明媚、空无一人。<br>
-☀️ <b>白天更长</b>，没有怪物，进房子翻抽屉床边搜集藏起来的 <b>5 盘录像带</b>（有的房子没有）；🌆 天慢慢黑下来，音乐停止，怪物就会出现！<br>
-😬 <b>笑魇</b>怕手电筒光（照住它会变慢）；<b>塑料模特</b>没人看着时才动，盯住它！<br>
-所有房子都能<b>开关门</b>（关门能挡怪物一会儿，它会破门）；每间房有<b>柜子</b>，钻进去透过门缝看外面躲怪物（不能久躲）。<br>🎒 <b>背包</b>：杏仁水和电池先存起来，需要时点「喝/换」；手电筒会耗电，没电换电池。集齐去街尾巴士站逃离。<br>
-📱 左摇杆移动 · 右半屏滑动转视角 · 按钮：互动/跳跃/手电/疾跑<br>
-💻 WASD 移动 · 鼠标转视角 · 空格跳跃 · Shift 疾跑 · E 互动 · F 手电 · Q 喝水 · R 换电池</p>
+<h1>94号街区</h1><div class="ver">v4 · TAPE 94 · PLAY ▶</div>
+<p>☀️ 白天进屋翻抽屉搜集 <b>5 盘录像带</b>，天黑怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
+房子能开关门，每间有柜子可躲；杏仁水/电池存背包，集齐去巴士站逃离。<br>
+📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
 </div>
 <div class="screen" id="endScreen">

@@ -6,6 +6,7 @@
 - ✈️ [飞机大战](https://hdudgoa-dotcom.github.io/my-first-game/plane/)（`plane/index.html`）
 - 🌴 [洛圣都小城 · 开放世界](https://hdudgoa-dotcom.github.io/my-first-game/city/)（`city/index.html`）——3D 城市自由探索：走路、上车驾驶、车流、路人、小地图、通缉星。手机用摇杆+按钮，电脑用 WASD + E 上车。
 - 🥷 [忍者格斗场](https://hdudgoa-dotcom.github.io/my-first-game/ninja/)（`ninja/index.html`）——横版忍者对决：连击、影分身、替身术、查克拉、奥义螺旋丸。
+- 🌸 [花海飞行](https://hdudgoa-dotcom.github.io/my-first-game/fly/)（`fly/index.html`）——骑扫帚在海岛上自由飞行，没有终点：粉紫色花海、小镇、瀑布、灯塔，藏着 12 颗星星宝藏。手机用左摇杆+升降/加速按钮，电脑用 A/D 转向、W/S 升降、Shift 加速。
 
 ## 贪吃蛇 🐍
 

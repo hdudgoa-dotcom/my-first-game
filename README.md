@@ -8,6 +8,8 @@
 - 🥷 [忍者格斗场](https://hdudgoa-dotcom.github.io/my-first-game/ninja/)（`ninja/index.html`）——横版忍者对决：连击、影分身、替身术、查克拉、奥义螺旋丸。
 - 🌸 [花海飞行](https://hdudgoa-dotcom.github.io/my-first-game/fly/)（`fly/index.html`）——骑扫帚在海岛上自由飞行，没有终点：粉紫色花海、小镇、瀑布、灯塔，藏着 12 颗星星宝藏。手机用左摇杆+升降/加速按钮，电脑用 A/D 转向、W/S 升降、Shift 加速。
 
+- 📼 [94号街区](https://hdudgoa-dotcom.github.io/my-first-game/level94/)（`level94/index.html`）——横屏第一人称恐怖探索：黄昏空镇、VHS 录像滤镜，进屋搜集 5 盘录像带去巴士站逃离；笑魇怕手电筒光，塑料模特没人看着时才会动。手机左摇杆+右半屏滑动转视角，电脑 WASD+鼠标、E 互动、F 手电。
+
 ## 贪吃蛇 🐍
 
 ## 怎么玩

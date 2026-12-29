@@ -1,12 +1,18 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v16</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14101c">
+<title>94号街区 v17</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);--app-h:100dvh}
+html,body{margin:0;width:100%;height:100%;height:100dvh;height:var(--app-h);overflow:hidden;background:#87b8a8;color:#fff;
 font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-#game{position:fixed;inset:0;filter:sepia(.08) saturate(1.95) contrast(1.18) brightness(.82)}
+#game{position:fixed;inset:0;height:var(--app-h);filter:sepia(.08) saturate(1.95) contrast(1.18) brightness(.82)}
 #game.hallu{animation:halluWarp .34s ease-in-out infinite;will-change:transform,filter}
 @keyframes halluWarp{0%{transform:translate(0,0) skewX(0deg) scale(1,1) rotate(0deg);filter:sepia(.10) saturate(1.95) contrast(1.18) brightness(.82) hue-rotate(0deg)}20%{transform:translate(-10px,5px) skewX(2.6deg) skewY(1.2deg) scale(1.03,.97) rotate(-.5deg);filter:sepia(.2) saturate(2.15) contrast(1.24) brightness(.72) hue-rotate(28deg)}45%{transform:translate(8px,-7px) skewX(-3deg) skewY(-1.6deg) scale(.97,1.04) rotate(.6deg);filter:sepia(.05) saturate(1.2) contrast(1.25) brightness(.88) hue-rotate(-35deg)}70%{transform:translate(-5px,-3px) skewX(1.8deg) scale(1.02,1.01) rotate(-.3deg);filter:sepia(.25) saturate(2.05) contrast(1.2) brightness(.76) hue-rotate(55deg)}100%{transform:translate(0,0) skewX(0deg) scale(1,1) rotate(0deg);filter:sepia(.10) saturate(1.95) contrast(1.18) brightness(.82) hue-rotate(0deg)}}canvas{display:block}
 #vhs{position:fixed;inset:0;z-index:8;pointer-events:none;
@@ -18,33 +24,33 @@ background:radial-gradient(ellipse at center,transparent 54%,rgba(0,0,0,.5) 100%
 background:linear-gradient(180deg,transparent,rgba(255,255,255,.5),transparent);top:-80px}
 .hud{position:fixed;z-index:12;pointer-events:none;font-family:"Courier New",monospace;
 text-shadow:2px 0 rgba(255,0,60,.5),-2px 0 rgba(0,200,255,.5),0 2px 6px #000}
-#rec{top:calc(10px + env(safe-area-inset-top));left:16px;font-size:20px;font-weight:700;letter-spacing:2px}
+#rec{top:calc(10px + var(--sat));left:calc(16px + var(--sal));font-size:20px;font-weight:700;letter-spacing:2px}
 #recDot{color:#ff2038;animation:blink 1.2s steps(1) infinite}
 @keyframes blink{50%{opacity:.1}}
-#clock{top:calc(38px + env(safe-area-inset-top));left:16px;font-size:15px}
-#batt{top:calc(10px + env(safe-area-inset-top));right:16px;font-size:16px;text-align:right}
-#tapeHud{top:calc(38px + env(safe-area-inset-top));right:16px;font-size:17px;font-weight:700;text-align:right}
-#obj{top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:15px;
+#clock{top:calc(38px + var(--sat));left:calc(16px + var(--sal));font-size:15px}
+#batt{top:calc(10px + var(--sat));right:calc(16px + var(--sar));font-size:16px;text-align:right}
+#tapeHud{top:calc(38px + var(--sat));right:calc(16px + var(--sar));font-size:17px;font-weight:700;text-align:right}
+#obj{top:calc(10px + var(--sat));max-width:min(46vw,520px);overflow:hidden;text-overflow:ellipsis;left:50%;transform:translateX(-50%);font-size:15px;
 font-family:inherit;font-weight:700;background:rgba(0,0,0,.22);padding:6px 14px;border-radius:999px;white-space:nowrap}
-#phaseHud{top:calc(46px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:14px;
+#phaseHud{top:calc(46px + var(--sat));max-width:44vw;overflow:hidden;text-overflow:ellipsis;left:50%;transform:translateX(-50%);font-size:14px;
 font-weight:700;background:rgba(0,0,0,.2);padding:4px 12px;border-radius:999px;white-space:nowrap}
-#stamWrap{left:16px;bottom:calc(150px + env(safe-area-inset-bottom));width:130px}
+#stamWrap{left:calc(16px + var(--sal));bottom:calc(150px + var(--sab));width:130px}
 #stamBar{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}
 #stamFill{height:100%;width:100%;background:#ffd76a;border-radius:4px}
 #stamTxt{font-size:12px;margin-bottom:3px}
-#toast{top:24%;left:50%;transform:translate(-50%,-50%);font-size:21px;font-weight:800;text-align:center;
-opacity:0;transition:opacity .25s;background:rgba(10,5,20,.5);padding:14px 26px;border-radius:16px;white-space:nowrap}
+#toast{z-index:80;top:24%;max-width:min(82vw,680px);left:50%;transform:translate(-50%,-50%);font-size:21px;font-weight:800;text-align:center;
+opacity:0;transition:opacity .25s;background:rgba(10,5,20,.5);padding:14px 26px;border-radius:16px;white-space:normal;line-height:1.35}
 #toast.show{opacity:1}
-#prompt{bottom:calc(150px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:16px;
+#prompt{bottom:calc(150px + var(--sab));max-width:min(72vw,560px);overflow:hidden;text-overflow:ellipsis;left:50%;transform:translateX(-50%);font-size:16px;
 font-weight:700;background:rgba(0,0,0,.32);padding:8px 18px;border-radius:999px;opacity:0;white-space:nowrap}
 #prompt.show{opacity:1}
 #danger{inset:0;z-index:10;background:radial-gradient(ellipse at center,transparent 40%,rgba(200,0,20,.75) 100%);opacity:0}
 #hideSlats{inset:0;z-index:11;opacity:0;background:repeating-linear-gradient(0deg,#0a0603 0 26px,rgba(60,40,20,.25) 26px 34px)}
-#stick{position:fixed;z-index:20;left:18px;bottom:calc(20px + env(safe-area-inset-bottom));width:118px;height:118px;
+#stick{position:fixed;z-index:20;left:calc(18px + var(--sal));bottom:calc(20px + var(--sab));width:118px;height:118px;
 border-radius:50%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.28);pointer-events:auto;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.45);
 transform:translate(-50%,-50%)}
-#btns{position:fixed;z-index:20;right:14px;bottom:calc(20px + env(safe-area-inset-bottom));
+#btns{position:fixed;z-index:20;right:calc(14px + var(--sar));bottom:calc(20px + var(--sab));
 display:flex;gap:9px;align-items:flex-end;pointer-events:none}
 .gbtn{pointer-events:auto;touch-action:none;width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.35);
 background:rgba(20,12,30,.32);color:rgba(255,255,255,.92);font-size:13px;font-weight:800;cursor:pointer}
@@ -52,18 +58,18 @@ background:rgba(20,12,30,.32);color:rgba(255,255,255,.92);font-size:13px;font-we
 #interactBtn{width:78px;height:78px;font-size:16px;background:rgba(120,30,50,.38)}
 #lookLayer{position:fixed;inset:0;z-index:5;pointer-events:auto;touch-action:none}
 .screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
-text-align:center;padding:calc(14px + env(safe-area-inset-top)) 20px 12px;pointer-events:none;background:linear-gradient(180deg,rgba(30,60,60,.35),rgba(10,5,18,.45))}
+text-align:center;height:var(--app-h);padding:calc(14px + var(--sat)) calc(20px + var(--sar)) calc(12px + var(--sab)) calc(20px + var(--sal));pointer-events:none;background:linear-gradient(180deg,rgba(30,60,60,.35),rgba(10,5,18,.45))}
 .screen h1{margin:0;font-size:40px;letter-spacing:6px;text-shadow:3px 0 rgba(255,0,60,.6),-3px 0 rgba(0,200,255,.6)}
 .screen .ver{font-size:13px;opacity:.9;margin-top:2px;font-family:"Courier New",monospace}
-.screen p{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));
-width:min(920px,94vw);max-height:30vh;overflow:hidden;font-size:12px;line-height:1.45;margin:0;font-weight:600;
+.screen p{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--sab));
+width:min(920px,94vw);max-height:30dvh;overflow:hidden;font-size:12px;line-height:1.45;margin:0;font-weight:600;
 background:rgba(8,10,18,.38);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:8px 14px;pointer-events:none}
 .bigBtn{pointer-events:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:999;border:2px solid rgba(255,255,255,.65);cursor:pointer;font-size:24px;font-weight:800;
 color:#fff;background:linear-gradient(180deg,rgba(194,42,68,.96),rgba(125,20,40,.96));border-radius:999px;padding:18px 58px;
 box-shadow:0 10px 30px rgba(0,0,0,.65);white-space:nowrap}
 .bigBtn:active{transform:translate(-50%,-50%) scale(.97)}
 #endScreen{display:none}
-#bag{position:fixed;z-index:21;right:14px;top:calc(74px + env(safe-area-inset-top));
+#bag{position:fixed;z-index:21;right:calc(14px + var(--sar));top:calc(74px + var(--sat));
 background:rgba(10,8,20,.38);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;
 padding:8px 10px;font-size:13px;font-weight:700;line-height:1.5;pointer-events:auto;min-width:128px}
 #bag .bagTitle{font-size:12px;opacity:.85;letter-spacing:2px}
@@ -71,24 +77,78 @@ padding:8px 10px;font-size:13px;font-weight:700;line-height:1.5;pointer-events:a
 border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;cursor:pointer;margin-left:4px}
 #bag button:active{background:rgba(255,200,80,.6)}
 #flashBatt.low{color:#ff5566;animation:blink .6s steps(1) infinite}
-#sanWrap{left:16px;bottom:calc(182px + env(safe-area-inset-bottom));width:130px}
+#sanWrap{left:calc(16px + var(--sal));bottom:calc(182px + var(--sab));width:130px}
 #sanBar{height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}
 #sanFill{height:100%;width:100%;background:#9fd8ff;border-radius:4px}
 #sanFill.low{background:#ff4455;animation:blink .5s steps(1) infinite}
 #sanTxt{font-size:12px;margin-bottom:3px}
 #halluFx{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,transparent 32%,rgba(90,0,120,.55) 78%,rgba(20,0,30,.9) 100%)}
-#boxPanel{position:fixed;z-index:40;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;text-align:center;background:rgba(24,16,10,.55);border:2px solid rgba(255,220,170,.45);border-radius:16px;padding:12px 18px;pointer-events:auto;min-width:250px}
+#boxPanel{position:fixed;z-index:40;left:50%;bottom:calc(150px + var(--sab));max-width:88vw;transform:translateX(-50%);display:none;text-align:center;background:rgba(24,16,10,.55);border:2px solid rgba(255,220,170,.45);border-radius:16px;padding:12px 18px;pointer-events:auto;min-width:250px}
 #boxTitle{font-size:15px;font-weight:800;margin-bottom:8px;text-shadow:0 2px 5px #000}
 #boxInside{background:rgba(60,38,20,.6);border:1.5px inset rgba(255,220,170,.35);border-radius:10px;padding:14px 10px;margin-bottom:10px;font-size:15px}
 #boxPanel button{pointer-events:auto;cursor:pointer;border-radius:999px;font-weight:800;border:2px solid rgba(255,255,255,.5);color:#fff;padding:10px 22px;font-size:16px;margin:0 4px}
 #boxTake{background:rgba(170,40,60,.75)}
 #boxClose{background:rgba(40,40,55,.65);font-size:14px;padding:8px 16px}
-#searchWrap{display:none;left:50%;bottom:calc(190px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(320px,60vw);background:rgba(10,8,20,.38);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:10px 14px}
+#searchWrap{display:none;left:50%;bottom:calc(190px + var(--sab));transform:translateX(-50%);width:min(320px,60vw);background:rgba(10,8,20,.38);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:10px 14px}
 #searchBar{height:10px;background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
 #searchFill{height:100%;width:0%;background:#8fd0c8;border-radius:5px}
 #searchTxt{font-size:13px;text-align:center;margin-bottom:3px;font-weight:700}
 #rotateTip{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;
 background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800;line-height:1.8}
+
+#fsBtn{position:fixed;z-index:60;left:calc(14px + var(--sal));top:calc(66px + var(--sat));
+pointer-events:auto;touch-action:manipulation;border:1.5px solid rgba(255,255,255,.45);
+background:rgba(10,8,20,.38);color:#fff;border-radius:999px;padding:6px 12px;
+font-size:13px;font-weight:800;cursor:pointer;text-shadow:0 1px 4px #000}
+#fsBtn:active{background:rgba(255,200,80,.55)}
+/* iPhone Safari 横屏工具栏占高：矮屏整体缩小 UI，避免重叠 */
+@media (max-height:520px){
+ .screen{padding-top:calc(6px + var(--sat))}
+ .screen h1{font-size:clamp(24px,7dvh,34px);letter-spacing:3px}
+ .screen .ver{font-size:11px}
+ .screen p{font-size:10.5px;line-height:1.35;max-height:25dvh;overflow:auto;padding:6px 10px;width:min(920px,96vw)}
+ .bigBtn{font-size:19px;padding:12px 40px}
+ #rec{font-size:14px;top:calc(6px + var(--sat))}
+ #clock{font-size:11px;top:calc(25px + var(--sat))}
+ #batt{font-size:12px;top:calc(6px + var(--sat))}
+ #tapeHud{font-size:13px;top:calc(25px + var(--sat))}
+ #obj{font-size:11.5px;top:calc(6px + var(--sat));padding:4px 10px;max-width:42vw}
+ #phaseHud{font-size:11px;top:calc(33px + var(--sat));padding:3px 9px}
+ #fsBtn{top:calc(48px + var(--sat));font-size:11px;padding:4px 9px}
+ #bag{top:calc(52px + var(--sat));font-size:11px;line-height:1.38;padding:5px 8px;min-width:108px;border-radius:11px}
+ #bag .bagTitle{font-size:10px}
+ #bag button{font-size:11px;padding:1px 8px}
+ #stick{width:92px;height:92px;left:calc(12px + var(--sal));bottom:calc(12px + var(--sab))}
+ #knob{width:40px;height:40px}
+ #btns{gap:6px;right:calc(10px + var(--sar));bottom:calc(12px + var(--sab))}
+ .gbtn{width:50px;height:50px;font-size:11px}
+ #interactBtn{width:62px;height:62px;font-size:14px}
+ #sanWrap{width:104px;bottom:calc(140px + var(--sab))}
+ #stamWrap{width:104px;bottom:calc(112px + var(--sab))}
+ #sanTxt,#stamTxt{font-size:10.5px}
+ #prompt{bottom:calc(112px + var(--sab));font-size:13px;padding:6px 13px}
+ #toast{top:22%;font-size:16px;padding:9px 16px}
+ #searchWrap{bottom:calc(140px + var(--sab));padding:7px 10px}
+ #boxPanel{bottom:calc(112px + var(--sab));padding:8px 12px}
+}
+@media (max-height:400px){
+ .screen h1{font-size:24px}
+ .screen p{max-height:22dvh;font-size:10px}
+ .bigBtn{font-size:17px;padding:10px 34px}
+ #bag{transform:scale(.92);transform-origin:top right}
+ #stick{width:82px;height:82px}
+ #knob{width:36px;height:36px}
+ .gbtn{width:46px;height:46px}
+ #interactBtn{width:56px;height:56px}
+ #sanWrap{bottom:calc(126px + var(--sab))}
+ #stamWrap{bottom:calc(100px + var(--sab))}
+ #prompt{bottom:calc(100px + var(--sab))}
+ #obj{max-width:38vw}
+}
+@media (max-width:760px){
+ #obj{max-width:36vw}
+ #phaseHud{max-width:36vw}
+}
 @media (orientation:portrait){#rotateTip{display:flex}}
 </style></head><body>
 <div id="game"></div><div id="lookLayer"></div>
@@ -112,6 +172,7 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <div>🔋 电池 <span id="bagBatt">0</span><button id="battBtn">换</button></div>
 <div id="flashBatt">🔦 电量 100%</div></div>
 <div id="boxPanel"><div id="boxTitle">抽屉</div><div id="boxInside"></div><button id="boxTake">拿取</button><button id="boxClose">关上</button></div>
+<button id="fsBtn" type="button">⛶ 全屏</button>
 <div id="stick"><div id="knob"></div></div>
 <div id="btns">
 <button class="gbtn" id="flashBtn">🔦<br>手电</button>
@@ -120,7 +181,7 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v16 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v17 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里手电照住怪物会让它减速，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；怪物会开门！进柜子躲3秒怪物会消失；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
@@ -131,7 +192,7 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <p id="endText"></p>
 <button class="bigBtn" id="restartButton">↺ 重新录制</button>
 </div>
-<div id="rotateTip">📱↔️<br>请把手机横过来玩<br><span style="font-size:15px;opacity:.8">《94号街区》是横屏游戏</span></div>
+<div id="rotateTip">📱↔️<br>请把手机横过来玩<br><span style="font-size:15px;opacity:.8">《94号街区》是横屏游戏<br>iPhone 建议点「⛶ 全屏」，或分享 → 添加到主屏幕后打开</span></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -992,20 +1053,45 @@ function updateHalluFx(dt){
   }
   $('halluFx').style.opacity=(k*0.9).toFixed(2);
 }
+
+function viewportSize(){
+  const vv=window.visualViewport;
+  const w=Math.max(1,Math.round(vv?vv.width:innerWidth));
+  const h=Math.max(1,Math.round(vv?vv.height:innerHeight));
+  document.documentElement.style.setProperty('--app-h',h+'px');
+  return{w,h};
+}
+function fitViewport(){
+  const vp=viewportSize();
+  if(camera&&renderer){camera.aspect=vp.w/vp.h;camera.updateProjectionMatrix();renderer.setSize(vp.w,vp.h);}
+}
+async function toggleFullscreen(){
+  try{
+    if(document.fullscreenElement){await document.exitFullscreen();}
+    else if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();}
+    else throw new Error('unsupported');
+    if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});
+  }catch(e){
+    toast('iPhone Safari 不支持网页全屏：点分享 → 添加到主屏幕，再从主屏幕打开就没有工具栏了',4200);
+  }
+  setTimeout(fitViewport,120);
+}
 function init(){
   makeTextures();
   scene=new THREE.Scene();
-  camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.15,720);
+  const vp0=viewportSize();camera=new THREE.PerspectiveCamera(72,vp0.w/vp0.h,0.15,720);
   renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'}); // 抗锯齿提画质
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6)); // 提高像素比提画质，动态分辨率兜底防掉帧
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.80; // 降低曝光
-  renderer.setSize(innerWidth,innerHeight);
+  renderer.setSize(vp0.w,vp0.h);
   $('game').appendChild(renderer.domElement);
   buildTown();buildEntities();
   flash=new THREE.SpotLight(0xfff2d8,1.7,36,0.52,0.45,1);
   scene.add(flash);scene.add(flash.target);
-  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;
-    camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  addEventListener('resize',fitViewport);
+  addEventListener('orientationchange',()=>{setTimeout(fitViewport,80);setTimeout(fitViewport,350);});
+  if(window.visualViewport)visualViewport.addEventListener('resize',fitViewport);
+  fitViewport();
   reset();requestAnimationFrame(loop);
 }
 function reset(){
@@ -1562,12 +1648,15 @@ function startGame(){
   if(started&&playing)return;
   reset();playing=true;started=true;
   $('startScreen').style.display='none';$('endScreen').style.display='none';
-  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
-    screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});
+  try{const fp=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
+    if(fp&&fp.catch)fp.catch(()=>{});
+    if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});
   }catch(e){}
+  setTimeout(fitViewport,120);
   toast('☀️ 进屋翻抽屉搜索录像带；理智约1分钟到底，记得喝杏仁水！',3600);
   beep(660,0.12);startMusic();
 }
+$('fsBtn').addEventListener('click',toggleFullscreen);
 $('startButton').addEventListener('click',startGame);
 $('restartButton').addEventListener('click',()=>{started=false;startGame();});
 $('interactBtn').addEventListener('touchstart',e=>{e.preventDefault();interact();},{passive:false});

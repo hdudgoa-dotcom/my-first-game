@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v6</title>
+<title>94号街区 v7</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
 font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #game{position:fixed;inset:0;filter:sepia(.10) saturate(1.5) contrast(1.09) brightness(.80)}
-#game.hallu{animation:halluWarp .28s steps(2) infinite}
-@keyframes halluWarp{0%{transform:translate(0,0) skewX(0deg)}25%{transform:translate(-6px,3px) skewX(1.6deg)}50%{transform:translate(5px,-4px) skewX(-1.8deg) scale(1.015)}75%{transform:translate(-3px,-2px) skewX(.9deg)}100%{transform:translate(0,0)}}canvas{display:block}
+#game.hallu{animation:halluWarp .34s ease-in-out infinite;will-change:transform,filter}
+@keyframes halluWarp{0%{transform:translate(0,0) skewX(0deg) scale(1,1) rotate(0deg);filter:sepia(.10) saturate(1.5) contrast(1.09) brightness(.80) hue-rotate(0deg)}20%{transform:translate(-10px,5px) skewX(2.6deg) skewY(1.2deg) scale(1.03,.97) rotate(-.5deg);filter:sepia(.2) saturate(2) contrast(1.2) brightness(.72) hue-rotate(28deg)}45%{transform:translate(8px,-7px) skewX(-3deg) skewY(-1.6deg) scale(.97,1.04) rotate(.6deg);filter:sepia(.05) saturate(1.2) contrast(1.25) brightness(.88) hue-rotate(-35deg)}70%{transform:translate(-5px,-3px) skewX(1.8deg) scale(1.02,1.01) rotate(-.3deg);filter:sepia(.25) saturate(1.9) contrast(1.15) brightness(.76) hue-rotate(55deg)}100%{transform:translate(0,0) skewX(0deg) scale(1,1) rotate(0deg);filter:sepia(.10) saturate(1.5) contrast(1.09) brightness(.80) hue-rotate(0deg)}}canvas{display:block}
 #vhs{position:fixed;inset:0;z-index:8;pointer-events:none;
 background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px)}
 #vig{position:fixed;inset:0;z-index:9;pointer-events:none;
@@ -83,7 +83,7 @@ border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;cursor:point
 #boxPanel button{pointer-events:auto;cursor:pointer;border-radius:999px;font-weight:800;border:2px solid rgba(255,255,255,.5);color:#fff;padding:10px 22px;font-size:16px;margin:0 4px}
 #boxTake{background:rgba(170,40,60,.75)}
 #boxClose{background:rgba(40,40,55,.65);font-size:14px;padding:8px 16px}
-#searchWrap{display:none}
+#searchWrap{display:none;left:50%;bottom:calc(190px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(320px,60vw);background:rgba(10,8,20,.38);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:10px 14px}
 #searchBar{height:10px;background:rgba(255,255,255,.25);border-radius:5px;overflow:hidden}
 #searchFill{height:100%;width:0%;background:#8fd0c8;border-radius:5px}
 #searchTxt{font-size:13px;text-align:center;margin-bottom:3px;font-weight:700}
@@ -120,9 +120,9 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v6 · TAPE 94 · PLAY ▶</div>
-<p>☀️ 白天进屋<b>手动开抽屉</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
-🧠 <b>理智值约 30 秒降到底</b>，理智低时房子扭曲、地图变形、天空出现黑洞、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
+<h1>94号街区</h1><div class="ver">v7 · TAPE 94 · PLAY ▶</div>
+<p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
+🧠 <b>理智值约 40 秒降到底</b>，理智低时房子扭曲、地图变形、天空出现黑洞、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
 </div>
@@ -141,7 +141,7 @@ let scene,camera,renderer;
 let playing=false,started=false,dead=false,won=false,hidden=false,hideTimer=0;
 let yaw=0,pitch=0,px=0,pz=40,jumpY=0,vy=0,grounded=true;
 let stamina=100,flashOn=false,tapes=0,elapsed=0,moving=false,flashToastCd=0;
-let bag={water:0,batt:0},flashPower=100,openSpot=null,hideSaved=null;
+let bag={water:0,batt:0},flashPower=100,openSpot=null,hideSaved=null,searching=null,searchT=0,halluK=0;
 let sanity=100,halluActive=false,halluState={x:0,z:0},sanWarned=false;
 const keys={},colliders=[],tapeItems=[],waters=[],wardrobes=[],clouds=[],lampLights=[],winMats=[],houseLights=[],doors=[],searchSpots=[],batteries=[];
 let smiler,mannequin,halluMon,flashMon,flash,exitGlow,hemi,sunLight,skyMat,sunBall,moonBall,stars;
@@ -174,7 +174,7 @@ function rawH(x,z){
   for(const g of hills){const dx=x-g[0],dz=z-g[1];h+=g[2]*Math.exp(-(dx*dx+dz*dz)/(g[3]*g[3]));}
   return h;
 }
-const pads=HOUSES.map(h=>({x:h.x,z:h.z,r:8.5,h:0}));
+const pads=HOUSES.map(h=>({x:h.x,z:h.z,r:11.5,h:0}));
 pads.forEach(p=>p.h=rawH(p.x,p.z));
 function smooth(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
 function terrainH(x,z){
@@ -185,7 +185,7 @@ function terrainH(x,z){
   // 房子地基压平
   for(const p of pads){
     const d=Math.hypot(x-p.x,z-p.z);
-    h=h+(p.h-h)*(1-smooth(5,p.r,d));
+    h=h+(p.h-h)*(1-smooth(6.8,p.r,d));
   }
   return h;
 }
@@ -275,7 +275,7 @@ function buildSky(){
   bhRing2=new THREE.Mesh(new THREE.TorusGeometry(21,1.1,8,48),
     new THREE.MeshBasicMaterial({color:0xb46aff,transparent:true,opacity:0.65,fog:false}));
   bhRing2.rotation.x=Math.PI/1.9;bhRing2.rotation.y=0.5;blackHole.add(bhRing2);
-  blackHole.visible=false;scene.add(blackHole);
+  blackHole.position.set(-105,108,-215);blackHole.lookAt(0,18,0);blackHole.visible=false;scene.add(blackHole); // 固定在远处天空，不跟随玩家/屏幕
   // 白云（精灵，飘动）
   const cloudTex=canvasTex(256,128,(g,w,h)=>{
     g.clearRect(0,0,w,h);
@@ -295,7 +295,7 @@ function buildSky(){
   }
 }
 function buildTerrain(){
-  const size=400,seg=150;
+  const size=400,seg=280; // 高密度地形网格，贴合 terrainH，防地面穿模
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,colors=[];
@@ -319,8 +319,8 @@ function buildTerrain(){
   for(let z=74;z>=-82;z-=2){
     const cx=roadX(z),dx=(roadX(z-2)-roadX(z+2))/4;
     const len=Math.hypot(1,dx),nx=1/len,nz=dx/len,W=3.6;
-    pts.push(cx-nx*W,terrainH(cx-nx*W,z-nz*W)+0.06,z-nz*W);
-    pts.push(cx+nx*W,terrainH(cx+nx*W,z+nz*W)+0.06,z+nz*W);
+    pts.push(cx-nx*W,terrainH(cx-nx*W,z-nz*W)+0.16,z-nz*W);
+    pts.push(cx+nx*W,terrainH(cx+nx*W,z+nz*W)+0.16,z+nz*W);
     uvs.push(0,(74-z)/4,1,(74-z)/4);
   }
   for(let i=0;i<pts.length/3-2;i+=2)idx.push(i,i+1,i+2,i+1,i+3,i+2);
@@ -335,7 +335,7 @@ function buildTerrain(){
     const bp=[],bu=[],bi=[];
     for(let i=0;i<=14;i++){
       const t=i/14,cx=sx+(ex-sx)*t,cz=sz+(ez-sz)*t+Math.sin(t*Math.PI)*(hh.side*-2.2);
-      bp.push(cx,terrainH(cx,cz-1.15)+0.05,cz-1.15,cx,terrainH(cx,cz+1.15)+0.05,cz+1.15);
+      bp.push(cx,terrainH(cx,cz-1.15)+0.13,cz-1.15,cx,terrainH(cx,cz+1.15)+0.13,cz+1.15);
       bu.push(0,t*6,1,t*6);
       if(i<14){const a=i*2;bi.push(a,a+1,a+2,a+1,a+3,a+2);}
     }
@@ -362,7 +362,7 @@ function buildTerrain(){
     const x=-78+Math.random()*156,z=-82+Math.random()*158;
     if(Math.abs(x-roadX(z))<3.6)continue;
     if(HOUSES.some(hh=>Math.hypot(x-hh.x,z-hh.z)<6.4))continue;
-    dummy.position.set(x,terrainH(x,z)-0.03,z);
+    dummy.position.set(x,terrainH(x,z)+0.02,z);
     dummy.rotation.y=Math.random()*Math.PI;
     const s=0.7+Math.random()*0.9;dummy.scale.set(s,s,s);
     dummy.updateMatrix();grass.setMatrixAt(placed++,dummy.matrix);
@@ -383,7 +383,7 @@ function buildTerrain(){
 }
 function buildFences(){
   // 白栅栏：围出每间房的院落（门口留缺口）+ 沿山丘蜿蜒的几段路边栅栏
-  const picketGeo=new THREE.BoxGeometry(0.11,1.05,0.05);
+  const picketGeo=new THREE.BoxGeometry(0.11,1.45,0.05);
   const picketMat=mat(0xffffff);
   const positions=[],rails=[];
   function fenceLine(x1,z1,x2,z2,gapAt){
@@ -421,7 +421,7 @@ function buildFences(){
   const inst=new THREE.InstancedMesh(picketGeo,picketMat,positions.length);
   const dummy=new THREE.Object3D();
   positions.forEach((p,i)=>{
-    dummy.position.set(p.x,p.y+0.5,p.z);
+    dummy.position.set(p.x,p.y+0.42,p.z);
     dummy.rotation.set(0,p.rot,0);dummy.scale.set(1,1,1);
     dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
   });
@@ -468,7 +468,7 @@ function buildHouse(hh){
     return side<0?{x:hx+lz,z:hz-lx}:{x:hx-lz,z:hz+lx};
   }
   // 地基 + 地板
-  lbox(W+0.6,0.5,D+0.6,0x9a948a,0,0.05,0);
+  lbox(W+0.9,2.2,D+0.9,0x9a948a,0,-0.78,0); // 深地基，山坡上不悬空/不穿模
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(W,D),
     new THREE.MeshLambertMaterial({color:0xb08a5e,map:woodTex}));
   floor.rotation.x=-Math.PI/2;floor.position.y=0.32;g.add(floor);
@@ -657,7 +657,7 @@ function buildTown(){
     const x=(Math.random()<0.5?-1:1)*(10+Math.random()*58),z=-80+Math.random()*156;
     if(HOUSES.some(hh=>Math.hypot(x-hh.x,z-hh.z)<8))continue;
     const y=terrainH(x,z);
-    box(0.34,2.0,0.34,0x6a4a30,x,y+1,z,null,true);
+    box(0.34,2.8,0.34,0x6a4a30,x,y+0.75,z,null,true);
     if(i%2===0){
       for(let k=0;k<3;k++){
         const cone=new THREE.Mesh(new THREE.ConeGeometry(1.7-k*0.42,1.9,8),mat(0x38603a));
@@ -856,7 +856,7 @@ function buildEntities(){
 }
 function updateHalluFx(dt){
   // 理智<50 幻觉渐强，到底最强：房子扭曲、地图变形、天空黑洞、怪物闪现
-  const k=halluActive?1:Math.max(0,Math.min(1,(50-sanity)/50));
+  const k=halluActive?1:Math.max(0,Math.min(1,(50-sanity)/50));halluK=k;
   for(const hg of houseGroups){
     const ph=elapsed*2.1+hg.idx*1.37;
     hg.g.rotation.z=Math.sin(ph)*0.05*k;
@@ -873,12 +873,11 @@ function updateHalluFx(dt){
   if(blackHole){
     blackHole.visible=k>0.04;
     if(blackHole.visible){
-      const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
-      blackHole.position.set(px+fx*165,92+Math.sin(elapsed*0.7)*5,pz+fz*165);
-      const sc=k*(1+Math.sin(elapsed*2.6)*0.07);
+      // 黑洞固定在远处天空同一位置，只随理智变大/旋转，不跟随屏幕
+      const sc=(0.55+k*1.9)*(1+Math.sin(elapsed*2.6)*0.05);
       blackHole.scale.set(sc,sc,sc);
       bhRing.rotation.z+=dt*1.6;bhRing2.rotation.z-=dt*1.1;
-      blackHole.lookAt(px,terrainH(px,pz)+10,pz);
+      blackHole.rotation.z=Math.sin(elapsed*0.23)*0.08;
     }
   }
   if(flashMon){
@@ -924,7 +923,7 @@ function reset(){
   stamina=100;tapes=0;dead=false;won=false;hidden=false;hideTimer=0;
   flashOn=false;elapsed=0;cycleT=0;darkness=0;phase='day';phaseWarned={};
   bag={water:1,batt:1};flashPower=100;openSpot=null;hideSaved=null;
-  sanity=100;halluActive=false;sanWarned=false;closeBox();
+  sanity=100;halluActive=false;sanWarned=false;closeBox();searching=null;searchT=0;$('searchWrap').style.display='none';
   if(halluMon)halluMon.visible=false;
   if(flashMon)flashMon.visible=false;flashMonT=3;flashMonShow=0;
   if(blackHole)blackHole.visible=false;
@@ -940,7 +939,7 @@ function reset(){
   tapeItems.forEach(t=>{t.taken=false;t.g.visible=true;});
   waters.forEach(w=>{w.taken=false;if(w.g)w.g.visible=true;});
   $('tapeHud').textContent='📼 0 / '+TOTAL_TAPES;
-  $('obj').textContent='☀️ 白天安全，进屋翻抽屉搜集 '+TOTAL_TAPES+' 盘录像带';
+  $('obj').textContent='☀️ 白天安全，进屋翻抽屉搜索 '+TOTAL_TAPES+' 盘录像带';
   $('hideSlats').style.opacity=0;$('danger').style.opacity=0;
   $('flashBtn').classList.remove('on');
   if(exitGlow)exitGlow.material.opacity=0;
@@ -1015,7 +1014,7 @@ function applyDayNight(){
   // 阶段提示（每周期一次）
   if(playing){
     if(phase==='dusk'&&!phaseWarned.dusk){phaseWarned.dusk=1;
-      toast('🌆 天要黑了……音乐停了，快找房子躲！',3600);stopMusic();}
+      toast('🌆 天要黑了……音乐变调了，快找房子躲！',3600);}
     if(phase==='night'&&!phaseWarned.night){phaseWarned.night=1;
       toast('🌙 天黑了，怪物出来了！',3200);beep(98,0.8);}
     if(phase==='dawn'&&!phaseWarned.dawn){phaseWarned.dawn=1;
@@ -1065,7 +1064,7 @@ function useBattery(){
 function nearestInteract(){
   if(hidden)return{type:'unhide',label:'点互动推开柜门出去（还能躲 '+Math.ceil(12-hideTimer)+' 秒）'};
   for(const sp of searchSpots)if(!sp.done&&dist2(px,pz,sp.x,sp.z)<2.0)
-    return{type:'search',label:'🗄️ 点互动打开'+sp.name,item:sp};
+    return{type:'search',label:searching===sp?'🔍 正在翻找'+sp.name+'…':'🗄️ 点互动翻找'+sp.name,item:sp};
   for(const w of waters)if(!w.taken&&dist2(px,pz,w.x,w.z)<2.0)
     return{type:'water',label:w.fountain?'🥛 点互动装一瓶杏仁水进背包':'🥛 点互动把杏仁水放进背包',item:w};
   for(const b of batteries)if(!b.taken&&dist2(px,pz,b.x,b.z)<2.0)
@@ -1116,7 +1115,8 @@ function interact(){
   if(!playing||dead||won)return;
   const n=nearestInteract();if(!n)return;
   if(n.type==='search'){
-    openBox(n.item);
+    if(searching!==n.item){searching=n.item;searchT=0;beep(300,0.1,'sine',0.05);
+      $('searchWrap').style.display='block';$('searchTxt').textContent='🔍 正在翻找'+n.item.name+'…';}
   }else if(n.type==='water'){
     if(n.item.fountain){n.item.uses--;if(n.item.uses<=0)n.item.taken=true;}
     else{n.item.taken=true;n.item.g.visible=false;}
@@ -1170,13 +1170,48 @@ function beep(freq,dur,type,vol){
     o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
   }catch(e){}
 }
+let delayNode=null;
+function dreamTone(freq,dur,type,vol,detune){
+  try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    if(!delayNode){ // 梦核回声：延迟+反馈，像隔着旧电视听
+      delayNode=audioCtx.createDelay(1);delayNode.delayTime.value=0.27;
+      const fb=audioCtx.createGain();fb.gain.value=0.38;
+      const wet=audioCtx.createGain();wet.gain.value=0.35;
+      delayNode.connect(fb);fb.connect(delayNode);delayNode.connect(wet);wet.connect(audioCtx.destination);
+    }
+    const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=darkness>0.4?900:2400;
+    lp.connect(audioCtx.destination);lp.connect(delayNode);
+    [0,detune||0].forEach((dt2,i)=>{ // 双振荡器微失谐 = 走调音乐盒
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.frequency.value=freq;o.detune.value=dt2+(Math.random()*14-7);o.type=type||'triangle';
+      g.gain.setValueAtTime((vol||0.035)*(i?0.55:1),audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+      o.connect(g);g.connect(lp);o.start();o.stop(audioCtx.currentTime+dur);
+    });
+  }catch(e){}
+}
+const NIGHT_NOTES=[110,116.5,98,103.8,87.3,92.5,110,0];
 function startMusic(){
   if(musicTimer||!playing)return;
   musicTimer=setInterval(()=>{
-    if(!playing||darkness>0.4){return;}
-    const f=MELODY[noteIdx++%MELODY.length];
-    if(f)beep(f,0.32,'triangle',0.035);
-  },340);
+    if(!playing)return;
+    if(halluActive||sanity<35){ // 幻觉：刺激、错乱、不协和
+      const base=[220,233,311,466,622,185][Math.floor(Math.random()*6)];
+      dreamTone(base*(0.94+Math.random()*0.12),0.5,'sawtooth',0.028,38);
+      if(Math.random()<0.45)dreamTone(base*1.06,0.7,'sine',0.04,-45);
+      if(Math.random()<0.3)beep(55,0.22,'sine',0.11); // 心跳
+    }else if(darkness>0.4){ // 夜晚：低沉不协和 drone + 心跳
+      const f=NIGHT_NOTES[noteIdx++%NIGHT_NOTES.length];
+      if(f){dreamTone(f,1.15,'sine',0.055,24);dreamTone(f*1.5,0.9,'triangle',0.018,-30);}
+      if(noteIdx%2===0)beep(52,0.2,'sine',0.09);
+    }else{ // 白天：梦核卡通音乐盒，慢速微走调+回声
+      const f=MELODY[noteIdx++%MELODY.length];
+      if(f){dreamTone(f*(noteIdx%8===7?0.97:1),0.85,'triangle',0.038,18);
+        dreamTone(f*2,0.5,'sine',0.012,-22);}
+      if(noteIdx%16===0)dreamTone(131,2.2,'sine',0.03,10); // 远处低音垫
+    }
+  },330);
 }
 function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
 function glitchBurst(){const t=$('track');t.style.transition='none';t.style.top='-80px';
@@ -1194,6 +1229,8 @@ function loop(now){
   const bob=playing&&moving&&grounded?Math.sin(now*0.011)*0.05:Math.sin(now*0.0016)*0.015;
   camera.position.set(px,groundY+1.62+jumpY+bob,pz);
   camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+  const targetFov=72+halluK*(Math.sin(now*0.006)*7+5);
+  if(Math.abs(camera.fov-targetFov)>0.05){camera.fov=targetFov;camera.updateProjectionMatrix();}
   camera.rotation.z=(playing&&moving?Math.sin(now*0.0055)*0.006:0)
     +(halluActive?Math.sin(now*0.02)*0.035:0);
   if(halluActive)camera.position.y+=Math.sin(now*0.03)*0.05;
@@ -1252,10 +1289,20 @@ function update(dt){
       beep(200,0.3);}
     if(Math.floor(elapsed*2)!==Math.floor((elapsed-dt)*2))updateBag();
   }
-  // 开箱后走远自动关上（没拿的东西还在）
-  if(openSpot&&(hidden||dist2(px,pz,openSpot.x,openSpot.z)>2.8))closeBox();
-  // 理智值：约 30 秒降到底，喝杏仁水恢复
-  sanity=Math.max(0,sanity-dt*(100/30));
+  // 搜索进度条（原来的自动搜索）：翻找 2.4 秒，走开/躲柜打断
+  if(searching){
+    if(hidden||dist2(px,pz,searching.x,searching.z)>2.6){
+      searching=null;searchT=0;$('searchWrap').style.display='none';
+      toast('搜索被打断了',1500);
+    }else{
+      searchT+=dt;$('searchFill').style.width=Math.min(100,searchT/2.4*100)+'%';
+      if(Math.random()<0.12)beep(240+Math.random()*160,0.05,'sine',0.025);
+      if(searchT>=2.4){const sp=searching;searching=null;searchT=0;
+        $('searchWrap').style.display='none';finishSearch(sp);}
+    }
+  }
+  // 理智值：约 40 秒降到底，喝杏仁水恢复
+  sanity=Math.max(0,sanity-dt*(100/40));
   const sf=$('sanFill');sf.style.width=sanity+'%';
   sf.classList.toggle('low',sanity<30);
   if(sanity<30&&sanity>0&&!sanWarned){sanWarned=true;
@@ -1396,7 +1443,7 @@ function startGame(){
   try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
     screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{});
   }catch(e){}
-  toast('☀️ 进屋手动开抽屉搜录像带；理智约30秒到底，记得喝杏仁水！',3600);
+  toast('☀️ 进屋翻抽屉搜索录像带；理智约40秒到底，记得喝杏仁水！',3600);
   beep(660,0.12);startMusic();
 }
 $('startButton').addEventListener('click',startGame);

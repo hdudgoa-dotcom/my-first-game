@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v7</title>
+<title>94号街区 v8</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -120,9 +120,9 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v7 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v8 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
-🧠 <b>理智值约 40 秒降到底</b>，理智低时房子扭曲、地图变形、天空出现黑洞、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
+🧠 <b>理智值约 40 秒降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
 </div>
@@ -145,7 +145,7 @@ let bag={water:0,batt:0},flashPower=100,openSpot=null,hideSaved=null,searching=n
 let sanity=100,halluActive=false,halluState={x:0,z:0},sanWarned=false;
 const keys={},colliders=[],tapeItems=[],waters=[],wardrobes=[],clouds=[],lampLights=[],winMats=[],houseLights=[],doors=[],searchSpots=[],batteries=[];
 let smiler,mannequin,halluMon,flashMon,flash,exitGlow,hemi,sunLight,skyMat,sunBall,moonBall,stars;
-let terrainMesh,blackHole,bhRing,bhRing2,flashMonT=3,flashMonShow=0;
+let terrainMesh,blackHole,bhRing,flashMonT=3,flashMonShow=0;
 const houseGroups=[];
 let smilerState={x:0,z:-30,active:false},mannState={x:8,z:-6,active:false};
 const TOTAL_TAPES=5;
@@ -163,14 +163,15 @@ const HOUSES=[];
 function roadX(z){return Math.sin(z*0.045)*9+Math.sin(z*0.017+1.2)*6;}
 function rawH(x,z){
   // 整体连绵起伏：多层波浪叠加，中间也起丘，不是中间低两边高的山谷
-  let h=3.4*Math.sin(x*0.038+1.3)*Math.cos(z*0.036)
-       +2.6*Math.sin((x*0.7+z)*0.048+0.6)
-       +1.8*Math.cos(z*0.07-x*0.028)
-       +1.2*Math.sin((x-z)*0.09+2.1);
+  let h=4.3*Math.sin(x*0.038+1.3)*Math.cos(z*0.036)
+       +3.3*Math.sin((x*0.7+z)*0.048+0.6)
+       +2.3*Math.cos(z*0.07-x*0.028)
+       +1.6*Math.sin((x-z)*0.09+2.1)
+       +1.1*Math.sin(x*0.11-z*0.06+4.0);
   const hills=[[-40,60,7,20],[-17,45,5,17],[25,54,8,21],[48,36,6,18],[-50,24,8,20],[-7,27,4,15],
     [19,13,6,18],[54,3,7,19],[-35,-3,5,17],[-13,-19,7,19],[29,-15,5,16],[50,-31,8,20],
     [-48,-35,6,18],[-21,-49,8,20],[17,-45,5,17],[39,-59,7,19],
-    [0,-88,10,28],[-62,-58,8,22],[64,58,8,22],[-14,78,6,20],[18,-74,7,20],[66,-24,8,20],[-66,34,7,20],[2,34,5,17],[-2,-34,5,17],[0,6,5,18],[-4,-62,5,17],[6,66,5,17]];
+    [0,-88,10,28],[-62,-58,8,22],[64,58,8,22],[-14,78,6,20],[18,-74,7,20],[66,-24,8,20],[-66,34,7,20],[2,34,5,17],[-2,-34,5,17],[0,6,5,18],[-4,-62,5,17],[6,66,5,17],[-78,8,11,24],[78,26,10,23],[-72,-76,11,25],[74,-70,10,24],[0,96,12,28],[-30,86,8,20],[34,84,9,21],[-84,52,9,21],[84,-6,11,24],[-26,-84,9,21],[30,-88,10,23],[-58,74,7,18],[60,72,7,18],[-60,-14,6,16],[62,16,6,16],[8,-16,4.5,14],[-10,14,4.5,14],[12,40,4.5,14]];
   for(const g of hills){const dx=x-g[0],dz=z-g[1];h+=g[2]*Math.exp(-(dx*dx+dz*dz)/(g[3]*g[3]));}
   return h;
 }
@@ -186,6 +187,15 @@ function terrainH(x,z){
   for(const p of pads){
     const d=Math.hypot(x-p.x,z-p.z);
     h=h+(p.h-h)*(1-smooth(6.8,p.r,d));
+  }
+  return h;
+}
+// 脚下高度：屋内站在地板上（地基顶+0.32），屋外贴地形，防穿模
+function groundAt(x,z){
+  let h=terrainH(x,z);
+  for(const hh of HOUSES){
+    if(Math.abs(x-hh.x)<4.4&&Math.abs(z-hh.z)<4.8)
+      h=Math.max(h,pads[hh.idx].h+0.32);
   }
   return h;
 }
@@ -264,18 +274,39 @@ function buildSky(){
   stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.6,
     sizeAttenuation:false,transparent:true,opacity:0,fog:false}));
   scene.add(stars);
-  // 幻觉黑洞（理智低时出现在天空：黑球+发光吸积盘）
+  // 幻觉天空裂缝（理智低时挂在远处天空：锯齿裂口+紫橙辉光，不是黑球）
   blackHole=new THREE.Group();
-  const bhCore=new THREE.Mesh(new THREE.SphereGeometry(10,24,18),
-    new THREE.MeshBasicMaterial({color:0x000000,fog:false}));
-  blackHole.add(bhCore);
-  bhRing=new THREE.Mesh(new THREE.TorusGeometry(16.5,2.4,10,48),
-    new THREE.MeshBasicMaterial({color:0xff8a3c,transparent:true,opacity:0.9,fog:false}));
-  bhRing.rotation.x=Math.PI/2.35;blackHole.add(bhRing);
-  bhRing2=new THREE.Mesh(new THREE.TorusGeometry(21,1.1,8,48),
-    new THREE.MeshBasicMaterial({color:0xb46aff,transparent:true,opacity:0.65,fog:false}));
-  bhRing2.rotation.x=Math.PI/1.9;bhRing2.rotation.y=0.5;blackHole.add(bhRing2);
-  blackHole.position.set(-105,108,-215);blackHole.lookAt(0,18,0);blackHole.visible=false;scene.add(blackHole); // 固定在远处天空，不跟随玩家/屏幕
+  const crackTex=canvasTex(1024,384,(g,w,h)=>{
+    g.clearRect(0,0,w,h);g.lineCap='round';g.lineJoin='round';
+    // 主裂缝走向（锯齿折线，中间最宽）
+    const pts=[];let cy=h*0.52;
+    for(let i=0;i<=28;i++){const x=30+(w-60)*i/28;
+      cy+=(Math.sin(i*2.7)*14+(i%3-1)*10);cy=Math.max(h*0.3,Math.min(h*0.72,cy));
+      pts.push([x,cy]);}
+    function stroke(width,style,blur){
+      g.strokeStyle=style;g.lineWidth=width;g.shadowColor=style;g.shadowBlur=blur;
+      g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.stroke();
+      // 分叉小裂纹
+      for(let i=2;i<27;i+=2){const q=pts[i],dir=i%4<2?-1:1;
+        const bx=q[0]+((i*37)%70)-35,by=q[1]+dir*(34+(i*23)%56);
+        g.lineWidth=Math.max(1.5,width*0.32);
+        g.beginPath();g.moveTo(q[0],q[1]);
+        g.lineTo((q[0]+bx)/2+((i*13)%17)-8,(q[1]+by)/2);
+        g.lineTo(bx,by);g.stroke();}
+    }
+    stroke(30,'rgba(255,120,40,.55)',42);   // 橙色辉光
+    stroke(19,'rgba(150,70,255,.75)',34);   // 紫色辉光
+    stroke(11,'rgba(10,0,18,.96)',10);      // 裂口暗边
+    stroke(5,'rgba(0,0,0,1)',0);            // 纯黑裂芯
+    g.shadowBlur=0;
+  });
+  crackTex.wrapS=crackTex.wrapT=THREE.ClampToEdgeWrapping;
+  bhRing=new THREE.Mesh(new THREE.PlaneGeometry(230,86),
+    new THREE.MeshBasicMaterial({map:crackTex,transparent:true,opacity:0,
+      depthWrite:false,fog:false,side:THREE.DoubleSide}));
+  blackHole.add(bhRing);
+  blackHole.position.set(-70,122,-235);blackHole.lookAt(0,16,40);
+  blackHole.visible=false;scene.add(blackHole); // 固定在远处天空，不跟随玩家/屏幕
   // 白云（精灵，飘动）
   const cloudTex=canvasTex(256,128,(g,w,h)=>{
     g.clearRect(0,0,w,h);
@@ -295,7 +326,7 @@ function buildSky(){
   }
 }
 function buildTerrain(){
-  const size=400,seg=280; // 高密度地形网格，贴合 terrainH，防地面穿模
+  const size=400,seg=330; // 高密度地形网格，贴合 terrainH，防地面穿模
   const geo=new THREE.PlaneGeometry(size,size,seg,seg);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,colors=[];
@@ -316,11 +347,11 @@ function buildTerrain(){
   scene.add(terrainMesh);
   // 蜿蜒土路（带状几何，贴地形）
   const pts=[],uvs=[],idx=[];
-  for(let z=74;z>=-82;z-=2){
+  for(let z=74;z>=-82;z-=1){
     const cx=roadX(z),dx=(roadX(z-2)-roadX(z+2))/4;
     const len=Math.hypot(1,dx),nx=1/len,nz=dx/len,W=3.6;
-    pts.push(cx-nx*W,terrainH(cx-nx*W,z-nz*W)+0.16,z-nz*W);
-    pts.push(cx+nx*W,terrainH(cx+nx*W,z+nz*W)+0.16,z+nz*W);
+    pts.push(cx-nx*W,terrainH(cx-nx*W,z-nz*W)+0.24,z-nz*W);
+    pts.push(cx+nx*W,terrainH(cx+nx*W,z+nz*W)+0.24,z+nz*W);
     uvs.push(0,(74-z)/4,1,(74-z)/4);
   }
   for(let i=0;i<pts.length/3-2;i+=2)idx.push(i,i+1,i+2,i+1,i+3,i+2);
@@ -328,22 +359,22 @@ function buildTerrain(){
   rg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
   rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   rg.setIndex(idx);rg.computeVertexNormals();
-  scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:dirtTex})));
+  scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:dirtTex,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
   // 分叉小路：从主土路蜿蜒通到每间房门口
   for(const hh of HOUSES){
     const sx=roadX(hh.z),sz=hh.z,ex=hh.x-hh.side*4.6,ez=hh.z;
     const bp=[],bu=[],bi=[];
-    for(let i=0;i<=14;i++){
-      const t=i/14,cx=sx+(ex-sx)*t,cz=sz+(ez-sz)*t+Math.sin(t*Math.PI)*(hh.side*-2.2);
-      bp.push(cx,terrainH(cx,cz-1.15)+0.13,cz-1.15,cx,terrainH(cx,cz+1.15)+0.13,cz+1.15);
+    for(let i=0;i<=22;i++){
+      const t=i/22,cx=sx+(ex-sx)*t,cz=sz+(ez-sz)*t+Math.sin(t*Math.PI)*(hh.side*-2.2);
+      bp.push(cx,terrainH(cx,cz-1.15)+0.20,cz-1.15,cx,terrainH(cx,cz+1.15)+0.20,cz+1.15);
       bu.push(0,t*6,1,t*6);
-      if(i<14){const a=i*2;bi.push(a,a+1,a+2,a+1,a+3,a+2);}
+      if(i<22){const a=i*2;bi.push(a,a+1,a+2,a+1,a+3,a+2);}
     }
     const bg=new THREE.BufferGeometry();
     bg.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));
     bg.setAttribute('uv',new THREE.Float32BufferAttribute(bu,2));
     bg.setIndex(bi);bg.computeVertexNormals();
-    scene.add(new THREE.Mesh(bg,new THREE.MeshLambertMaterial({map:dirtTex})));
+    scene.add(new THREE.Mesh(bg,new THREE.MeshLambertMaterial({map:dirtTex,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
   }
   // 草丛（实例化，近路和房子周围）
   const bladeTex=canvasTex(64,64,(g,w,h)=>{
@@ -468,10 +499,11 @@ function buildHouse(hh){
     return side<0?{x:hx+lz,z:hz-lx}:{x:hx-lz,z:hz+lx};
   }
   // 地基 + 地板
-  lbox(W+0.9,2.2,D+0.9,0x9a948a,0,-0.78,0); // 深地基，山坡上不悬空/不穿模
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(W,D),
-    new THREE.MeshLambertMaterial({color:0xb08a5e,map:woodTex}));
-  floor.rotation.x=-Math.PI/2;floor.position.y=0.32;g.add(floor);
+  lbox(W+0.9,2.4,D+0.9,0x9a948a,0,-1.18,0); // 深地基（顶面0.02，与地板错开防闪烁）
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(W,0.3,D),
+    new THREE.MeshLambertMaterial({color:0xb08a5e,map:woodTex,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+  floor.position.y=0.17;g.add(floor); // 实体地板，顶面0.32，不与地基/地形共面
   const fy=0.32; // 室内地面高
   // 墙体（前墙留门洞+窗洞用贴面窗）
   lbox(W,H,t,color,0,fy+H/2,-D/2,true,sidingTex);            // 后墙
@@ -855,29 +887,29 @@ function buildEntities(){
   flashMon=halluMon.clone();flashMon.visible=false;scene.add(flashMon);
 }
 function updateHalluFx(dt){
-  // 理智<50 幻觉渐强，到底最强：房子扭曲、地图变形、天空黑洞、怪物闪现
+  // 理智<50 幻觉渐强，到底最强：房子扭曲、地图变形、天空裂缝、怪物闪现
   const k=halluActive?1:Math.max(0,Math.min(1,(50-sanity)/50));halluK=k;
   for(const hg of houseGroups){
     const ph=elapsed*2.1+hg.idx*1.37;
     hg.g.rotation.z=Math.sin(ph)*0.05*k;
     hg.g.rotation.x=Math.cos(ph*0.83)*0.035*k;
     hg.g.scale.set(1+Math.sin(ph*1.3)*0.045*k,1+Math.sin(ph*0.9+1)*0.10*k,1+Math.cos(ph*1.1)*0.045*k);
-    hg.g.position.y=hg.baseY+Math.sin(ph*1.6)*0.18*k;
+    hg.g.position.y=hg.baseY+Math.sin(ph*1.6)*0.07*k;
   }
   if(terrainMesh){
-    terrainMesh.scale.y=1+Math.sin(elapsed*1.7)*0.11*k;
-    terrainMesh.rotation.z=Math.sin(elapsed*1.15)*0.014*k;
-    terrainMesh.rotation.x=Math.cos(elapsed*0.95)*0.010*k;
-    terrainMesh.position.y=Math.sin(elapsed*2.3)*0.22*k;
+    terrainMesh.scale.y=1+Math.sin(elapsed*1.7)*0.028*k;
+    terrainMesh.rotation.z=Math.sin(elapsed*1.15)*0.004*k;
+    terrainMesh.rotation.x=Math.cos(elapsed*0.95)*0.003*k;
+    terrainMesh.position.y=Math.sin(elapsed*2.3)*0.05*k;
   }
   if(blackHole){
     blackHole.visible=k>0.04;
     if(blackHole.visible){
-      // 黑洞固定在远处天空同一位置，只随理智变大/旋转，不跟随屏幕
-      const sc=(0.55+k*1.9)*(1+Math.sin(elapsed*2.6)*0.05);
-      blackHole.scale.set(sc,sc,sc);
-      bhRing.rotation.z+=dt*1.6;bhRing2.rotation.z-=dt*1.1;
-      blackHole.rotation.z=Math.sin(elapsed*0.23)*0.08;
+      // 裂缝固定在远处天空同一位置，只随理智变长/变亮，不跟随屏幕
+      const sc=0.45+k*1.15;
+      blackHole.scale.set(sc*(1+Math.sin(elapsed*1.9)*0.03),sc,1);
+      bhRing.material.opacity=Math.min(1,k*1.6)*(0.88+Math.sin(elapsed*7.3)*0.12);
+      blackHole.rotation.z=Math.sin(elapsed*0.23)*0.03;
     }
   }
   if(flashMon){
@@ -892,7 +924,7 @@ function updateHalluFx(dt){
         if(flashMonT<=0){
           const a=Math.random()*Math.PI*2,d=6+Math.random()*7;
           const mx=px+Math.sin(a)*d,mz=pz+Math.cos(a)*d;
-          flashMon.position.set(mx,terrainH(mx,mz),mz);
+          flashMon.position.set(mx,groundAt(mx,mz),mz);
           flashMon.rotation.y=Math.atan2(px-mx,pz-mz);
           flashMonShow=0.35+Math.random()*0.4;flashMon.visible=true;
           beep(90+Math.random()*60,0.35,'sawtooth',0.06);glitchBurst();
@@ -905,7 +937,7 @@ function updateHalluFx(dt){
 function init(){
   makeTextures();
   scene=new THREE.Scene();
-  camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,900);
+  camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.15,720);
   renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.72; // 降低曝光
@@ -1225,7 +1257,7 @@ function loop(now){
   const step=1/60;let n=0;
   while(acc>=step&&n<5){if(playing)update(step);acc-=step;n++;}
   if(n===5)acc=0;
-  const groundY=terrainH(px,pz);
+  const groundY=groundAt(px,pz);
   const bob=playing&&moving&&grounded?Math.sin(now*0.011)*0.05:Math.sin(now*0.0016)*0.015;
   camera.position.set(px,groundY+1.62+jumpY+bob,pz);
   camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
@@ -1393,7 +1425,7 @@ function update(dt){
       smilerState.x+=(smilerState.x-px)*dt*1.4;
       smilerState.z+=(smilerState.z-pz)*dt*1.4;
     }
-    smiler.position.set(smilerState.x,terrainH(smilerState.x,smilerState.z)+Math.sin(elapsed*2.2)*0.07,smilerState.z);
+    smiler.position.set(smilerState.x,groundAt(smilerState.x,smilerState.z)+Math.sin(elapsed*2.2)*0.07,smilerState.z);
     smiler.rotation.y=Math.atan2(px-smilerState.x,pz-smilerState.z);
     if(d<10)danger=Math.max(danger,1-d/10);
     if(d<1.15&&!hidden)return endGame(false);
@@ -1409,7 +1441,7 @@ function update(dt){
       if(!collide(nx,mannState.z))mannState.x=nx;
       if(!collide(mannState.x,nz))mannState.z=nz;
     }
-    mannequin.position.set(mannState.x,terrainH(mannState.x,mannState.z),mannState.z);
+    mannequin.position.set(mannState.x,groundAt(mannState.x,mannState.z),mannState.z);
     mannequin.rotation.y=Math.atan2(px-mannState.x,pz-mannState.z);
     mannequin.rotation.z=watched?0:Math.sin(elapsed*9)*0.03;
     if(d<8)danger=Math.max(danger,(1-d/8)*0.85);
@@ -1423,7 +1455,7 @@ function update(dt){
       halluState.x+=dx*sp*dt;halluState.z+=dz*sp*dt; // 幻觉穿墙
     }
     halluMon.position.set(halluState.x,
-      terrainH(halluState.x,halluState.z)+Math.sin(elapsed*7)*0.12,halluState.z);
+      groundAt(halluState.x,halluState.z)+Math.sin(elapsed*7)*0.12,halluState.z);
     halluMon.rotation.y=Math.atan2(px-halluState.x,pz-halluState.z);
     halluMon.rotation.z=Math.sin(elapsed*11)*0.08;
     halluMon.visible=Math.random()>0.12; // 闪烁

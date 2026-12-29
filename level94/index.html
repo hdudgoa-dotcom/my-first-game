@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v11</title>
+<title>94号街区 v12</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -120,7 +120,7 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v11 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v12 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
@@ -149,15 +149,16 @@ let terrainMesh,blackHole,bhRing,flashMonT=3,flashMonShow=0;
 const houseGroups=[];
 let smilerState={x:0,z:-30,active:false},mannState={x:8,z:-6,active:false};
 const TOTAL_TAPES=5;
-// 昼夜：白天240s 黄昏40s 夜晚90s 黎明25s
-const DAY=240,DUSK=40,NIGHT=90,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
+// 昼夜：白天240s 黄昏15s（v12缩短） 夜晚90s 黎明25s
+const DAY=240,DUSK=15,NIGHT=90,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
 let cycleT=0,darkness=0,phase='day',phaseWarned={};
 // 马卡龙色房子：粉/蓝/紫/黄/绿/米白
-const houseColors=[0xf6c6d4,0xaecfe8,0xcdbce8,0xf6e3a1,0xb5dfc0,0xf3ead6,0xf2b8a0,0xa8d8d8,0xe8b7e0,0xbcd4f2,0xf6d8a8,0xc4e2b8,0xf0c0c8,0xb8c8ec,0xe4d4f0,0xf3ead6];
+const houseColors=[0xf6c6d4,0xaecfe8,0xcdbce8,0xf6e3a1,0xb5dfc0,0xf3ead6,0xf2b8a0,0xa8d8d8,0xe8b7e0,0xbcd4f2,0xf6d8a8,0xc4e2b8,0xf0c0c8,0xb8c8ec,0xe4d4f0,0xf3ead6,0xf6c6d4,0xaecfe8,0xf6e3a1,0xb5dfc0,0xcdbce8,0xf2b8a0,0xa8d8d8,0xe8b7e0];
 // 房子散布在各个山丘顶和坡上，距离拉开，不沿一条路排队；门朝小镇中心
 const HOUSES=[];
 [[-40,60],[-17,45],[25,54],[48,36],[-50,24],[-7,27],[19,13],[54,3],
- [-35,-3],[-13,-19],[29,-15],[50,-31],[-48,-35],[-21,-49],[17,-45],[39,-59]].forEach((p,i)=>{
+ [-35,-3],[-13,-19],[29,-15],[50,-31],[-48,-35],[-21,-49],[17,-45],[39,-59],
+ [-64,48],[64,46],[-62,6],[66,-12],[-60,-58],[62,-52],[-30,74],[34,70]].forEach((p,i)=>{
   HOUSES.push({side:p[0]<0?-1:1,x:p[0],z:p[1],idx:i});
 });
 function roadX(z){return Math.sin(z*0.045)*9+Math.sin(z*0.017+1.2)*6;}
@@ -171,7 +172,7 @@ function rawH(x,z){
   const hills=[[-40,60,7,20],[-17,45,5,17],[25,54,8,21],[48,36,6,18],[-50,24,8,20],[-7,27,4,15],
     [19,13,6,18],[54,3,7,19],[-35,-3,5,17],[-13,-19,7,19],[29,-15,5,16],[50,-31,8,20],
     [-48,-35,6,18],[-21,-49,8,20],[17,-45,5,17],[39,-59,7,19],
-    [0,-88,10,28],[-62,-58,8,22],[64,58,8,22],[-14,78,6,20],[18,-74,7,20],[66,-24,8,20],[-66,34,7,20],[2,34,5,17],[-2,-34,5,17],[0,6,5,18],[-4,-62,5,17],[6,66,5,17],[-78,8,11,24],[78,26,10,23],[-72,-76,11,25],[74,-70,10,24],[0,96,12,28],[-30,86,8,20],[34,84,9,21],[-84,52,9,21],[84,-6,11,24],[-26,-84,9,21],[30,-88,10,23],[-58,74,7,18],[60,72,7,18],[-60,-14,6,16],[62,16,6,16],[8,-16,4.5,14],[-10,14,4.5,14],[12,40,4.5,14]];
+    [0,-88,10,28],[-62,-58,8,22],[64,58,8,22],[-14,78,6,20],[18,-74,7,20],[66,-24,8,20],[-66,34,7,20],[2,34,5,17],[-2,-34,5,17],[0,6,5,18],[-4,-62,5,17],[6,66,5,17],[-78,8,11,24],[78,26,10,23],[-72,-76,11,25],[74,-70,10,24],[0,96,12,28],[-30,86,8,20],[34,84,9,21],[-84,52,9,21],[84,-6,11,24],[-26,-84,9,21],[30,-88,10,23],[-58,74,7,18],[60,72,7,18],[-60,-14,6,16],[62,16,6,16],[8,-16,4.5,14],[-10,14,4.5,14],[12,40,4.5,14],[-64,48,7,19],[64,46,6,18],[-62,6,8,20],[66,-12,6,18],[-60,-58,7,19],[62,-52,8,20],[-30,74,6,18],[34,70,7,19]];
   for(const g of hills){const dx=x-g[0],dz=z-g[1];h+=g[2]*Math.exp(-(dx*dx+dz*dz)/(g[3]*g[3]));}
   return h;
 }
@@ -1463,7 +1464,9 @@ $('interactBtn').addEventListener('click',interact);
 let flashTouchAt=0;
 $('flashBtn').addEventListener('touchstart',e=>{e.preventDefault();flashTouchAt=Date.now();toggleFlash();},{passive:false});
 $('flashBtn').addEventListener('click',()=>{if(Date.now()-flashTouchAt>400)toggleFlash();});
-$('drinkBtn').addEventListener('click',drinkWater);
+let drinkTouchAt=0;
+$('drinkBtn').addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();drinkTouchAt=Date.now();drinkWater();},{passive:false});
+$('drinkBtn').addEventListener('click',()=>{if(Date.now()-drinkTouchAt>600)drinkWater();}); // 走路/奔跑中也能喝（多点触控）
 $('battBtn').addEventListener('click',useBattery);
 $('boxTake').addEventListener('click',takeFromBox);
 $('boxClose').addEventListener('click',()=>{beep(240,0.1);closeBox();});

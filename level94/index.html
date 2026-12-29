@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>94号街区 v10</title>
+<title>94号街区 v11</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87b8a8;color:#fff;
@@ -120,7 +120,7 @@ background:#14101c;text-align:center;padding:30px;font-size:22px;font-weight:800
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v10 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v11 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；笑魇怕手电光，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；房子能开关门，每间有柜子可躲。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑　💻 WASD · 空格跳 · E互动 · F手电</p>
@@ -651,10 +651,6 @@ function buildHouse(hh){
     box(0.1,0.15,0.15,0xffd76a,0.1,0,0,bg);
     batteries.push({g:bg,x:bp.x,z:bp.z,taken:false});
   }
-  // 院子小树/灌木
-  const bush=new THREE.Mesh(new THREE.SphereGeometry(0.65,8,7),mat(0x4c7c30));
-  bush.position.set(-3.4,0.55,D/2+1.1);g.add(bush);
-  const bush2=bush.clone();bush2.position.set(3.6,0.5,D/2+0.9);bush2.scale.setScalar(0.8);g.add(bush2);
 }
 function buildTown(){
   scene.fog=new THREE.Fog(0xd8e2d2,45,280);
@@ -683,24 +679,6 @@ function buildTown(){
     bulb.position.set(x,y+4.7,z);scene.add(bulb);
     const pl=new THREE.PointLight(0xffc060,0,16);pl.position.set(x,y+4.6,z);
     scene.add(pl);lampLights.push({pl,bulb});
-  }
-  // 树（松树+圆冠树，散布山丘）
-  for(let i=0;i<80;i++){
-    const x=(Math.random()<0.5?-1:1)*(10+Math.random()*58),z=-80+Math.random()*156;
-    if(HOUSES.some(hh=>Math.hypot(x-hh.x,z-hh.z)<8))continue;
-    const y=terrainH(x,z);
-    box(0.34,2.8,0.34,0x6a4a30,x,y+0.75,z,null,true);
-    if(i%2===0){
-      for(let k=0;k<3;k++){
-        const cone=new THREE.Mesh(new THREE.ConeGeometry(1.7-k*0.42,1.9,8),mat(0x38603a));
-        cone.position.set(x,y+2.6+k*1.15,z);scene.add(cone);
-      }
-    }else{
-      const top=new THREE.Mesh(new THREE.SphereGeometry(1.6+Math.random()*0.7,9,8),mat(0x4c7c38));
-      top.position.set(x,y+3.4,z);top.scale.y=0.85;scene.add(top);
-      const top2=new THREE.Mesh(new THREE.SphereGeometry(1.0,8,7),mat(0x5d8f42));
-      top2.position.set(x+0.9,y+2.8,z+0.4);scene.add(top2);
-    }
   }
   // 水塔地标 x4（散布在山丘上，远处就能看见，帮玩家辨认方向）
   [[-38,-62,1.15],[36,-18,1.0],[-46,52,1.05],[44,44,0.9]].forEach(p=>{

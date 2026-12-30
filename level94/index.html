@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14101c">
-<title>94号街区 v19</title>
+<title>94号街区 v20</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
@@ -227,8 +227,8 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v19 · TAPE 94 · PLAY ▶</div>
-<p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>，夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里手电照住怪物会让它减速，模特盯住它就不动。<br>
+<h1>94号街区</h1><div class="ver">v20 · TAPE 94 · PLAY ▶</div>
+<p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>（每局随机藏在不同房子里，共藏 7 盘，找到 5 盘就行），夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里手电照住怪物会让它减速，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；怪物不能穿墙，只能开门进来！进柜子躲3秒怪物会消失；房子能开关门，每间有柜子可躲。地图扩大到 36 间房，小路更多。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑 · ⏸可暂停 · ⚙️设置里可拖动按钮位置、调大小　💻 WASD · 空格跳 · E互动 · F手电</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
@@ -242,7 +242,7 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ===== 《94号街区》v19：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
+// ===== 《94号街区》v20：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
 const $=id=>document.getElementById(id);
 let scene,camera,renderer;
 let playing=false,started=false,paused=false,editingLayout=false,dead=false,won=false,hidden=false,hideTimer=0,hideVanished=false,banishedTonight=false;
@@ -549,20 +549,27 @@ function buildTerrain(){
   rg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
   rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   rg.setIndex(idx);rg.computeVertexNormals();
-  scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:dirtTex,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
+  scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:dirtTex,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})));
   // 分叉小路（v19：更多小路，全部合并成一个网格，省绘制次数）
   const pathPts=[],pathUv=[],pathIdx=[];
   function addPath(sx,sz,ex,ez,bend,width){
-    const dist=Math.hypot(ex-sx,ez-sz),steps=Math.max(10,Math.min(52,Math.round(dist*1.15)));
+    const dist=Math.hypot(ex-sx,ez-sz),steps=Math.max(16,Math.min(110,Math.round(dist*2.4))); // v20：加密采样防穿模
     const base=pathPts.length/3,W=width||1.12;
+    const center=t=>[sx+(ex-sx)*t+Math.sin(t*Math.PI)*bend*0.45,
+                      sz+(ez-sz)*t+Math.sin(t*Math.PI)*bend];
     for(let i=0;i<=steps;i++){
-      const t=i/steps;
-      const cx=sx+(ex-sx)*t+Math.sin(t*Math.PI)*bend*0.45;
-      const cz=sz+(ez-sz)*t+Math.sin(t*Math.PI)*bend;
-      // 路面每边取沿途最高地形+余量，山丘鼓包也不会顶穿路面
-      const yL=Math.max(terrainH(cx,cz-W),terrainH(cx-0.6,cz-W),terrainH(cx+0.6,cz-W))+0.16;
-      const yR=Math.max(terrainH(cx,cz+W),terrainH(cx-0.6,cz+W),terrainH(cx+0.6,cz+W))+0.16;
-      pathPts.push(cx,yL,cz-W,cx,yR,cz+W);
+      const t=i/steps,[cx,cz]=center(t);
+      const [ax,az]=center(Math.max(0,t-0.01)),[bx,bz]=center(Math.min(1,t+0.01));
+      let dx=bx-ax,dz=bz-az;const dl=Math.hypot(dx,dz)||1;dx/=dl;dz/=dl;
+      const nx=-dz,nz=dx; // 路面真正的横向（垂直于走向），不再只沿 z 偏移
+      // 每边高度取整条路面宽度+前后一小段内的最高地形+余量，山丘鼓包顶不穿路面
+      let yL=-1e9,yR=-1e9;
+      for(let k=-2;k<=2;k++)for(let m=-1;m<=1;m++){
+        const ox=cx+dx*m*0.55,oz=cz+dz*m*0.55;
+        yL=Math.max(yL,terrainH(ox+nx*W*k/2,oz+nz*W*k/2));
+        yR=Math.max(yR,terrainH(ox-nx*W*k/2,oz-nz*W*k/2));
+      }
+      pathPts.push(cx+nx*W,yL+0.22,cz+nz*W,cx-nx*W,yR+0.22,cz-nz*W);
       pathUv.push(0,t*dist/4,1,t*dist/4);
       if(i<steps){const a=base+i*2;pathIdx.push(a,a+1,a+2,a+1,a+3,a+2);}
     }
@@ -588,7 +595,7 @@ function buildTerrain(){
   pg.setAttribute('position',new THREE.Float32BufferAttribute(pathPts,3));
   pg.setAttribute('uv',new THREE.Float32BufferAttribute(pathUv,2));
   pg.setIndex(pathIdx);pg.computeVertexNormals();
-  scene.add(new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:dirtTex,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
+  scene.add(new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:dirtTex,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})));
   // 草丛（实例化，近路和房子周围）
   const bladeTex=canvasTex(64,64,(g,w,h)=>{
     g.clearRect(0,0,w,h);
@@ -866,7 +873,7 @@ function buildHouse(hh){
   shade.position.set(0,fy+H-0.82,0);g.add(shade);
   const pl=new THREE.PointLight(0xffc98a,0,12);pl.position.set(hx,baseY+fy+H-1,hz);
   scene.add(pl);houseLights.push(pl);
-  // 外墙细节：转角包边、檐口、雨水槽+落水管、地基通风口、信箱、踏步石
+  // 外墙细节：转角包边、檐口、雨水槽+落水管、地基通风口、踏步石
   [[-W/2,-D/2],[W/2,-D/2],[-W/2,D/2],[W/2,D/2]].forEach(q=>
     lbox(0.22,H,0.22,0xf4f0e4,q[0],fy+H/2,q[1]));
   lbox(W+0.5,0.16,0.3,0xf4f0e4,0,fy+H-0.05,D/2+0.12);
@@ -878,13 +885,6 @@ function buildHouse(hh){
   const downspout=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,H,6),mat(0x8a8f96));
   downspout.position.set(W/2+0.2,fy+H/2,D/2+0.2);g.add(downspout);
   [-2.6,2.6].forEach(vx=>lbox(0.7,0.4,0.06,0x4a4a4a,vx,0.02,D/2+0.47));
-  // 信箱（院门口）
-  lbox(0.09,1.05,0.09,0x6a4a30,2.1,0.52,D/2+3.4,true);
-  lbox(0.55,0.34,0.85,0x3a5a7a,2.1,1.22,D/2+3.4,true);
-  const mbTop=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,0.85,10,1,false,0,Math.PI),mat(0x46688c));
-  mbTop.rotation.x=Math.PI/2;mbTop.rotation.z=Math.PI/2;
-  mbTop.position.set(2.1,1.39,D/2+3.4);g.add(mbTop);
-  lbox(0.05,0.34,0.12,0xc22a44,2.42,1.42,D/2+3.15); // 信箱小红旗
   for(let i=0;i<3;i++){ // 踏步石
     const stone=new THREE.Mesh(new THREE.CylinderGeometry(0.42-i*0.04,0.46-i*0.04,0.09,9),mat(0xb8b2a4));
     stone.position.set((i%2?0.22:-0.22),0.05,D/2+2.1+i*0.85);g.add(stone);}
@@ -932,9 +932,7 @@ function buildHouse(hh){
     dk.position.set(spotPos[0]+dx,fy+dy,spotPos[1]+0.38);g.add(dk);
   }));
   const spotNames=['抽屉柜','床边柜','墙角抽屉','柜子旁','窗边抽屉'];
-  const tapeHouses=[1,4,7,10,13];
-  const loot=tapeHouses.includes(hh.idx)?'tape'
-    :(hh.idx%3===0?'water':(hh.idx%3===1?'batt':'none'));
+  const loot='none'; // v20：每局在 reset() 里随机分配，不再固定房间
   const spotWp=toWorld(spotPos[0],spotPos[1]+0.9);
   searchSpots.push({x:spotWp.x,z:spotWp.z,loot:loot,done:false,
     name:spotNames[hh.idx%spotNames.length]});
@@ -986,8 +984,8 @@ function buildTown(){
     const pl=new THREE.PointLight(0xffc060,0,16);pl.position.set(x,y+4.6,z);
     scene.add(pl);lampLights.push({pl,bulb});
   }
-  // 水塔地标 x6（散布在山丘上，远处就能看见，帮玩家辨认方向）
-  [[-38,-62,1.15],[36,-18,1.0],[-46,52,1.05],[44,44,0.9],[-84,86,1.0],[84,-66,1.05]].forEach(p=>{
+  // 水塔地标 x3（v20：减少数量，散布在山丘上帮玩家辨认方向）
+  [[-38,-62,1.15],[44,44,0.9],[-84,86,1.0]].forEach(p=>{
     const y=terrainH(p[0],p[1]),wt=new THREE.Group(),S=p[2];
     wt.position.set(p[0],y,p[1]);wt.scale.setScalar(S);scene.add(wt);
     const steel=mat(0x7a8088),steelD=mat(0x5d646c);
@@ -1187,6 +1185,7 @@ function buildEntities(){
       new THREE.MeshBasicMaterial({color:0x050508}));
     rag.position.set(Math.sin(a)*0.5,0.42,Math.cos(a)*0.5);
     rag.rotation.x=Math.PI;smiler.add(rag);}
+  smiler.scale.set(0.95,0.76,0.95); // v20：怪物做矮一点
   smiler.visible=false;
   mannequin=new THREE.Group();scene.add(mannequin);
   const skin=new THREE.MeshLambertMaterial({color:0xd9cfc2}); // 惨白塑料
@@ -1261,6 +1260,7 @@ function buildEntities(){
   const neckRing=new THREE.Mesh(new THREE.TorusGeometry(0.1,0.022,6,14),
     new THREE.MeshBasicMaterial({color:0x8a7f74}));
   neckRing.position.y=1.76;neckRing.rotation.x=Math.PI/2;mannequin.add(neckRing);
+  mannequin.scale.set(0.92,0.84,0.92); // v20：怪物做矮一点
   mannequin.visible=false;
   // 幻觉怪物：半透明紫影红眼，理智到底才出现
   halluMon=new THREE.Group();scene.add(halluMon);
@@ -1298,6 +1298,7 @@ function buildEntities(){
     const rag=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.8+(i%3)*0.25,5),hMat);
     rag.position.set(Math.sin(a)*0.48,0.4,Math.cos(a)*0.48);
     rag.rotation.x=Math.PI;halluMon.add(rag);}
+  halluMon.scale.set(0.95,0.78,0.95); // v20：怪物做矮一点（闪现怪克隆同步）
   halluMon.visible=false;
   // 闪现怪物：理智低时随机出现在附近又消失（吓人，不直接杀）
   flashMon=halluMon.clone();flashMon.visible=false;scene.add(flashMon);
@@ -1392,6 +1393,20 @@ function init(){
   fitViewport();
   reset();requestAnimationFrame(loop);
 }
+function randomizeLoot(){ // v20：录像带每局随机藏（藏7盘、集齐5盘即可，找到概率略高）
+  const order=searchSpots.map((sp,i)=>i);
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  const tapeIdx=[];
+  for(const i of order){ // 尽量分散，别全挤在一个街区
+    if(tapeIdx.length>=7)break;
+    if(tapeIdx.every(j=>Math.hypot(searchSpots[i].x-searchSpots[j].x,searchSpots[i].z-searchSpots[j].z)>26))tapeIdx.push(i);
+  }
+  for(const i of order){if(tapeIdx.length>=7)break;if(!tapeIdx.includes(i))tapeIdx.push(i);}
+  searchSpots.forEach((sp,i)=>{
+    if(tapeIdx.includes(i))sp.loot='tape';
+    else{const r=Math.random();sp.loot=r<0.34?'water':(r<0.62?'batt':'none');}
+  });
+}
 function reset(){paused=false;$('pausePanel').style.display='none';$('settingsPanel').style.display='none';
   px=roadX(90);pz=90;yaw=0;pitch=0;jumpY=0;vy=0;grounded=true;
   stamina=100;tapes=0;dead=false;won=false;hidden=false;hideTimer=0;banishedTonight=false;
@@ -1405,7 +1420,7 @@ function reset(){paused=false;$('pausePanel').style.display='none';$('settingsPa
   $('sanFill').style.width='100%';$('sanFill').classList.remove('low');
   doors.forEach(d=>{d.open=false;d.broken=false;d.angle=0;d.target=0;d.breakT=0;
     d.pivot.rotation.y=0;setDoorCollider(d);});
-  searchSpots.forEach(sp=>{sp.done=false;sp.opened=false;});
+  searchSpots.forEach(sp=>{sp.done=false;sp.opened=false;});randomizeLoot();
   batteries.forEach(b=>{b.taken=false;b.g.visible=true;});
   updateBag();
   smilerState={x:0,z:-30,active:false};mannState={x:9,z:-8,active:false};
@@ -1778,7 +1793,9 @@ function takeFromBox(){
 }
 function finishSearch(sp){
   sp.done=true;
-  if(sp.loot==='tape'){
+  if(sp.loot==='tape'&&tapes>=TOTAL_TAPES){
+    beep(880,0.12);toast('又找到一盘录像带，不过已经集齐了，快去巴士站！',2800);
+  }else if(sp.loot==='tape'){
     tapes++;$('tapeHud').textContent='📼 '+tapes+' / '+TOTAL_TAPES;updateBag();
     beep(880,0.12);setTimeout(()=>beep(1320,0.16),120);
     if(tapes>=TOTAL_TAPES){$('obj').textContent='🚌 去土路尽头巴士站逃离！';
@@ -1858,12 +1875,12 @@ function dreamTone(freq,dur,type,vol,detune){
   try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==='suspended')audioCtx.resume();
     if(!delayNode){ // 梦核回声：延迟+反馈，像隔着旧电视听
-      delayNode=audioCtx.createDelay(1);delayNode.delayTime.value=0.54;
-      const fb=audioCtx.createGain();fb.gain.value=0.60;
+      delayNode=audioCtx.createDelay(1);delayNode.delayTime.value=0.72;
+      const fb=audioCtx.createGain();fb.gain.value=0.68;
       const wet=audioCtx.createGain();wet.gain.value=0.5;
       delayNode.connect(fb);fb.connect(delayNode);delayNode.connect(wet);wet.connect(audioCtx.destination);
     }
-    const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=darkness>0.4?620:1450; // 更闷更压抑
+    const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=darkness>0.4?460:950; // v20：更闷更压抑
     lp.connect(audioCtx.destination);lp.connect(delayNode);
     [0,detune||0].forEach((dt2,i)=>{ // 双振荡器微失谐 = 走调音乐盒
       const o=audioCtx.createOscillator(),g=audioCtx.createGain();
@@ -1891,14 +1908,14 @@ function startMusic(){
     }else{ // 白天：更梦核——慢速走调音乐盒+磁带抖晃+远处童声感泛音
       const f=MELODY[noteIdx++%MELODY.length];
       const wow=1+Math.sin(noteIdx*0.7)*0.012+(noteIdx%8===7?-0.035:0); // 磁带速度漂移
-      if(f){dreamTone(f*0.5*wow,1.7,'triangle',0.046,26); // 降八度更压抑
+      if(f){dreamTone(f*0.5*wow,2.3,'triangle',0.048,32); // 降八度、拖长尾音更压抑
         dreamTone(f*wow,1.0,'sine',0.012,-34);
         dreamTone(f*3.01*wow,0.55,'sine',0.006,48);} // 不谐泛音，像旧电视
-      if(noteIdx%4===0)dreamTone(65.4,3.8,'sine',0.042,10); // 压抑低音垫
+      if(noteIdx%2===0)dreamTone(58.3,4.6,'sine',0.046,8); // 压抑低音垫更密更低
       if(noteIdx%8===4)beep(44,0.36,'sine',0.10); // 白天慢鼓点
       if(noteIdx%16===8)dreamTone(1568,1.6,'sine',0.008,-60); // 远处高音铃
     }
-  },560); // 鼓点/旋律放慢，更压抑拖沓
+  },730); // v20：节奏更慢、更压抑拖沓
 }
 function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
 function glitchBurst(){const t=$('track');t.style.transition='none';t.style.top='-80px';

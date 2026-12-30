@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14101c">
-<title>94号街区 v24</title>
+<title>94号街区 v25</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
@@ -71,8 +71,8 @@ box-shadow:0 10px 30px rgba(0,0,0,.65);white-space:nowrap}
 #endScreen{display:none}
 #bag{position:fixed;z-index:21;right:calc(14px + var(--sar));top:calc(74px + var(--sat));
 background:rgba(10,8,20,.38);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;
-padding:8px 10px;font-size:13px;font-weight:700;line-height:1.5;pointer-events:auto;min-width:128px}
-#bag .bagTitle{font-size:12px;opacity:.85;letter-spacing:2px}
+padding:8px 10px;font-size:16px;font-weight:700;line-height:1.55;pointer-events:auto;min-width:92px}
+#bag .bagTitle{font-size:17px;opacity:.9}
 #bag button{pointer-events:auto;background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.45);
 border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;cursor:pointer;margin-left:4px}
 #bag button:active{background:rgba(255,200,80,.6)}
@@ -145,9 +145,9 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
  #obj{font-size:11.5px;top:calc(6px + var(--sat));padding:4px 10px;max-width:42vw}
  #phaseHud{font-size:11px;top:calc(33px + var(--sat));padding:3px 9px}
  #fsBtn{top:calc(48px + var(--sat));font-size:11px;padding:4px 9px}
- #bag{top:calc(52px + var(--sat));font-size:11px;line-height:1.38;padding:5px 8px;min-width:108px;border-radius:11px}
- #bag .bagTitle{font-size:10px}
- #bag button{font-size:11px;padding:1px 8px}
+ #bag{top:calc(52px + var(--sat));font-size:14px;line-height:1.42;padding:5px 8px;min-width:82px;border-radius:11px}
+ #bag .bagTitle{font-size:15px}
+ #bag button{font-size:13px;padding:1px 8px}
  #stick{width:92px;height:92px;left:calc(12px + var(--sal));bottom:calc(12px + var(--sab))}
  #knob{width:40px;height:40px}
  #btns{gap:6px;right:calc(10px + var(--sar));bottom:calc(12px + var(--sab))}
@@ -196,11 +196,11 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 <div class="hud" id="stamWrap"><div id="stamTxt">体力</div><div id="stamBar"><div id="stamFill"></div></div></div>
 <div class="hud" id="toast"></div><div class="hud" id="prompt"></div>
 <div class="hud" id="searchWrap"><div id="searchTxt">搜索中…</div><div id="searchBar"><div id="searchFill"></div></div></div>
-<div id="bag"><div class="bagTitle">🎒 背包</div>
-<div>📼 录像带 <span id="bagTapes">0/5</span></div>
-<div>🥛 杏仁水 <span id="bagWater">0</span><button id="drinkBtn" aria-label="喝杏仁水">🥛</button></div>
-<div>🔋 电池 <span id="bagBatt">0</span><button id="battBtn" aria-label="换电池">🔄</button></div>
-<div id="flashBatt">🔦 电量 100%</div></div>
+<div id="bag"><div class="bagTitle">🎒</div>
+<div>📼 <span id="bagTapes">0/5</span></div>
+<div>🥛 <span id="bagWater">0</span><button id="drinkBtn" aria-label="喝杏仁水">🥛</button></div>
+<div>🔋 <span id="bagBatt">0</span><button id="battBtn" aria-label="换电池">🔄</button></div>
+<div id="flashBatt">🔦 100%</div></div>
 <div id="boxPanel"><div id="boxTitle">抽屉</div><div id="boxInside"></div><button id="boxTake" aria-label="拿取">✋</button><button id="boxClose" aria-label="关上">✖️</button></div>
 <button id="fsBtn" type="button" aria-label="全屏">⛶</button>
 <button id="pauseBtn" type="button" aria-label="暂停">⏸</button>
@@ -227,7 +227,7 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 <button class="gbtn" id="interactBtn" aria-label="互动">✋</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v24 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v25 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>（每局随机藏在不同房子里，共藏 7 盘，找到 5 盘就行），夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里有笑魇、模特和猎犬三只怪物，手电照住会让它们减速，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会出现吓你（只吓人不攻击），喝杏仁水恢复理智；怪物不能穿墙，只能开门进来！进柜子躲3秒怪物会消失；房子能开关门，每间有柜子可躲。36 间房，道路清爽：只有一条主路和每间房门口的小路。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑 · ⏸可暂停 · ⚙️设置里可拖动按钮位置、调大小　💻 WASD · 空格跳 · E互动 · F手电</p>
@@ -242,7 +242,7 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ===== 《94号街区》v24：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
+// ===== 《94号街区》v25：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
 const $=id=>document.getElementById(id);
 let scene,camera,renderer;
 let playing=false,started=false,paused=false,editingLayout=false,dead=false,won=false,hidden=false,hideTimer=0,hideVanished=false,banishedTonight=false;
@@ -1845,7 +1845,7 @@ function updateBag(){
   $('bagWater').textContent=bag.water;
   $('bagBatt').textContent=bag.batt;
   const fb=$('flashBatt');
-  fb.textContent='🔦 电量 '+Math.ceil(flashPower)+'%';
+  fb.textContent='🔦 '+Math.ceil(flashPower)+'%'; // v25：背包只留图标+数字
   fb.classList.toggle('low',flashPower<25);
 }
 function drinkWater(){

@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14101c">
-<title>94号街区 v20</title>
+<title>94号街区 v21</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
@@ -227,7 +227,7 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v20 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v21 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>（每局随机藏在不同房子里，共藏 7 盘，找到 5 盘就行），夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里手电照住怪物会让它减速，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；怪物不能穿墙，只能开门进来！进柜子躲3秒怪物会消失；房子能开关门，每间有柜子可躲。地图扩大到 36 间房，小路更多。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑 · ⏸可暂停 · ⚙️设置里可拖动按钮位置、调大小　💻 WASD · 空格跳 · E互动 · F手电</p>
@@ -242,7 +242,7 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ===== 《94号街区》v20：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
+// ===== 《94号街区》v21：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
 const $=id=>document.getElementById(id);
 let scene,camera,renderer;
 let playing=false,started=false,paused=false,editingLayout=false,dead=false,won=false,hidden=false,hideTimer=0,hideVanished=false,banishedTonight=false;
@@ -537,23 +537,30 @@ function buildTerrain(){
   scene.add(terrainMesh);
   // 蜿蜒土路（带状几何，贴地形）
   const pts=[],uvs=[],idx=[];
-  for(let z=98;z>=-106;z-=1.25){
+  const RCOLS=[-1,-0.66,-0.33,0,0.33,0.66,1]; // v21：横向多列，每列单独贴地形，不整段取最高点抬高（悬空根源）
+  let rrow=0;
+  for(let z=98;z>=-106;z-=0.9){
     const cx=roadX(z),dx=(roadX(z-2)-roadX(z+2))/4;
     const len=Math.hypot(1,dx),nx=1/len,nz=dx/len,W=3.6;
-    pts.push(cx-nx*W,Math.max(terrainH(cx-nx*W,z-nz*W),terrainH(cx-nx*W*0.5,z-nz*W*0.5))+0.18,z-nz*W);
-    pts.push(cx+nx*W,Math.max(terrainH(cx+nx*W,z+nz*W),terrainH(cx+nx*W*0.5,z+nz*W*0.5))+0.18,z+nz*W);
-    uvs.push(0,(98-z)/4,1,(98-z)/4);
+    for(const c of RCOLS){
+      const px=cx+nx*W*c,pz=z+nz*W*c;
+      pts.push(px,terrainH(px,pz)+0.07,pz);
+      uvs.push((c+1)/2,(98-z)/4);
+    }
+    if(rrow>0){const a=(rrow-1)*RCOLS.length,b=rrow*RCOLS.length;
+      for(let k=0;k<RCOLS.length-1;k++)idx.push(a+k,a+k+1,b+k,a+k+1,b+k+1,b+k);}
+    rrow++;
   }
-  for(let i=0;i<pts.length/3-2;i+=2)idx.push(i,i+1,i+2,i+1,i+3,i+2);
   const rg=new THREE.BufferGeometry();
   rg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
   rg.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   rg.setIndex(idx);rg.computeVertexNormals();
-  scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:dirtTex,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})));
+  scene.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({map:dirtTex,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})));
   // 分叉小路（v19：更多小路，全部合并成一个网格，省绘制次数）
   const pathPts=[],pathUv=[],pathIdx=[];
+  const PCOLS=[-1,-0.5,0,0.5,1]; // v21：横向5列逐列贴地形
   function addPath(sx,sz,ex,ez,bend,width){
-    const dist=Math.hypot(ex-sx,ez-sz),steps=Math.max(16,Math.min(110,Math.round(dist*2.4))); // v20：加密采样防穿模
+    const dist=Math.hypot(ex-sx,ez-sz),steps=Math.max(20,Math.min(170,Math.round(dist*2.2)));
     const base=pathPts.length/3,W=width||1.12;
     const center=t=>[sx+(ex-sx)*t+Math.sin(t*Math.PI)*bend*0.45,
                       sz+(ez-sz)*t+Math.sin(t*Math.PI)*bend];
@@ -561,17 +568,15 @@ function buildTerrain(){
       const t=i/steps,[cx,cz]=center(t);
       const [ax,az]=center(Math.max(0,t-0.01)),[bx,bz]=center(Math.min(1,t+0.01));
       let dx=bx-ax,dz=bz-az;const dl=Math.hypot(dx,dz)||1;dx/=dl;dz/=dl;
-      const nx=-dz,nz=dx; // 路面真正的横向（垂直于走向），不再只沿 z 偏移
-      // 每边高度取整条路面宽度+前后一小段内的最高地形+余量，山丘鼓包顶不穿路面
-      let yL=-1e9,yR=-1e9;
-      for(let k=-2;k<=2;k++)for(let m=-1;m<=1;m++){
-        const ox=cx+dx*m*0.55,oz=cz+dz*m*0.55;
-        yL=Math.max(yL,terrainH(ox+nx*W*k/2,oz+nz*W*k/2));
-        yR=Math.max(yR,terrainH(ox-nx*W*k/2,oz-nz*W*k/2));
+      const nx=-dz,nz=dx; // 路面真正的横向（垂直于走向）
+      // v21：每个顶点取自己脚下地形高度+0.07，沿坡起伏贴合；不再取附近最高点整段抬高（那会让路悬空）
+      for(const c of PCOLS){
+        const px=cx+nx*W*c,pz=cz+nz*W*c;
+        pathPts.push(px,terrainH(px,pz)+0.07,pz);
+        pathUv.push((c+1)/2,t*dist/4);
       }
-      pathPts.push(cx+nx*W,yL+0.22,cz+nz*W,cx-nx*W,yR+0.22,cz-nz*W);
-      pathUv.push(0,t*dist/4,1,t*dist/4);
-      if(i<steps){const a=base+i*2;pathIdx.push(a,a+1,a+2,a+1,a+3,a+2);}
+      if(i<steps){const a=base+i*PCOLS.length,b=a+PCOLS.length;
+        for(let k=0;k<PCOLS.length-1;k++)pathIdx.push(a+k,a+k+1,b+k,a+k+1,b+k+1,b+k);} // 法线朝上
     }
   }
   const front=hh=>({x:hh.x-hh.side*6.4,z:hh.z});
@@ -595,7 +600,7 @@ function buildTerrain(){
   pg.setAttribute('position',new THREE.Float32BufferAttribute(pathPts,3));
   pg.setAttribute('uv',new THREE.Float32BufferAttribute(pathUv,2));
   pg.setIndex(pathIdx);pg.computeVertexNormals();
-  scene.add(new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:dirtTex,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})));
+  scene.add(new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:dirtTex,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})));
   // 草丛（实例化，近路和房子周围）
   const bladeTex=canvasTex(64,64,(g,w,h)=>{
     g.clearRect(0,0,w,h);
@@ -879,11 +884,11 @@ function buildHouse(hh){
   lbox(W+0.5,0.16,0.3,0xf4f0e4,0,fy+H-0.05,D/2+0.12);
   lbox(W+0.5,0.16,0.3,0xf4f0e4,0,fy+H-0.05,-D/2-0.12);
   [D/2+0.32,-D/2-0.32].forEach(gz=>{
-    const gutter=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,W+0.7,7,1,false,0,Math.PI),mat(0x8a8f96));
-    gutter.rotation.z=Math.PI/2;gutter.rotation.y=Math.PI/2;
+    const gutter=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,W+0.4,7,1,false,0,Math.PI),mat(0x8a8f96));
+    gutter.rotation.z=Math.PI/2; // v21：只转z轴，槽身沿屋檐方向贴墙；旧版多转y轴90°，变成朝外伸出的横管
     gutter.position.set(0,fy+H+0.02,gz);g.add(gutter);});
   const downspout=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,H,6),mat(0x8a8f96));
-  downspout.position.set(W/2+0.2,fy+H/2,D/2+0.2);g.add(downspout);
+  downspout.position.set(W/2-0.35,fy+H/2,D/2+0.14);g.add(downspout); // v21：落水管竖直贴前墙，不悬在墙角外
   [-2.6,2.6].forEach(vx=>lbox(0.7,0.4,0.06,0x4a4a4a,vx,0.02,D/2+0.47));
   for(let i=0;i<3;i++){ // 踏步石
     const stone=new THREE.Mesh(new THREE.CylinderGeometry(0.42-i*0.04,0.46-i*0.04,0.09,9),mat(0xb8b2a4));

@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14101c">
-<title>94号街区 v22</title>
+<title>94号街区 v23</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
@@ -53,9 +53,9 @@ transform:translate(-50%,-50%)}
 #btns{position:fixed;z-index:20;right:calc(14px + var(--sar));bottom:calc(20px + var(--sab));
 display:flex;gap:9px;align-items:flex-end;pointer-events:none}
 .gbtn{pointer-events:auto;touch-action:none;width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.35);
-background:rgba(20,12,30,.32);color:rgba(255,255,255,.92);font-size:13px;font-weight:800;cursor:pointer}
+background:rgba(20,12,30,.32);color:rgba(255,255,255,.92);font-size:27px;font-weight:800;cursor:pointer}
 .gbtn.on{background:rgba(255,190,60,.55);color:#332200}
-#interactBtn{width:78px;height:78px;font-size:16px;background:rgba(120,30,50,.38)}
+#interactBtn{width:78px;height:78px;font-size:36px;background:rgba(120,30,50,.38)}
 #lookLayer{position:fixed;inset:0;z-index:5;pointer-events:auto;touch-action:none}
 .screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
 text-align:center;height:var(--app-h);padding:calc(14px + var(--sat)) calc(20px + var(--sar)) calc(12px + var(--sab)) calc(20px + var(--sal));pointer-events:none;background:linear-gradient(180deg,rgba(30,60,60,.35),rgba(10,5,18,.45))}
@@ -104,7 +104,7 @@ font-size:13px;font-weight:800;cursor:pointer;text-shadow:0 1px 4px #000}
 #pauseBtn,#setBtn{position:fixed;z-index:60;top:calc(66px + var(--sat));pointer-events:auto;touch-action:manipulation;
 border:1.5px solid rgba(255,255,255,.45);background:rgba(10,8,20,.38);color:#fff;border-radius:999px;
 padding:6px 12px;font-size:13px;font-weight:800;cursor:pointer;text-shadow:0 1px 4px #000}
-#pauseBtn{left:calc(104px + var(--sal))}#setBtn{left:calc(178px + var(--sal))}
+#pauseBtn{left:calc(62px + var(--sal))}#setBtn{left:calc(110px + var(--sal))}
 #pauseBtn:active,#setBtn:active{background:rgba(255,200,80,.55)}
 .panel{position:fixed;z-index:1200;left:50%;top:50%;transform:translate(-50%,-50%);
 width:min(430px,92vw);max-height:88dvh;overflow:auto;display:none;text-align:center;
@@ -129,7 +129,7 @@ font-size:14px;font-weight:800;pointer-events:auto;white-space:nowrap;max-width:
 border:2px solid rgba(255,255,255,.5);color:#fff;padding:7px 16px;font-size:14px;background:rgba(170,40,60,.85)}
 body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba(255,207,90,.95);outline-offset:3px;cursor:move}
 @media (max-height:520px){#pauseBtn,#setBtn{top:calc(48px + var(--sat));font-size:11px;padding:4px 9px}
-#pauseBtn{left:calc(84px + var(--sal))}#setBtn{left:calc(146px + var(--sal))}
+#pauseBtn{left:calc(56px + var(--sal))}#setBtn{left:calc(98px + var(--sal))}
 .panel{padding:12px 16px}.panel h2{font-size:20px}.setRow{margin:8px 2px;font-size:13px}}
 /* iPhone Safari 横屏工具栏占高：矮屏整体缩小 UI，避免重叠 */
 @media (max-height:520px){
@@ -151,8 +151,8 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
  #stick{width:92px;height:92px;left:calc(12px + var(--sal));bottom:calc(12px + var(--sab))}
  #knob{width:40px;height:40px}
  #btns{gap:6px;right:calc(10px + var(--sar));bottom:calc(12px + var(--sab))}
- .gbtn{width:50px;height:50px;font-size:11px}
- #interactBtn{width:62px;height:62px;font-size:14px}
+ .gbtn{width:50px;height:50px;font-size:22px}
+ #interactBtn{width:62px;height:62px;font-size:30px}
  #sanWrap{width:104px;bottom:calc(140px + var(--sab))}
  #stamWrap{width:104px;bottom:calc(112px + var(--sab))}
  #sanTxt,#stamTxt{font-size:10.5px}
@@ -198,51 +198,51 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 <div class="hud" id="searchWrap"><div id="searchTxt">搜索中…</div><div id="searchBar"><div id="searchFill"></div></div></div>
 <div id="bag"><div class="bagTitle">🎒 背包</div>
 <div>📼 录像带 <span id="bagTapes">0/5</span></div>
-<div>🥛 杏仁水 <span id="bagWater">0</span><button id="drinkBtn">喝</button></div>
-<div>🔋 电池 <span id="bagBatt">0</span><button id="battBtn">换</button></div>
+<div>🥛 杏仁水 <span id="bagWater">0</span><button id="drinkBtn" aria-label="喝杏仁水">🥛</button></div>
+<div>🔋 电池 <span id="bagBatt">0</span><button id="battBtn" aria-label="换电池">🔄</button></div>
 <div id="flashBatt">🔦 电量 100%</div></div>
-<div id="boxPanel"><div id="boxTitle">抽屉</div><div id="boxInside"></div><button id="boxTake">拿取</button><button id="boxClose">关上</button></div>
-<button id="fsBtn" type="button">⛶ 全屏</button>
-<button id="pauseBtn" type="button">⏸ 暂停</button>
-<button id="setBtn" type="button">⚙️ 设置</button>
+<div id="boxPanel"><div id="boxTitle">抽屉</div><div id="boxInside"></div><button id="boxTake" aria-label="拿取">✋</button><button id="boxClose" aria-label="关上">✖️</button></div>
+<button id="fsBtn" type="button" aria-label="全屏">⛶</button>
+<button id="pauseBtn" type="button" aria-label="暂停">⏸</button>
+<button id="setBtn" type="button" aria-label="设置">⚙️</button>
 <div class="panel" id="pausePanel"><h2>⏸ 已暂停</h2>
 <div class="sub">录像带暂停中，昼夜、怪物和理智都停住了。</div>
-<button class="primary" id="resumeBtn" type="button">▶ 继续游戏</button><br>
-<button id="pauseSetBtn" type="button">⚙️ 设置</button>
-<button id="pauseRestartBtn" type="button">↺ 重新开始</button></div>
+<button class="primary" id="resumeBtn" type="button" aria-label="继续游戏">▶</button><br>
+<button id="pauseSetBtn" type="button" aria-label="设置">⚙️</button>
+<button id="pauseRestartBtn" type="button" aria-label="重新开始">↺</button></div>
 <div class="panel" id="settingsPanel"><h2>⚙️ 设置</h2>
 <div class="sub">按钮和摇杆的位置、大小都可以自己调，调好会自动保存，下次打开还在。</div>
 <div class="setRow"><label>按钮大小</label><input type="range" id="btnSize" min="70" max="150" value="100"><span class="val" id="btnSizeVal">100%</span></div>
 <div class="setRow"><label>摇杆大小</label><input type="range" id="stickSize" min="70" max="150" value="100"><span class="val" id="stickSizeVal">100%</span></div>
 <div class="setRow"><label>控件透明度</label><input type="range" id="ctlOpacity" min="35" max="100" value="100"><span class="val" id="ctlOpacityVal">100%</span></div>
-<button class="primary" id="editLayoutBtn" type="button">✋ 拖动调整位置</button><br>
-<button id="resetLayoutBtn" type="button">恢复默认布局</button>
-<button id="settingsCloseBtn" type="button">完成</button></div>
-<div id="editBar"><span>✋ 拖动摇杆 / 按钮 / 背包到想要的位置</span><button id="editDoneBtn" type="button">完成</button></div>
+<button class="primary" id="editLayoutBtn" type="button" aria-label="拖动调整位置">✋</button><br>
+<button id="resetLayoutBtn" type="button" aria-label="恢复默认布局">↺</button>
+<button id="settingsCloseBtn" type="button" aria-label="完成">✔️</button></div>
+<div id="editBar"><span>✋ 拖动摇杆 / 按钮 / 背包到想要的位置</span><button id="editDoneBtn" type="button" aria-label="完成">✔️</button></div>
 <div id="stick"><div id="knob"></div></div>
 <div id="btns">
-<button class="gbtn" id="flashBtn">🔦<br>手电</button>
-<button class="gbtn" id="jumpBtn">⬆️<br>跳跃</button>
-<button class="gbtn" id="runBtn">🏃<br>疾跑</button>
-<button class="gbtn" id="interactBtn">互动</button>
+<button class="gbtn" id="flashBtn" aria-label="手电">🔦</button>
+<button class="gbtn" id="jumpBtn" aria-label="跳跃">⬆️</button>
+<button class="gbtn" id="runBtn" aria-label="疾跑">🏃</button>
+<button class="gbtn" id="interactBtn" aria-label="互动">✋</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v22 · TAPE 94 · PLAY ▶</div>
-<p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>（每局随机藏在不同房子里，共藏 7 盘，找到 5 盘就行），夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里手电照住怪物会让它减速，模特盯住它就不动。<br>
+<h1>94号街区</h1><div class="ver">v23 · TAPE 94 · PLAY ▶</div>
+<p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>（每局随机藏在不同房子里，共藏 7 盘，找到 5 盘就行），夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里有笑魇、模特和猎犬三只怪物，手电照住会让它们减速，模特盯住它就不动。<br>
 🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会出现吓你（只吓人不攻击），喝杏仁水恢复理智；怪物不能穿墙，只能开门进来！进柜子躲3秒怪物会消失；房子能开关门，每间有柜子可躲。地图扩大到 36 间房，小路更多。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑 · ⏸可暂停 · ⚙️设置里可拖动按钮位置、调大小　💻 WASD · 空格跳 · E互动 · F手电</p>
-<button class="bigBtn" id="startButton">▶ 开始录制</button>
+<button class="bigBtn" id="startButton" aria-label="开始录制">▶</button>
 </div>
 <div class="screen" id="endScreen">
 <h1 id="endTitle">信号中断</h1><div class="ver" id="endSub">TAPE END</div>
 <p id="endText"></p>
-<button class="bigBtn" id="restartButton">↺ 重新录制</button>
+<button class="bigBtn" id="restartButton" aria-label="重新录制">↺</button>
 </div>
 <div id="rotateTip">📱↔️<br>请把手机横过来玩<br><span style="font-size:15px;opacity:.8">《94号街区》是横屏游戏<br>iPhone 建议点「⛶ 全屏」，或分享 → 添加到主屏幕后打开</span></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ===== 《94号街区》v22：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
+// ===== 《94号街区》v23：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
 const $=id=>document.getElementById(id);
 let scene,camera,renderer;
 let playing=false,started=false,paused=false,editingLayout=false,dead=false,won=false,hidden=false,hideTimer=0,hideVanished=false,banishedTonight=false;
@@ -251,10 +251,10 @@ let stamina=100,flashOn=false,tapes=0,elapsed=0,moving=false,flashToastCd=0;
 let bag={water:0,batt:0},flashPower=100,openSpot=null,hideSaved=null,searching=null,searchT=0,halluK=0;
 let sanity=100,halluActive=false,halluState={x:0,z:0},sanWarned=false;
 const keys={},colliders=[],tapeItems=[],waters=[],wardrobes=[],clouds=[],lampLights=[],winMats=[],houseLights=[],doors=[],searchSpots=[],batteries=[];
-let smiler,mannequin,halluMon,flashMon,flash,exitGlow,hemi,sunLight,skyMat,sunBall,moonBall,stars;
+let smiler,mannequin,hound,halluMon,flashMon,flash,exitGlow,hemi,sunLight,skyMat,sunBall,moonBall,stars;
 let terrainMesh,blackHole,bhRing,flashMonT=3,flashMonShow=0;
 const houseGroups=[];
-let smilerState={x:0,z:-30,active:false},mannState={x:8,z:-6,active:false};
+let smilerState={x:0,z:-30,active:false},mannState={x:8,z:-6,active:false},houndState={x:-14,z:10,active:false}; // v23：夜间第三只怪物猎犬
 const TOTAL_TAPES=5;
 // 昼夜：白天120s(2分钟) 黄昏15s 夜晚60s(1分钟) 黎明25s
 const DAY=120,DUSK=15,NIGHT=60,DAWN=25,CYCLE=DAY+DUSK+NIGHT+DAWN;
@@ -1267,6 +1267,37 @@ function buildEntities(){
   neckRing.position.y=1.76;neckRing.rotation.x=Math.PI/2;mannequin.add(neckRing);
   mannequin.scale.set(0.92,0.84,0.92); // v20：怪物做矮一点
   mannequin.visible=false;
+  // 猎犬（v23 新增夜间怪物）：四足低矮、红眼尖耳獠牙，跑得快，手电照住减速
+  hound=new THREE.Group();scene.add(hound);
+  const houndMat=new THREE.MeshBasicMaterial({color:0x0a0a10});
+  const houndBody=new THREE.Mesh(new THREE.SphereGeometry(0.55,10,8),houndMat);
+  houndBody.scale.set(0.75,0.72,1.55);houndBody.position.y=0.78;hound.add(houndBody);
+  const houndHead=new THREE.Mesh(new THREE.SphereGeometry(0.34,10,8),houndMat);
+  houndHead.scale.set(0.85,0.8,1.25);houndHead.position.set(0,1.02,0.95);hound.add(houndHead);
+  const snout=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.26,0.55),houndMat);
+  snout.position.set(0,0.9,1.35);hound.add(snout);
+  [-0.13,0.13].forEach(dx=>{
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8),
+      new THREE.MeshBasicMaterial({color:0xffcc22})); // 黄色发光眼
+    eye.position.set(dx,1.14,1.22);hound.add(eye);
+    const ear=new THREE.Mesh(new THREE.ConeGeometry(0.1,0.42,5),houndMat);
+    ear.position.set(dx*1.4,1.42,0.82);ear.rotation.z=-dx*1.2;hound.add(ear); // 尖耳
+    const fang=new THREE.Mesh(new THREE.ConeGeometry(0.035,0.3,5),
+      new THREE.MeshBasicMaterial({color:0xf2ead0}));
+    fang.position.set(dx,0.72,1.52);fang.rotation.x=Math.PI;hound.add(fang); // 獠牙
+  });
+  [[-0.3,0.55],[0.3,0.55],[-0.3,-0.6],[0.3,-0.6]].forEach(q=>{
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.06,0.85,6),houndMat);
+    leg.position.set(q[0],0.42,q[1]);hound.add(leg);
+    const paw=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.3,5),
+      new THREE.MeshBasicMaterial({color:0x1a1a22}));
+    paw.position.set(q[0],0.08,q[1]+0.14);paw.rotation.x=Math.PI/2.4;hound.add(paw);});
+  for(let i=0;i<6;i++){ // 背脊骨刺
+    const spike=new THREE.Mesh(new THREE.ConeGeometry(0.07,0.4,5),houndMat);
+    spike.position.set(0,1.18,-0.7+i*0.3);spike.rotation.x=-0.4;hound.add(spike);}
+  const tail=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.02,1.0,5),houndMat);
+  tail.position.set(0,0.95,-1.05);tail.rotation.x=1.0;hound.add(tail);
+  hound.visible=false;
   // 幻觉怪物：半透明紫影红眼，理智到底才出现
   halluMon=new THREE.Group();scene.add(halluMon);
   const hMat=new THREE.MeshBasicMaterial({color:0x3a0a4a,transparent:true,opacity:0.82});
@@ -1428,8 +1459,8 @@ function reset(){paused=false;$('pausePanel').style.display='none';$('settingsPa
   searchSpots.forEach(sp=>{sp.done=false;sp.opened=false;});randomizeLoot();
   batteries.forEach(b=>{b.taken=false;b.g.visible=true;});
   updateBag();
-  smilerState={x:0,z:-30,active:false};mannState={x:9,z:-8,active:false};
-  smiler.visible=false;mannequin.visible=false;
+  smilerState={x:0,z:-30,active:false};mannState={x:9,z:-8,active:false};houndState={x:-14,z:10,active:false};
+  smiler.visible=false;mannequin.visible=false;if(hound)hound.visible=false;
   tapeItems.forEach(t=>{t.taken=false;t.g.visible=true;});
   waters.forEach(w=>{w.taken=false;if(w.g)w.g.visible=true;});
   $('tapeHud').textContent='📼 0 / '+TOTAL_TAPES;
@@ -1737,9 +1768,15 @@ function applyDayNight(){
     mannState.active=true;mannequin.visible=true;
     spawnMonster(mannState,20);
   }
+  if(darkness>0.68&&!houndState.active&&!banishedTonight){ // v23：猎犬入夜后出现
+    houndState.active=true;hound.visible=true;
+    spawnMonster(houndState,30);
+    if(playing)toast('🐺 远处传来低吼……猎犬出来了！',3000);
+  }
   if(darkness<0.3){
     if(smilerState.active){smilerState.active=false;smiler.visible=false;}
     if(mannState.active){mannState.active=false;mannequin.visible=false;}
+    if(houndState.active){houndState.active=false;hound.visible=false;}
   }
 }
 function updateBag(){
@@ -2065,7 +2102,9 @@ function update(dt){
       const mNear=(smilerState.active&&dist2(smilerState.x,smilerState.z,d.x,d.z)<2.6&&
           ((houseAt(smilerState.x,smilerState.z)===d.house)!==playerIn||(hidden&&houseAt(smilerState.x,smilerState.z)===d.house)))
         ||(mannState.active&&dist2(mannState.x,mannState.z,d.x,d.z)<2.6&&
-          ((houseAt(mannState.x,mannState.z)===d.house)!==playerIn||(hidden&&houseAt(mannState.x,mannState.z)===d.house)));
+          ((houseAt(mannState.x,mannState.z)===d.house)!==playerIn||(hidden&&houseAt(mannState.x,mannState.z)===d.house)))
+        ||(houndState.active&&dist2(houndState.x,houndState.z,d.x,d.z)<2.6&&
+          ((houseAt(houndState.x,houndState.z)===d.house)!==playerIn||(hidden&&houseAt(houndState.x,houndState.z)===d.house)));
       if(mNear){
         d.breakT+=dt;d.shake=Math.min(1,d.breakT); // 门把手被拧动、门轻晃
         if(Math.random()<0.05)beep(320+Math.random()*120,0.12,'square',0.03); // 拧把手咔哒声
@@ -2107,9 +2146,10 @@ function update(dt){
     hideTimer+=dt;
     if(hideTimer>=3&&!hideVanished){
       hideVanished=true;
-      const had=(smilerState.active||mannState.active);
+      const had=(smilerState.active||mannState.active||houndState.active);
       smilerState.active=false;smiler.visible=false;
-      mannState.active=false;mannequin.visible=false;banishedTonight=true; // 今晚不再刷出
+      mannState.active=false;mannequin.visible=false;
+      houndState.active=false;hound.visible=false;banishedTonight=true; // 今晚不再刷出（含猎犬）
       if(had){toast('👻 怪物消失了……外面安静了，可以出来了',3200);beep(520,0.3,'sine',0.05);}
     }
     if(hideTimer>=12){
@@ -2163,6 +2203,25 @@ function update(dt){
     mannequin.rotation.x=0;mannequin.rotation.z=0; // 走路平稳不晃
     if(d<8)danger=Math.max(danger,(1-d/8)*0.85);
     if(d<1.05&&!hidden&&canReachPlayer(mannState))return endGame(false); // 隔墙不杀
+  }
+  // 猎犬（仅夜晚，跑得快，手电照住减速，不能穿墙只能开门）
+  if(houndState.active){
+    const d=dist2(px,pz,houndState.x,houndState.z);
+    const litH=flashOn&&darkness>0.4&&lookingAt(houndState.x,houndState.z)>0.55&&d<30&&
+      lineClear(px,pz,houndState.x,houndState.z); // 手电光不穿墙
+    if(hidden){
+      const mh=houseAt(houndState.x,houndState.z);
+      if(mh){const out=doorOutside(mh);moveMonster(houndState,out.x,out.z,1.8,dt);}
+    }else{
+      const sp=litH?1.1:(3.9+tapes*0.15); // 比笑魇快，照住大幅减速
+      const wp=monsterWaypoint(houndState); // 有墙绕行/走门，绝不穿墙
+      moveMonster(houndState,wp.x,wp.z,sp,dt);
+    }
+    hound.position.set(houndState.x,groundAt(houndState.x,houndState.z),houndState.z);
+    hound.rotation.y=Math.atan2(px-houndState.x,pz-houndState.z);
+    hound.rotation.x=0;hound.rotation.z=0; // 走路不晃
+    if(d<10)danger=Math.max(danger,1-d/10);
+    if(d<1.15&&!hidden&&canReachPlayer(houndState))return endGame(false); // 隔墙不杀
   }
   // 幻觉怪物：理智到底出现，只吓人不攻击（v22：不再追杀玩家）
   if(halluActive){

@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14101c">
-<title>94号街区 v21</title>
+<title>94号街区 v22</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
@@ -227,9 +227,9 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 <button class="gbtn" id="interactBtn">互动</button>
 </div>
 <div class="screen" id="startScreen">
-<h1>94号街区</h1><div class="ver">v21 · TAPE 94 · PLAY ▶</div>
+<h1>94号街区</h1><div class="ver">v22 · TAPE 94 · PLAY ▶</div>
 <p>☀️ 白天进屋<b>翻抽屉搜索</b>搜集 <b>5 盘录像带</b>（每局随机藏在不同房子里，共藏 7 盘，找到 5 盘就行），夜里天空全黑、怪物出现；白天2分钟、黑夜1分钟；夜里手电照住怪物会让它减速，模特盯住它就不动。<br>
-🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会追杀你，喝杏仁水恢复理智；怪物不能穿墙，只能开门进来！进柜子躲3秒怪物会消失；房子能开关门，每间有柜子可躲。地图扩大到 36 间房，小路更多。<br>
+🧠 <b>理智值约 1 分钟降到底</b>，理智低时房子扭曲、地图变形、天空出现裂缝、怪物闪现，到底幻觉怪物会出现吓你（只吓人不攻击），喝杏仁水恢复理智；怪物不能穿墙，只能开门进来！进柜子躲3秒怪物会消失；房子能开关门，每间有柜子可躲。地图扩大到 36 间房，小路更多。<br>
 📱 左摇杆移动 · 右半屏滑动视角 · 互动/跳跃/手电/疾跑 · ⏸可暂停 · ⚙️设置里可拖动按钮位置、调大小　💻 WASD · 空格跳 · E互动 · F手电</p>
 <button class="bigBtn" id="startButton">▶ 开始录制</button>
 </div>
@@ -242,7 +242,7 @@ body.editing #stick,body.editing .gbtn,body.editing #bag{outline:3px dashed rgba
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ===== 《94号街区》v21：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
+// ===== 《94号街区》v22：山丘小镇 · 昼夜循环 · 第一人称恐怖探索 =====
 const $=id=>document.getElementById(id);
 let scene,camera,renderer;
 let playing=false,started=false,paused=false,editingLayout=false,dead=false,won=false,hidden=false,hideTimer=0,hideVanished=false,banishedTonight=false;
@@ -1864,7 +1864,12 @@ function endGame(win,cause){
 }
 // ===== 声音：白天欢快小调，天黑停止 =====
 let audioCtx=null,musicTimer=null,noteIdx=0;
-const MELODY=[523,587,659,784,659,587,523,587,659,659,587,523,440,523,587,0];
+const MELODIES=[ // v22：四段旋律轮换，不再单一循环
+[523,587,659,784,659,587,523,587,659,659,587,523,440,523,587,0],
+[440,523,587,659,587,523,440,392,440,494,523,587,523,494,440,0],
+[659,587,523,587,784,880,784,659,587,659,523,440,494,523,587,0],
+[392,440,494,587,523,494,440,392,330,392,440,494,440,392,330,0]];
+const BASS_ROOTS=[58.3,49,55,43.65]; // 每段旋律配不同低音根音
 function beep(freq,dur,type,vol){
   try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
     if(audioCtx.state==='suspended')audioCtx.resume();
@@ -1897,32 +1902,40 @@ function dreamTone(freq,dur,type,vol,detune){
   }catch(e){}
 }
 const NIGHT_NOTES=[110,116.5,98,103.8,87.3,92.5,110,0];
+const NIGHT_NOTES2=[82.4,87.3,98,92.5,73.4,82.4,110,0]; // v22：夜晚第二段低音走向
+function musicInterval(){ // v22：理智越低节奏越紧凑（满理智730ms拖沓压抑 → 理智到底约340ms急促）
+  const k=Math.max(0,Math.min(1,sanity/100));
+  return 340+390*k;
+}
 function startMusic(){
   if(musicTimer||!playing)return;
-  musicTimer=setInterval(()=>{
+  const tick=()=>{
+    musicTimer=setTimeout(tick,musicInterval());
     if(!playing||paused)return;
     if(halluActive||sanity<35){ // 幻觉：刺激、错乱、不协和
       const base=[220,233,311,466,622,185][Math.floor(Math.random()*6)];
       dreamTone(base*(0.94+Math.random()*0.12),0.5,'sawtooth',0.028,38);
       if(Math.random()<0.45)dreamTone(base*1.06,0.7,'sine',0.04,-45);
-      if(Math.random()<0.14)beep(46,0.34,'sine',0.13); // 慢鼓点/心跳
+      if(Math.random()<0.14+(100-sanity)/100*0.3)beep(46,0.34,'sine',0.13); // 理智越低心跳越密
     }else if(darkness>0.4){ // 夜晚：低沉不协和 drone + 心跳
-      const f=NIGHT_NOTES[noteIdx++%NIGHT_NOTES.length];
+      const f=(Math.floor(noteIdx/8)%2?NIGHT_NOTES2:NIGHT_NOTES)[noteIdx++%8]; // 夜晚两段低音交替
       if(f){dreamTone(f,1.15,'sine',0.055,24);dreamTone(f*1.5,0.9,'triangle',0.018,-30);}
       if(noteIdx%4===0)beep(46,0.34,'sine',0.12); // 鼓点放慢
     }else{ // 白天：更梦核——慢速走调音乐盒+磁带抖晃+远处童声感泛音
-      const f=MELODY[noteIdx++%MELODY.length];
+      const phrase=Math.floor(noteIdx/16)%MELODIES.length; // 每16个音换一段旋律
+      const f=MELODIES[phrase][noteIdx++%16];
       const wow=1+Math.sin(noteIdx*0.7)*0.012+(noteIdx%8===7?-0.035:0); // 磁带速度漂移
       if(f){dreamTone(f*0.5*wow,2.3,'triangle',0.048,32); // 降八度、拖长尾音更压抑
         dreamTone(f*wow,1.0,'sine',0.012,-34);
         dreamTone(f*3.01*wow,0.55,'sine',0.006,48);} // 不谐泛音，像旧电视
-      if(noteIdx%2===0)dreamTone(58.3,4.6,'sine',0.046,8); // 压抑低音垫更密更低
+      if(noteIdx%2===0)dreamTone(BASS_ROOTS[phrase],4.6,'sine',0.046,8); // 低音垫随旋律段换根音
       if(noteIdx%8===4)beep(44,0.36,'sine',0.10); // 白天慢鼓点
-      if(noteIdx%16===8)dreamTone(1568,1.6,'sine',0.008,-60); // 远处高音铃
+      if(noteIdx%16===8)dreamTone([1568,1318,1760,1175][phrase],1.6,'sine',0.008,-60); // 远处高音铃随段变化
     }
-  },730); // v20：节奏更慢、更压抑拖沓
+  };
+  tick();
 }
-function stopMusic(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
+function stopMusic(){if(musicTimer){clearTimeout(musicTimer);musicTimer=null;}}
 function glitchBurst(){const t=$('track');t.style.transition='none';t.style.top='-80px';
   requestAnimationFrame(()=>{t.style.transition='top .5s linear';t.style.top='110%';});}
 // ===== 主循环：固定 60 次/秒逻辑 =====
@@ -2151,21 +2164,25 @@ function update(dt){
     if(d<8)danger=Math.max(danger,(1-d/8)*0.85);
     if(d<1.05&&!hidden&&canReachPlayer(mannState))return endGame(false); // 隔墙不杀
   }
-  // 幻觉怪物：理智到底出现，能杀死玩家（躲柜子没用，它在你脑子里）
+  // 幻觉怪物：理智到底出现，只吓人不攻击（v22：不再追杀玩家）
   if(halluActive){
     const d=dist2(px,pz,halluState.x,halluState.z);
-    if(d>0.9){
+    if(d>2.6){ // 逼近到 2.6 米外就停下盯着，不碰玩家
       const sp=3.35,dx=(px-halluState.x)/(d||1),dz=(pz-halluState.z)/(d||1);
       halluState.x+=dx*sp*dt;halluState.z+=dz*sp*dt; // 幻觉穿墙
+    }else if(Math.random()<dt*0.25){ // 贴近吓一下后闪现到远处，循环吓人
+      glitchBurst();beep(90,0.5,'sawtooth',0.09);
+      const a=Math.random()*Math.PI*2;
+      halluState.x=px+Math.sin(a)*13;halluState.z=pz+Math.cos(a)*13;
     }
-halluMon.position.set(halluState.x,groundAt(halluState.x,halluState.z),halluState.z);
+    halluMon.position.set(halluState.x,groundAt(halluState.x,halluState.z),halluState.z);
     halluMon.rotation.y=Math.atan2(px-halluState.x,pz-halluState.z);
     halluMon.rotation.x=0;halluMon.rotation.z=0;
     halluMon.visible=Math.random()>0.12; // 闪烁
-    if(d<12)danger=Math.max(danger,1-d/12);
+    if(d<12)danger=Math.max(danger,(1-d/12)*0.7);
     if(Math.random()<0.05)beep(1200+Math.random()*900,0.16,'sine',0.035); // 耳边怪声
     if(Math.random()<0.012)glitchBurst();
-    if(d<1.1)return endGame(false,'hallu');
+    // v22：幻觉怪物不会攻击，不再 endGame
   }
   $('danger').style.opacity=danger*(0.55+Math.sin(elapsed*10)*0.2);
   if(danger>0.55&&Math.random()<0.03)beep(70+Math.random()*40,0.25,'sine',0.09);

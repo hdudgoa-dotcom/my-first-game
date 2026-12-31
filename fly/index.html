@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v30</title>
+<title>花海飞行 v31</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v30</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v31</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v30 · 贴地始终向前不撞地减速 · 建模更精细</div>
+  <div class="ver">v31 · 收扫把背在背上 · 衣服更贴身 · 腰间飘带</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v30 =================
+/* ================= 花海飞行 v31 =================
+   v31：收扫把时把扫把背在背上——行走时扫帚斜背在后背（枝条/绑绳/铃铛
+        全部跟随扫帚同组，不再消失或悬空），飞行↔行走平滑过渡并随步伐
+        轻晃，胸前加斜背带固定；衣服更贴合身体——裙身行走收窄更多贴腿、
+        上衣收腰、腰带收紧、围巾垂贴后背、挎包贴腰侧；加上飘带的感觉——
+        腰后两条粉白飘带（分段链），飞行时随风向后飘扬、加速飘得更猛，
+        行走/疾跑时随步伐滞后飘动。
+   v30：
    v30：贴地飞行时人物始终保持向前状态——越贴地身体俯仰越收敛到接近水平
         向前（下俯/上仰只剩约2~3°，翻圈俯仰贴地时也先收回向前，离地爬高
         后再逐渐恢复大俯仰/翻圈），不再低头扎地；不会撞到地而减速——贴地
@@ -1772,7 +1779,8 @@ const birds = [];
 // ---------- 主角：骑扫帚的小女巫（简单几何体拼） ----------
 const rider = new THREE.Group();
 let scarf;
-let dressGroup, scarfGroup, satchelGroup, torsoMesh; // v29 衣服枢轴组：行走贴身跟随带动
+let dressGroup, scarfGroup, satchelGroup, torsoMesh, beltMesh; // v29 衣服枢轴组：行走贴身跟随带动
+const ribbonChains = []; let broomStrap = null; // v31 腰间飘带分段链 + 背扫把斜背带
 let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], flightOnlyParts = []; // v26 行走关节枢轴（肩/髋/膝）+飞行专属小件
 {
   const skin = new THREE.MeshStandardMaterial({ color:0xf2c9a4, roughness:0.65 });
@@ -1922,12 +1930,12 @@ let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], fligh
   });
   const belt=new THREE.Mesh(new THREE.TorusGeometry(0.47,0.09,8,18),
     new THREE.MeshLambertMaterial({color:0xffd94d}));
-  belt.position.set(0,1.28,-0.02); belt.rotation.x=Math.PI/2-0.2; rider.add(belt);
+  belt.position.set(0,1.28,-0.02); belt.rotation.x=Math.PI/2-0.2; rider.add(belt); beltMesh = belt; // v31 行走时腰带收紧贴身
   for(let i=0;i<7;i++){
     const twig=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.05,1.55,5),
       new THREE.MeshLambertMaterial({color:0xd9a84a}));
     twig.position.set((i-3)*0.13,-0.18,2.4); twig.rotation.x=-Math.PI/2-0.18; twig.rotation.z=(i-3)*0.09;
-    rider.add(twig);
+    broom.add(twig); // v31 枝条随扫帚同组，背在背上时一起跟随
   }
   // v8 主角细节：防风镜带、围巾条纹、靴筒、扫帚绑绳
   const goggle=new THREE.Mesh(new THREE.TorusGeometry(0.47,0.045,6,20),
@@ -1946,7 +1954,7 @@ let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], fligh
   [1.55,1.95].forEach(dz=>{
     const rope=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.05,6,14),
       new THREE.MeshLambertMaterial({color:0x8a5a3b}));
-    rope.position.set(0,-0.05,dz); rider.add(rope);
+    rope.position.set(0,-0.05,dz); broom.add(rope); // v31 绑绳随扫帚同组
   });
   // v11 主角细节：蝴蝶结、裙子纽扣、围巾流苏、扫帚枝条绑带
   [-1,1].forEach(sd=>{
@@ -1993,7 +2001,36 @@ let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], fligh
   }
   const bell=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),
     new THREE.MeshStandardMaterial({color:0xffd94d,metalness:0.7,roughness:0.3}));
-  bell.position.set(0,0.18,-1.72); rider.add(bell);
+  bell.position.set(0,0.18,-1.72); broom.add(bell); // v31 铃铛随扫帚同组
+  // v31 腰间飘带：腰后左右两条粉白飘带，分段链枢轴，飞行随风飘扬、
+  // 行走随步伐滞后飘动（在 animate 里逐段波浪摆动）
+  [-1,1].forEach(side=>{
+    const root = new THREE.Group();
+    root.position.set(side*0.20, 1.34, 0.40); // 腰后
+    rider.add(root);
+    const segs = []; let parent = root;
+    for (let i=0;i<5;i++){
+      const pivot = new THREE.Group();
+      if (i>0) pivot.position.z = 0.40;
+      parent.add(pivot);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.17- i*0.012, 0.025, 0.42),
+        new THREE.MeshStandardMaterial({ color: i%2 ? 0xffffff : 0xff8fc7, roughness:0.85, side:THREE.DoubleSide }));
+      seg.position.z = 0.20;
+      pivot.add(seg);
+      segs.push(pivot); parent = pivot;
+    }
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.09,0),
+      new THREE.MeshBasicMaterial({ color:0xffd94d }));
+    tip.position.z = 0.46; parent.add(tip); // 飘带末端小星星
+    ribbonChains.push({ root, segs, side });
+  });
+  // v31 背扫把斜背带：行走时斜跨胸前固定背上的扫帚，飞行时隐藏
+  broomStrap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.25, 0.05),
+    new THREE.MeshStandardMaterial({ color:0x7a4a2b, roughness:0.9 }));
+  broomStrap.position.set(0.02, 1.62, -0.44);
+  broomStrap.rotation.set(0.18, 0, 0.62);
+  broomStrap.visible = false;
+  rider.add(broomStrap);
   rider.traverse(o=>{ if (o.isMesh) o.castShadow = true; });
 }
 scene.add(rider);
@@ -2459,7 +2496,7 @@ function normalizePitchTo(vp){
 function enterWalk(g, inheritSpeed){
   landingToWalk = false;
   walkMode = true;
-  if (broomGroup) broomGroup.visible = false; // 收回扫把
+  // v31 收扫把背在背上：扫帚不消失，animate 里按 walkBlend 平滑转到后背斜背
   modeBtn.textContent = "🧹 骑扫把飞行";
   document.getElementById("boostBtn").textContent = "🏃 疾跑";
   viewPitch = 0; normalizePitchTo(0); climbVel = 0; skim = 0; boostLevel = 0; groundGlide = 0; groundContact = false;
@@ -2467,7 +2504,7 @@ function enterWalk(g, inheritSpeed){
   walkSpeed = Math.max(0, Math.min(11, inheritSpeed || 0));
   speed = walkSpeed;
   if (pos.y > g + 1.6) pos.y = g + 1.6; // 不瞬移砸到地面，行走物理再平滑贴地
-  toast("🚶 收起扫把啦！摇杆上下走路，拖动画面转视角", 2800);
+  toast("🚶 扫把背在背上啦！摇杆上下走路，拖动画面转视角", 2800);
   chime([523, 659]);
 }
 function toggleMode(){
@@ -2483,7 +2520,7 @@ function toggleMode(){
     // v27 行走/疾跑移动中直接起飞：继承当前步行速度，跑得越快起飞越快，不用停下
     const ws = walkSpeed;
     walkMode = false;
-    if (broomGroup) broomGroup.visible = true;
+    // v31 起飞时扫帚从背上平滑转回胯下（animate 按 walkBlend 过渡）
     modeBtn.textContent = "🚶 收扫把行走";
     document.getElementById("boostBtn").textContent = "💨 加速";
     viewPitch = 0.38; normalizePitchTo(0.38);
@@ -3042,7 +3079,7 @@ function step(dt){
   // 裙摆随步伐滞后半拍前后/左右摆、每步轻压；围巾垂贴后背随步伐晃；
   // 挎包贴腰侧随步伐晃；上衣随身体起伏和前倾微动。飞行时恢复飘动。
   if (dressGroup){
-    const fitK = 1 - walkBlend*0.24; // 行走裙身收窄贴腿，飞行展开
+    const fitK = 1 - walkBlend*0.38; // v31 行走裙身收窄更多、更贴腿，飞行展开
     dressGroup.scale.set(fitK, 1, fitK);
     dressGroup.rotation.x = Math.sin(walkPhase - 0.7) * 0.16 * wk
       + (1-walkBlend) * Math.sin(elapsed*2.6) * 0.03;
@@ -3052,16 +3089,54 @@ function step(dt){
   if (torsoMesh){
     torsoMesh.rotation.x = 0.35*(1-walkBlend) + (0.10 + runK*0.10)*walkBlend
       + Math.sin(walkPhase*2) * 0.03 * wk; // 行走上衣贴身前倾、随步伐微起伏
-    torsoMesh.scale.set(1-walkBlend*0.06, 1, 1-walkBlend*0.06);
+    torsoMesh.scale.set(1-walkBlend*0.13, 1, 1-walkBlend*0.13); // v31 上衣收腰更贴身
   }
   if (satchelGroup){
     satchelGroup.rotation.x = Math.sin(walkPhase - 0.9) * 0.22 * wk;
     satchelGroup.rotation.z = Math.sin(walkPhase - 0.6) * 0.12 * wk - 0.05*walkBlend;
+    satchelGroup.position.x = 0.50 - walkBlend*0.07; // v31 挎包行走时更贴腰侧
+    satchelGroup.position.z = 0.20 - walkBlend*0.05;
+  }
+  if (beltMesh){ const bk = 1 - walkBlend*0.14; beltMesh.scale.set(bk, bk, 1); } // v31 腰带收紧贴身
+  // v31 收扫把背在背上：walkBlend 0=胯下骑乘，1=斜背在后背（扫帚头朝上、
+  // 帚尾朝下，斜跨背部），平滑过渡；行走时随步伐轻晃+起伏
+  if (broomGroup){
+    const wb = walkBlend;
+    broomGroup.position.set(
+      0.20*wb,
+      1.86*wb + Math.abs(Math.cos(walkPhase))*0.05*wk,
+      0.50*wb);
+    // 斜跨后背：杆头在左肩上方、帚尾在右胯下方（数值模拟：杆头约
+    // (-0.21,2.84,0.17)、帚尾约 (0.95,0.09,1.01)，不拖地不顶帽）
+    broomGroup.rotation.set(
+      1.25*wb + Math.sin(walkPhase - 0.6)*0.045*wk,
+      0.38*wb,
+      0.15*wb + Math.sin(walkPhase)*0.05*wk);
+    const bs = 1 - wb*0.38; // 背在背上收小到约0.62，不拖地不顶帽
+    broomGroup.scale.set(bs, bs, bs);
+  }
+  if (broomStrap) broomStrap.visible = walkBlend > 0.45; // 背扫把时斜背带出现
+  // v31 腰间飘带：飞行时随风向后飘扬（越快/加速飘得越猛、波浪越急），
+  // 行走时垂在身后随步伐滞后飘动；逐段相位滞后形成波浪
+  for (const rb of ribbonChains){
+    const flyK = 1 - walkBlend;
+    const wind = flyK * Math.min(1, speed/34 + boostLevel*0.5);
+    const freq = 6 + wind*9 + wk*3;
+    rb.root.rotation.x = (0.92*walkBlend - 0.28*wind)      // 行走垂下 / 飞行被风托平
+      + Math.sin(walkPhase - 0.9)*0.16*wk;
+    rb.root.rotation.y = rb.side * (0.16 + wind*0.14)
+      + Math.sin(elapsed*3.1 + rb.side)*0.08*(0.4+wind);
+    rb.segs.forEach((pivot,i)=>{
+      const ph = elapsed*freq - i*0.85 + rb.side*0.7;
+      pivot.rotation.x = Math.sin(ph) * (0.10 + wind*0.30 + wk*0.14)
+        + walkBlend*0.10;                                    // 行走时逐段下垂弯曲
+      pivot.rotation.y = Math.cos(ph*0.9) * (0.06 + wind*0.20 + wk*0.10);
+    });
   }
   if (scarfGroup){
     if (walkMode){
       // 行走围巾垂贴后背，随步伐左右/前后轻摆，不再横飘悬空
-      scarfGroup.rotation.x = 0.55 + Math.sin(walkPhase - 0.8) * 0.14 * wk;
+      scarfGroup.rotation.x = 0.74 + Math.sin(walkPhase - 0.8) * 0.14 * wk; // v31 围巾更垂贴后背
       scarfGroup.rotation.y = Math.sin(walkPhase - 0.6) * 0.16 * wk;
       scarfGroup.rotation.z = Math.sin(walkPhase) * 0.06 * wk;
     } else {

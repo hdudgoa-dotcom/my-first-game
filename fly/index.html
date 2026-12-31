@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v47</title>
+<title>🌸 v48</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v47</div>
+<div class="hud" id="titleHud">🌸 v48</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,15 +116,24 @@
 
 <div id="startScreen">
   <h1>🌸🧹</h1>
-  <div class="ver">v47</div>
+  <div class="ver">v48</div>
   <p>🌸 🎋 🏜️ 🏔️ ☁️<br>⭐ ×12<br>📱↔️ 👆↕️ 🕹️↔️ 💨 🚶</p>
 </div>
 <button id="startButton" type="button" aria-label="▶️">▶️ 🧹</button>
 <script>
-/* v47 紧急修复：开始按钮独立早绑，不依赖后面三千行大脚本是否报错。
+/* v48 紧急修复：开始按钮独立早绑，不依赖后面三千行大脚本是否报错。
    先隐藏开始界面并记下已开始；主脚本就绪后读标记进入游戏，
    主脚本已就绪则直接调用它暴露的 startGame。 */
 window.__flyStarted = false;
+window.__flyReady = false;
+// v48 看门狗：主脚本/CDN 没就绪时不能蓝屏装死。12秒还没 ready，
+// 开始按钮变 🔄，点按重新加载（多半是 CDN 没加载完/被拦）。
+setTimeout(function(){
+  if (window.__flyReady) return;
+  var b=document.getElementById("startButton"), scr=document.getElementById("startScreen");
+  if (scr) scr.classList.remove("hidden");
+  if (b){ b.classList.remove("hidden"); b.textContent="🔄"; b.onclick=function(){ location.reload(); }; }
+}, 12000);
 (function(){
   var btn = document.getElementById("startButton");
   function go(e){
@@ -143,10 +152,20 @@ window.__flyStarted = false;
 </script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>if(!window.THREE)document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"><\/script>');</script>
+<script>if(!window.THREE)document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js"><\/script>');</script>
 <script>
 "use strict";
-/* ================= 花海飞行 v47 =================
-   v47：紧急修复开始不了——开始按钮移出开始界面层、z-index 9999、正中间、
+/* ================= 花海飞行 v48 =================
+   v48：紧急修复开始后蓝屏什么都动不了——根因是开始按钮独立脚本先隐藏了
+        开始界面，但主脚本没跑起来（Three.js CDN 没加载/被拦，或 WebGL
+        上下文创建失败），只剩蓝色背景+HUD、速度0。修：Three.js 三个
+        CDN 依次兜底；12秒看门狗主脚本没 ready 就显示 🔄 点按重载；
+        渲染器创建失败自动降级重试（关抗锯齿/降像素比）；像素比上限
+        1.8→1.5 防手机显存不够上下文丢失；主循环 step/render 分别
+        try/catch，一帧报错不冻结整局；点开始重置出生点/朝向/相机，
+        保证进入正常画面立刻能动。
+   v48：紧急修复开始不了——开始按钮移出开始界面层、z-index 9999、正中间、
         pointer-events:auto；独立小脚本在大脚本前早绑 pointerdown/touchend/click，
         先隐藏界面进入游戏，全屏/音频改 try 守护排在后面，任一失败不挡开始。
    v46：地面真实感纹理感+层次感（安全做法：不用任何贴图，杜绝棋盘格/
@@ -329,8 +348,13 @@ window.__flyStarted = false;
    整个岛都是代码算出来的：地形、花海、房子、树、云。 */
 
 // ---------- 基础场景 ----------
-const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-const MAX_RATIO = Math.min(devicePixelRatio||1, 1.8); // v40 固定像素比1.8：取消动态分辨率，掉帧也不降糊
+let renderer;
+try{
+  renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
+}catch(e){
+  renderer = new THREE.WebGLRenderer({ antialias:false, stencil:false }); // v48 手机 WebGL 创建失败时降级重试，不蓝屏
+}
+const MAX_RATIO = Math.min(devicePixelRatio||1, 1.5); // v48 上限1.5：1.8在部分手机显存不够会丢上下文蓝屏
 renderer.setPixelRatio(MAX_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -341,6 +365,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.16; // v32 曝光微提，画面更通透
 renderer.physicallyCorrectLights = false;
 document.getElementById("game").appendChild(renderer.domElement);
+renderer.domElement.addEventListener("webglcontextlost", e=>{ e.preventDefault(); setTimeout(()=>location.reload(), 300); }); // v48 上下文丢失自动重载恢复
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd9f6);
@@ -2909,11 +2934,16 @@ let __startDone = false;
 window.__flyStartGame = function(){
   if (__startDone) return;
   __startDone = true;
-  // v47 先进入游戏，全屏/音频失败绝不能挡住开始
+  // v48 先进入游戏，全屏/音频失败绝不能挡住开始
   document.getElementById("startScreen").classList.add("hidden");
   document.getElementById("startButton").classList.add("hidden");
   playing = true;
+  // v48 点开始重置到出生点朝岛飞，相机立刻在身后，不看天不蓝屏
+  pos.set(170, 42, 212); heading = Math.PI * 0.85; camHeading = heading; prevHeadingForCam = heading;
+  viewPitch = 0; climbVel = 0; bank = 0; pitch = 0; walkMode = false; landingToWalk = false;
+  camPos.set(pos.x - Math.sin(heading)*17.5, pos.y + 5, pos.z - Math.cos(heading)*17.5);
   speed = 18;
+  document.getElementById("speedNum").textContent = 65;
   try{ toast("🧹⭐", 2600); }catch(e){}
   try{ enterFullscreen(); }catch(e){}
   try{
@@ -3875,16 +3905,26 @@ function step(dt){
 // 主循环：固定 60 次/秒逻辑更新，渲染跟屏幕走
 let last = performance.now(), acc = 0;
 const STEP = 1/60;
+let __loopErrs = 0;
 function loop(now){
   requestAnimationFrame(loop);
+  if (!window.__flyReady){
+    window.__flyReady = true; // v48 主循环跑起来了，看门狗不用触发
+    const sb = document.getElementById("startButton");
+    if (sb && sb.textContent === "🔄" && !window.__flyStarted){ sb.textContent = "▶️ 🧹"; sb.onclick = null; }
+  }
   let frame = (now - last)/1000;
   last = now;
   if (frame > 0.1) frame = 0.1; // v19 卡一下不追赶：最多补3步，多余时间丢掉，防冻结式顿挫
   acc += frame;
   let steps = 0;
-  while (acc >= STEP && steps < 3){ step(STEP); acc -= STEP; steps++; }
+  // v48 一帧逻辑报错不能冻结整局：跳过这步继续渲染，连续报错才提示重载
+  while (acc >= STEP && steps < 3){
+    try{ step(STEP); }catch(e){ if (++__loopErrs === 30) toast("⚠️🔄", 3000); }
+    acc -= STEP; steps++;
+  }
   if (acc >= STEP) acc = 0;
-  renderer.render(scene, camera); // v40 固定像素比渲染，不再动态降分辨率（不糊、不重建画布屏闪）
+  try{ renderer.render(scene, camera); }catch(e){ if (++__loopErrs === 30) toast("⚠️🔄", 3000); }
 }
 requestAnimationFrame(loop);
 

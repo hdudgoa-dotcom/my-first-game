@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v56</title>
+<title>🌸 v57</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">❤️ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v56</div>
+<div class="hud" id="titleHud">🌸 v57</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -118,7 +118,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v56</div>
+  <div class="ver">v57</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶 🪑 🖐️🐶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -126,7 +126,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v56 =================
+/* ================= 花海飞行 v57 =================
+   v57：小狗建模换回 v52 版（保留跟随/待机围转跳跃/汪汪叫/抚摸行为，
+        v52 本身白肚皮保留）；新增南岸油菜花田——花田后面（北）是
+        高高的山丘、花田下面（南）降到沙滩海边。不动开始按钮逻辑。
    v56：小狗建模精细化（修身体/白肚皮被注释吞掉未加入场景的问题，
         白肚皮从下巴连到腹股沟整片白色、层叠毛簇/眼睑/耳缘/尾环等细节）；
         地图扩大（岛半径565→720、外围新丘陵、活动边界845→1080）；
@@ -403,6 +406,14 @@ function lakeInfo(x,z){
   const dx=(x-EAST_LAKE.x)/EAST_LAKE.rx, dz=(z-EAST_LAKE.z)/EAST_LAKE.rz;
   return Math.sqrt(dx*dx+dz*dz); // <1 在湖内
 }
+// v57 油菜花田：南岸梯田花海（中心 -215,455），后面北边高山丘、下面南边沙滩海边
+const RAPESEED = { x:-215, z:455, rx:135, rz:92 };
+function rapeZone(x,z){
+  const dx=(x-RAPESEED.x)/RAPESEED.rx, dz=(z-RAPESEED.z)/RAPESEED.rz;
+  const wob = 0.07*Math.sin(Math.atan2(dz,dx)*5+1.3) + 0.04*Math.sin(Math.atan2(dz,dx)*9-0.6);
+  const d = Math.sqrt(dx*dx+dz*dz) - wob;
+  return Math.max(0, Math.min(1, (1.02-d)/0.22)); // 1=花田内，边缘渐变
+}
 function bambooZone(x,z){
   const d=Math.hypot(x-BAMBOO.x,z-BAMBOO.z);
   const wobble=14*Math.sin(Math.atan2(z-BAMBOO.z,x-BAMBOO.x)*3+1.2);
@@ -421,6 +432,7 @@ function regionAt(x,y,z){
   if(Math.hypot(x-TOWN.x,z-TOWN.z)<72) return "🏡";
   if(Math.hypot(x+165,z+132)<105) return "🏔️💧";
   if(riverInfo(x,z).d<30 || lakeInfo(x,z)<1.25) return "💧";
+  if(rapeZone(x,z)>0.45 && heightAt(x,z)>2) return "🌼";
   if(bambooZone(x,z)) return "🎋";
   if(flowerZone(x,z)>0.55 && heightAt(x,z)>2) return "🌸";
   const g=heightAt(x,z);
@@ -532,6 +544,32 @@ function heightAt(x, z){
   h += 24 * Math.exp(-(n3x*n3x+n3z*n3z)/(2*155*155));
   const n4x=x+430, n4z=z-470;
   h += 20 * Math.exp(-(n4x*n4x+n4z*n4z)/(2*130*130));
+  // v57 油菜花田地貌：后面（北，z小）高高的山丘连绵
+  for(const hill of [[-320,315,24,80],[-215,300,30,85],[-110,322,22,78]]){
+    const hx3=x-hill[0], hz3=z-hill[1];
+    h += hill[2] * Math.exp(-(hx3*hx3+hz3*hz3)/(2*hill[3]*hill[3]));
+  }
+  // 油菜花田梯田：缓坡向南倾（北高南低），边缘平滑接回原地形
+  {
+    const rdx=(x-RAPESEED.x)/RAPESEED.rx, rdz=(z-RAPESEED.z)/RAPESEED.rz;
+    const rd = Math.sqrt(rdx*rdx+rdz*rdz);
+    if (rd < 1.5){
+      // 梯田向北缓升接山丘、向南缓降接沙滩，过渡带宽不陡崖
+      const terrace = 11.5 - (z-RAPESEED.z)*0.055 + Math.max(0,400-z)*0.30
+                    + 1.1*Math.sin(x*0.02+0.8)*Math.cos(z*0.018)
+                    + 0.5*Math.sin(x*0.055)*Math.sin(z*0.05);
+      const kr = Math.max(0, Math.min(1, (1.5-rd)/0.55)); const kk = kr*kr*(3-2*kr);
+      h = h*(1-kk) + terrace*kk;
+    }
+    // 花田下面（南）沙滩海边：向南缓降进海，沙滩带宽阔平缓
+    if (z > 512 && x > -470 && x < 10){
+      const xEdge = Math.min(1, Math.min(x+470, 10-x)/90);
+      const xk = Math.max(0, Math.min(1, xEdge)); const xs = xk*xk*(3-2*xk);
+      const zk = Math.max(0, Math.min(1, (z-512)/46)); const zs = zk*zk*(3-2*zk);
+      const beach = 6.2 - (z-512)*0.105 + 0.35*Math.sin(x*0.03+1.0); // z≈571 水线，往南入海
+      h = h*(1-xs*zs) + Math.min(h, beach)*(xs*zs);
+    }
+  }
   // 小镇压平
   const tx = x-TOWN.x, tz = z-TOWN.z;
   const td = Math.sqrt(tx*tx+tz*tz);
@@ -640,6 +678,14 @@ const ISLAND_R = 720; // v56 地图扩大：565→720
       if (slope > 1.7) tmp.lerp(cSoil, Math.min(0.38,(slope-1.7)/3.2)); // v45 缓坡露裸土
       if (slope > 2.6) tmp.lerp(cRock, Math.min(0.55,(slope-2.6)/2.2));
       if (bambooZone(x,z)) tmp.lerp(new THREE.Color(0x2e6b3a), 0.55); // 竹海地面更深绿
+      // v57 油菜花田地面：金黄花海+行垄条纹+绿叶底，盖过粉紫花海配色
+      const rk2 = rapeZone(x,z);
+      if (rk2 > 0){
+        const row = 0.5+0.5*Math.sin((x*0.85+z*0.30)*1.9);
+        const rapeC = new THREE.Color(0xf5b921).lerp(new THREE.Color(0xffd93b), detail)
+          .lerp(new THREE.Color(0x7fae4c), row*0.30);
+        tmp.lerp(rapeC, rk2*0.94);
+      }
     }
     // v10 大峡谷岩层：红橙黄条纹分层
     const cd2 = canyonInfo(x,z);
@@ -920,7 +966,7 @@ function scatter(count, test, maxR){
     if (h < 2.4 || h > 40) return false;
     if (Math.hypot(x-TOWN.x, z-TOWN.z) < 56) return false;   // 小镇里少种树
     if (bambooZone(x,z) || riverInfo(x,z).d < 18 || lakeInfo(x,z) < 1.15 || canyonInfo(x,z) < 30) return false;
-    return flowerZone(x,z) < 0.75;                            // 花海里留空
+    return flowerZone(x,z) < 0.75 && rapeZone(x,z) < 0.25;   // 花海/油菜花田里留空
   });
   const trunkGeo = new THREE.CylinderGeometry(0.24, 0.60, 3.9, 16); // v49 树干更圆润
   // v37 树冠不规则化：按位置确定性扰动顶点，不再是光滑圆球
@@ -1081,6 +1127,46 @@ function scatter(count, test, maxR){
       fleaves.setMatrixAt(i*2+li,m); }
   });
   scene.add(petals); scene.add(centers); scene.add(stems); scene.add(fleaves);
+
+  // v57 油菜花植株：绿茎+金黄花簇，整片花田实例化（低面数保流畅）
+  const rapePts=[];
+  { let guard=0;
+    while (rapePts.length<2800 && guard++<60000){
+      const a=Math.random()*Math.PI*2, rr=Math.sqrt(Math.random());
+      const x=RAPESEED.x+Math.cos(a)*rr*RAPESEED.rx*0.99;
+      const z=RAPESEED.z+Math.sin(a)*rr*RAPESEED.rz*0.99;
+      if (rapeZone(x,z)<0.35) continue;
+      const h=heightAt(x,z); if (h<2.6||h>26) continue;
+      rapePts.push({x,z,h});
+    } }
+  const rStemGeo=new THREE.CylinderGeometry(0.030,0.050,1.05,5); rStemGeo.translate(0,0.52,0);
+  const rStems=new THREE.InstancedMesh(rStemGeo,
+    new THREE.MeshLambertMaterial({color:0x4e8f3e}), rapePts.length);
+  const rHeadGeo=new THREE.IcosahedronGeometry(0.17,0);
+  const rHeads=new THREE.InstancedMesh(rHeadGeo,
+    new THREE.MeshLambertMaterial({color:0xffffff, emissive:0x332200}), rapePts.length*3);
+  const rLeafGeo=new THREE.ConeGeometry(0.16,0.55,5); rLeafGeo.translate(0,0.22,0);
+  const rLeaves=new THREE.InstancedMesh(rLeafGeo,
+    new THREE.MeshLambertMaterial({color:0x5da24a}), rapePts.length);
+  const rCols=[0xffc21c,0xffd93b,0xf5b921,0xffe066,0xffb703].map(c=>new THREE.Color(c));
+  rapePts.forEach((t,i)=>{
+    const sc=0.85+Math.random()*0.65, spin=Math.random()*Math.PI*2;
+    fe.set((Math.random()-0.5)*0.16,spin,(Math.random()-0.5)*0.16); fq.setFromEuler(fe);
+    m.compose(new THREE.Vector3(t.x,t.h,t.z),fq,new THREE.Vector3(sc,sc,sc));
+    rStems.setMatrixAt(i,m);
+    fe.set(0.9,spin+1.2,0,'YXZ'); fq.setFromEuler(fe);
+    m.compose(new THREE.Vector3(t.x,t.h+0.28*sc,t.z),fq,new THREE.Vector3(sc,sc,sc));
+    rLeaves.setMatrixAt(i,m);
+    for(let hi=0;hi<3;hi++){
+      const ha=spin+hi*2.1, hr=hi===0?0:0.15*sc;
+      const hs=sc*(hi===0?1.15:0.8);
+      m.compose(new THREE.Vector3(t.x+Math.cos(ha)*hr, t.h+(1.02-hi*0.16)*sc, t.z+Math.sin(ha)*hr),
+        fq, new THREE.Vector3(hs,hs*1.25,hs));
+      rHeads.setMatrixAt(i*3+hi,m);
+      rHeads.setColorAt(i*3+hi, rCols[(i+hi)%rCols.length]);
+    }
+  });
+  scene.add(rStems); scene.add(rHeads); scene.add(rLeaves);
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
   const grassPts = scatter(8500, /* v46 草7000保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
@@ -2475,14 +2561,14 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
 }
 scene.add(rider);
 
-// ---------- v53 灰白小奶狗：收肚子+贴近现实精细建模，始终跟随 ----------
+// ---------- v57 灰白小奶狗：建模换回 v52 版（白肚皮保留），行为保留 ----------
 const dog = new THREE.Group();
 const dogLegs = [], dogEars = [];
 let dogTail = null, dogHead = null, dogBody = null;
 const dogPos = new THREE.Vector3(174, 42, 216);
 let dogHeading = Math.PI*0.85, dogPhase = 0, dogSpeedSm = 0;
-let dogIdleT = 0, dogBarkT = 1.6, dogBarkAnim = 0; // v53 待机围转+汪汪叫
-let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v56 地面待机跳跃：倒计时+单跳时长
+let dogIdleT = 0, dogBarkT = 1.6, dogBarkAnim = 0; // 待机围转+汪汪叫（行为保留）
+let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // 地面待机跳跃（行为保留）
 {
   const gray = new THREE.MeshStandardMaterial({color:0x8d857c, roughness:0.92});
   const grayL = new THREE.MeshStandardMaterial({color:0xa79c90, roughness:0.95});
@@ -2492,28 +2578,17 @@ let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v56 地面待
   const cream = new THREE.MeshStandardMaterial({color:0xefe6d8, roughness:0.95});
   const black = new THREE.MeshStandardMaterial({color:0x1c1a18, roughness:0.35});
   const pink = new THREE.MeshStandardMaterial({color:0xe8a7b8, roughness:0.75});
-  // v53 程序毛发纹理：细密毛流凹凸，贴近真实小狗毛感（不挂彩色贴图）
-  const furC=document.createElement('canvas'); furC.width=furC.height=128;
-  const fg=furC.getContext('2d'); fg.fillStyle='#808080'; fg.fillRect(0,0,128,128);
-  for(let i=0;i<2600;i++){ const x=Math.random()*128,y=Math.random()*128,l=5+Math.random()*9;
-    fg.strokeStyle=Math.random()<0.5?'rgba(255,255,255,0.35)':'rgba(0,0,0,0.35)'; fg.lineWidth=1;
-    fg.beginPath(); fg.moveTo(x,y); fg.lineTo(x+(Math.random()-0.5)*2,y+l); fg.stroke(); }
-  const furTex=new THREE.CanvasTexture(furC); furTex.wrapS=furTex.wrapT=THREE.RepeatWrapping; furTex.repeat.set(3,2);
-  [gray,grayL,grayD,saddle,white,cream].forEach(m=>{ m.bumpMap=furTex; m.bumpScale=0.6; });
   const sph=(r,mat,w=20,h=16)=>new THREE.Mesh(new THREE.SphereGeometry(r,w,h),mat);
   dogBody = new THREE.Group(); dog.add(dogBody);
   // 瘦长身体：窄胸、收腰、长背，不再圆滚滚（前方 -Z）
-  const body = sph(0.46,gray,36,26); body.scale.set(0.58,0.66,1.42); body.position.set(0,0.64,0.08); dogBody.add(body); // v56 修：身体此前被注释吞掉根本没加入场景
-  const saddleM = sph(0.44,saddle,24,18); saddleM.scale.set(0.54,0.54,1.28); saddleM.position.set(0,0.76,0.14); dogBody.add(saddleM); // 背部深灰鞍毛
-  const chest = sph(0.34,white,22,16); chest.scale.set(0.54,0.80,0.66); chest.position.set(0,0.56,-0.46); dogBody.add(chest); // 白胸收窄
-  const ruff = sph(0.34,cream,22,16); ruff.scale.set(0.72,0.70,0.58); ruff.position.set(0,0.76,-0.50); dogBody.add(ruff); // 脖子鬃毛
-  const belly = sph(0.40,white,30,22); belly.scale.set(0.50,0.42,1.28); belly.position.set(0,0.47,0.03); dogBody.add(belly); // v56 白肚皮：修此前被注释吞掉，整片白色从胸口连到后腹、微微探出灰毛下缘看得见
-  const bellyFront = sph(0.30,white,24,18); bellyFront.scale.set(0.52,0.62,0.85); bellyFront.position.set(0,0.50,-0.38); dogBody.add(bellyFront); // v56 白肚皮前段接白胸
-  const bellyRear = sph(0.28,white,24,18); bellyRear.scale.set(0.48,0.46,0.80); bellyRear.position.set(0,0.47,0.44); dogBody.add(bellyRear); // v56 白肚皮后段
-  [-1,1].forEach(sd=>{ const bellyEdge=sph(0.30,cream,20,14); bellyEdge.scale.set(0.20,0.34,1.55); bellyEdge.position.set(sd*0.20,0.44,0.03); dogBody.add(bellyEdge); }); // v56 白肚皮两侧奶油色毛缘过渡
+  const body = sph(0.46,gray,28,20); body.scale.set(0.68,0.78,1.42); body.position.set(0,0.60,0.08); dogBody.add(body);
+  const saddleM = sph(0.44,saddle,24,18); saddleM.scale.set(0.62,0.62,1.28); saddleM.position.set(0,0.72,0.14); dogBody.add(saddleM); // 背部深灰鞍毛
+  const chest = sph(0.34,white,22,16); chest.scale.set(0.66,0.92,0.72); chest.position.set(0,0.52,-0.46); dogBody.add(chest); // 白胸收窄
+  const ruff = sph(0.34,cream,22,16); ruff.scale.set(0.82,0.78,0.62); ruff.position.set(0,0.74,-0.50); dogBody.add(ruff); // 脖子鬃毛
+  const belly = sph(0.38,white,20,14); belly.scale.set(0.62,0.58,1.18); belly.position.set(0,0.40,0.04); dogBody.add(belly);
   [-1,1].forEach(sd=>{ // 后腿大腿/臀部轮廓
-    const haunch=sph(0.24,grayL,18,14); haunch.scale.set(0.46,0.88,1.0); haunch.position.set(sd*0.20,0.54,0.46); dogBody.add(haunch);
-    const shoulder=sph(0.20,grayL,18,14); shoulder.scale.set(0.46,0.84,0.86); shoulder.position.set(sd*0.19,0.58,-0.42); dogBody.add(shoulder);
+    const haunch=sph(0.24,grayL,18,14); haunch.scale.set(0.55,0.95,1.05); haunch.position.set(sd*0.24,0.52,0.46); dogBody.add(haunch);
+    const shoulder=sph(0.20,grayL,18,14); shoulder.scale.set(0.55,0.9,0.9); shoulder.position.set(sd*0.22,0.56,-0.42); dogBody.add(shoulder);
   });
   // 头：更小更精细
   dogHead = new THREE.Group(); dogHead.position.set(0,0.94,-0.70); dogBody.add(dogHead);
@@ -2530,9 +2605,9 @@ let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v56 地面待
   [-1,1].forEach(sd=>{
     const patch = sph(0.145,grayD,18,14); patch.scale.set(0.92,1.02,0.5); patch.position.set(sd*0.175,0.07,-0.31); dogHead.add(patch);
     const brow=sph(0.07,cream,12,10); brow.scale.set(1.15,0.45,0.5); brow.position.set(sd*0.175,0.22,-0.33); dogHead.add(brow); // 眉上浅毛
-    const eye = sph(0.078,black,18,14); eye.scale.set(1,1.12,0.8); eye.position.set(sd*0.175,0.08,-0.425); dogHead.add(eye); // v54 大眼睛更可爱
+    const eye = sph(0.068,black,16,12); eye.position.set(sd*0.175,0.08,-0.425); dogHead.add(eye);
     const iris=sph(0.04,new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:0.3}),12,10); iris.position.set(sd*0.175,0.08,-0.475); dogHead.add(iris);
-    const shine = sph(0.030,new THREE.MeshBasicMaterial({color:0xffffff}),10,8); shine.position.set(sd*0.175+0.028,0.13,-0.50); dogHead.add(shine); // v54 眼睛大高光
+    const shine = sph(0.023,new THREE.MeshBasicMaterial({color:0xffffff}),8,8); shine.position.set(sd*0.175+0.025,0.125,-0.50); dogHead.add(shine);
     const shine2 = sph(0.011,new THREE.MeshBasicMaterial({color:0xffffff}),8,8); shine2.position.set(sd*0.175-0.02,0.045,-0.50); dogHead.add(shine2);
     // 胡须
     for(let i=0;i<3;i++){ const w=new THREE.Mesh(new THREE.CylinderGeometry(0.0035,0.0035,0.30,5),white);
@@ -2562,118 +2637,7 @@ let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v56 地面待
   tail.position.y=0.25; tail.rotation.x=0.38; dogTail.add(tail);
   const tailMid=sph(0.065,grayL,12,10); tailMid.position.set(0,0.42,0.08); dogTail.add(tailMid);
   const tailTip = sph(0.075,white,14,12); tailTip.scale.set(0.9,1.25,0.9); tailTip.position.set(0,0.56,0.12); dogTail.add(tailTip);
-  // v53 贴近现实细节：脊背毛线、肋部收腰弧、颈侧毛簇、鼻孔/人中、睫毛、爪垫指甲
-  const spine=sph(0.30,grayD,18,12); spine.scale.set(0.34,0.30,2.0); spine.position.set(0,0.88,0.10); dogBody.add(spine);
-  [-1,1].forEach(sd=>{
-    for(let i=0;i<3;i++){ const rib=sph(0.20,grayL,14,10); rib.scale.set(0.22,0.72,0.30);
-      rib.position.set(sd*0.245,0.62,-0.18+i*0.22); rib.rotation.x=0.25; dogBody.add(rib); } // 肋弧
-    const neckTuft=sph(0.16,cream,14,10); neckTuft.scale.set(0.55,0.9,0.7);
-    neckTuft.position.set(sd*0.20,0.66,-0.52); neckTuft.rotation.z=sd*0.35; dogBody.add(neckTuft);
-    const nostril=sph(0.020,black,10,8); nostril.position.set(sd*0.035,-0.095,-0.595); dogHead.add(nostril);
-    for(let i=0;i<3;i++){ const lash=new THREE.Mesh(new THREE.CylinderGeometry(0.004,0.004,0.07,5),grayD);
-      lash.position.set(sd*(0.13+i*0.045),0.155,-0.44); lash.rotation.z=sd*(0.7-i*0.3); lash.rotation.x=-0.5; dogHead.add(lash); }
-  });
-  const philtrum=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.09,6),grayD);
-  philtrum.position.set(0,-0.17,-0.52); philtrum.rotation.x=0.25; dogHead.add(philtrum);
-  dogLegs.forEach(pivot=>{
-    const pad=sph(0.055,pink,12,10); pad.scale.set(1.1,0.45,1.3); pad.position.set(0,-0.525,-0.03); pivot.add(pad); // 粉爪垫
-    [-0.045,0,0.045].forEach(tx=>{ const claw=new THREE.Mesh(new THREE.ConeGeometry(0.011,0.045,7),cream);
-      claw.position.set(tx,-0.50,-0.185); claw.rotation.x=-Math.PI/2.3; pivot.add(claw); }); // 小指甲
-  });
-  // v54 小狗更可爱：粉腮红、耳边蝴蝶结、项圈爱心吊牌、呆毛、脸颊毛簇、小虎牙、爪豆
-  const blushMat=new THREE.MeshStandardMaterial({color:0xffa8bf,roughness:0.9,transparent:true,opacity:0.85});
-  const bowMat=new THREE.MeshStandardMaterial({color:0xff6f9f,roughness:0.65});
-  const bowMatL=new THREE.MeshStandardMaterial({color:0xffa8c4,roughness:0.65});
-  [-1,1].forEach(sd=>{
-    const blush=sph(0.085,blushMat,14,10); blush.scale.set(1.15,0.72,0.38);
-    blush.position.set(sd*0.27,-0.10,-0.30); blush.rotation.y=sd*0.5; dogHead.add(blush); // 粉腮红
-    for(let i=0;i<3;i++){ const tuft=sph(0.075-i*0.012,cream,12,10);
-      tuft.scale.set(0.55,1.15,0.7); tuft.position.set(sd*(0.32+i*0.015),-0.20-i*0.09,-0.10+i*0.05);
-      tuft.rotation.z=sd*(0.55+i*0.22); dogHead.add(tuft); } // 脸颊毛簇
-  });
-  { // 右耳蝴蝶结：两片翅+结心+飘带，跟着头和耳朵一起动
-    const bow=new THREE.Group(); bow.position.set(0.33,0.44,-0.10); bow.rotation.set(-0.25,0.35,-0.35); dogHead.add(bow);
-    [-1,1].forEach(sd=>{ const wing=sph(0.11,bowMat,16,12); wing.scale.set(1.35,0.78,0.45);
-      wing.position.set(sd*0.13,0.02,0); wing.rotation.z=sd*0.45; bow.add(wing);
-      const tailB=sph(0.07,bowMatL,12,10); tailB.scale.set(0.62,1.5,0.32);
-      tailB.position.set(sd*0.07,-0.16,0.01); tailB.rotation.z=sd*0.38; bow.add(tailB); });
-    const knot=sph(0.065,bowMatL,14,12); knot.scale.set(1,0.9,0.8); bow.add(knot);
-    const gem=sph(0.032,new THREE.MeshStandardMaterial({color:0xfff2f6,roughness:0.2,metalness:0.3}),12,10);
-    gem.position.set(0,0,-0.055); bow.add(gem);
-  }
-  [-0.09,0,0.09].forEach((tx,i)=>{ const cow=sph(0.075,cream,12,10); // 头顶呆毛
-    cow.scale.set(0.55,1.5,0.55); cow.position.set(tx,0.42,-0.10); cow.rotation.z=tx*3.2; cow.rotation.x=-0.35; dogHead.add(cow); });
-  const fang=new THREE.Mesh(new THREE.ConeGeometry(0.020,0.075,8),white); // 小虎牙
-  fang.position.set(0.085,-0.27,-0.47); fang.rotation.x=Math.PI; dogHead.add(fang);
-  { // 粉项圈+金铃铛+爱心吊牌
-    const collar=new THREE.Mesh(new THREE.TorusGeometry(0.30,0.045,10,26),bowMat);
-    collar.position.set(0,0.72,-0.55); collar.rotation.x=Math.PI/2-0.42; dogBody.add(collar);
-    const bell=sph(0.062,new THREE.MeshStandardMaterial({color:0xffd94d,metalness:0.75,roughness:0.28}),14,12);
-    bell.position.set(0.13,0.47,-0.72); dogBody.add(bell);
-    const tag=new THREE.Group(); tag.position.set(-0.10,0.45,-0.74); tag.rotation.x=0.25; dogBody.add(tag);
-    [-1,1].forEach(sd=>{ const lobe=sph(0.045,bowMat,12,10); lobe.position.set(sd*0.04,0.03,0); tag.add(lobe); });
-    const tip=new THREE.Mesh(new THREE.ConeGeometry(0.065,0.11,12),bowMat);
-    tip.scale.z=0.55; tip.position.y=-0.045; tip.rotation.x=Math.PI; tag.add(tip);
-  }
-  dogLegs.forEach(pivot=>{ [-0.05,0,0.05].forEach(tx=>{ const bean=sph(0.026,blushMat,10,8); // 爪豆
-    bean.scale.set(1,0.55,1); bean.position.set(tx,-0.535,-0.10); pivot.add(bean); }); });
-  const tailFluff=sph(0.10,cream,14,12); tailFluff.scale.set(0.95,1.3,0.95);
-  tailFluff.position.set(0,0.50,0.11); dogTail.add(tailFluff); // 尾巴蓬松毛球
-  // v56 小狗建模精细化：层叠毛簇/斑纹/眼睑耳缘/关节/尾环，轮廓不再是光滑球拼的
-  {
-    // 背侧层叠毛簇：沿脊背与两侧一排排小毛尖，向后倒伏
-    for(let i=0;i<9;i++){
-      const zz=-0.42+i*0.14, topY=0.90-Math.abs(i-4)*0.012;
-      const tuft=new THREE.Mesh(new THREE.ConeGeometry(0.055,0.20,7), i%2?grayL:saddle);
-      tuft.scale.set(0.7,1,1.5); tuft.position.set(0,topY,zz); tuft.rotation.x=0.85; dogBody.add(tuft);
-      [-1,1].forEach(sd=>{
-        const side=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.16,7), i%2?gray:grayL);
-        side.scale.set(0.6,1,1.4); side.position.set(sd*0.24,0.66-Math.abs(i-4)*0.01,zz+0.05);
-        side.rotation.set(0.8,0,sd*0.55); dogBody.add(side);
-      });
-    }
-    // 身侧深灰斑纹（照片里灰白花色）
-    [[-0.25,0.72,-0.18,0.16],[0.25,0.70,0.22,0.19],[-0.25,0.68,0.38,0.13],[0.25,0.74,-0.34,0.12]].forEach(([px,py,pz,pr])=>{
-      const spot=sph(pr,saddle,16,12); spot.scale.set(0.28,0.85,1.25); spot.position.set(px,py,pz); dogBody.add(spot);
-    });
-    // 白肚皮下缘细毛尖一排，肚皮边缘毛茸茸不生硬
-    for(let i=0;i<8;i++){
-      const fringe=new THREE.Mesh(new THREE.ConeGeometry(0.038,0.13,6),white);
-      fringe.scale.set(1.5,1,0.7); fringe.position.set(0,0.325,-0.40+i*0.125);
-      fringe.rotation.x=Math.PI-0.35; dogBody.add(fringe);
-    }
-    [-1,1].forEach(sd=>{
-      // 眼睑+下眼线，眼神更立体
-      const lid=sph(0.085,gray,16,10); lid.scale.set(1.05,0.42,0.55);
-      lid.position.set(sd*0.175,0.145,-0.415); lid.rotation.x=-0.35; dogHead.add(lid);
-      const under=sph(0.07,cream,14,10); under.scale.set(1.1,0.30,0.45);
-      under.position.set(sd*0.175,-0.005,-0.42); dogHead.add(under);
-      // 耳缘深色描边+耳尖毛
-      const earEdge=sph(0.20,grayD,16,12); earEdge.scale.set(0.30,1.02,0.62);
-      earEdge.position.set(sd*0.085,-0.20,0.045); dogEars[sd<0?0:1].add(earEdge);
-      // 腿关节：上腿肌肉+膝/踝小球，腿不再是光杆
-      dogLegs.forEach((pivot,li)=>{
-        if((li%2===0)!==(sd<0)) return;
-        const thigh=sph(0.115,gray,16,12); thigh.scale.set(0.75,1.35,0.95);
-        thigh.position.set(0,-0.13,li<2?0.01:0.03); pivot.add(thigh);
-        const knee=sph(0.068,grayL,14,10); knee.position.set(0,-0.30,-0.035); pivot.add(knee);
-        const ankle=sph(0.058,white,14,10); ankle.position.set(0,-0.435,0.015); pivot.add(ankle);
-      });
-    });
-    // 尾巴分段毛环+白尖前过渡环
-    [0.16,0.30,0.43].forEach((ty,i)=>{
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(0.062-i*0.006,0.020,7,14), i===2?cream:grayL);
-      ring.position.set(0,ty,0.035+i*0.035); ring.rotation.x=Math.PI/2-0.38; dogTail.add(ring);
-    });
-    // 鼻梁浅毛+嘴角小褶
-    const bridge=sph(0.10,cream,16,12); bridge.scale.set(0.55,1.15,0.8);
-    bridge.position.set(0,0.02,-0.44); bridge.rotation.x=0.3; dogHead.add(bridge);
-    [-1,1].forEach(sd=>{
-      const fold=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.007,6,12,Math.PI),grayD);
-      fold.position.set(sd*0.085,-0.20,-0.50); fold.rotation.z=sd*0.7; dogHead.add(fold);
-    });
-  }
-  dog.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.radius>0.12) o.castShadow=true; }); // v53 只大件投影，治掉帧
+  dog.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
   dog.scale.setScalar(0.68); // v52 明显缩小（原1.15），配合瘦身不再胖大
 }
 scene.add(dog);

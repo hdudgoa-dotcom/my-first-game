@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v45</title>
+<title>🌸 v46</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v45</div>
+<div class="hud" id="titleHud">🌸 v46</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸🧹</h1>
-  <div class="ver">v45</div>
+  <div class="ver">v46</div>
   <p>🌸 🎋 🏜️ 🏔️ ☁️<br>⭐ ×12<br>📱↔️ 👆↕️ 🕹️↔️ 💨 🚶</p>
   <button id="startButton" aria-label="▶️">▶️ 🧹</button>
 </div>
@@ -124,7 +124,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v45 =================
+/* ================= 花海飞行 v46 =================
+   v46：地面真实感纹理感+层次感（安全做法：不用任何贴图，杜绝棋盘格/
+        变黑）——顶点色多层配色（干草斑/苔藓斑/裸土/等高层带/坡向光影，
+        确定性噪声去随机噪点、颜色下限保底不发黑）+ 片段着色器程序化
+        纹理（多尺度噪声斑驳、细颗粒、草叶斑点、坡面岩层条纹，倍率
+        封顶0.80~1.18、远处自动淡出防闪烁）+ 1100颗实例化卵石层。
    v45：摇杆向两边推人物转向同时朝前走（不再原地只转视角）；踩水声去掉
         共振bandpass改低通哗啦+水滴串（去踩铁板金属感）；模型精细质感
         （树冠细分/叶簇12/果实6/发丝蕾丝金边）；草地柔和（草色提亮降饱和、
@@ -512,7 +517,7 @@ function flowerZone(x, z){
 
 const ISLAND_R = 565; // v10 扩大地图
 {
-  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 220, 220) /* v37 地形减面保流畅 */;
+  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 232, 232) /* v46 地形略加密，配色层次更顺 */;
   geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count*3);
@@ -528,7 +533,18 @@ const ISLAND_R = 565; // v10 扩大地图
   const cRock2 = new THREE.Color(0xb8a8a0);
   const cSnow  = new THREE.Color(0xffffff);
   const cSeaBed= new THREE.Color(0xe6d29a);
+  const cDry   = new THREE.Color(0xb9bd7d); // v46 干草斑
+  const cMoss  = new THREE.Color(0x4e7d4a); // v46 苔藓深绿斑
+  const cSoil  = new THREE.Color(0x9a7c58); // v46 坡面裸土
   const tmp = new THREE.Color();
+  // v46 确定性价值噪声（不用Math.random逐顶点噪点，避免麻点/棋盘感）
+  const hash2=(x,z)=>{ const v=Math.sin(x*127.1+z*311.7)*43758.5453; return v-Math.floor(v); };
+  const vnoise=(x,z)=>{ const xi=Math.floor(x), zi=Math.floor(z), xf=x-xi, zf=z-zi;
+    const u=xf*xf*(3-2*xf), v=zf*zf*(3-2*zf);
+    return hash2(xi,zi)*(1-u)*(1-v)+hash2(xi+1,zi)*u*(1-v)
+         + hash2(xi,zi+1)*(1-u)*v+hash2(xi+1,zi+1)*u*v; };
+  const fbm=(x,z)=>vnoise(x,z)*0.55+vnoise(x*2.13+5.2,z*2.13+1.3)*0.28
+                  +vnoise(x*4.41+9.1,z*4.41+7.7)*0.17;
   for (let i=0;i<pos.count;i++){
     const x = pos.getX(i), z = pos.getZ(i);
     const h = heightAt(x,z);
@@ -536,6 +552,9 @@ const ISLAND_R = 565; // v10 扩大地图
     // 坡度（用旁边一点的高度差估算）
     const slope = Math.abs(heightAt(x+3,z)-h) + Math.abs(heightAt(x,z+3)-h);
     const detail = 0.5 + 0.5*Math.sin(x*0.55)*Math.sin(z*0.5+1.7); // 细碎纹理
+    const patch  = fbm(x*0.016+10, z*0.016-4);   // v46 大尺度斑块
+    const patch2 = fbm(x*0.055-7,  z*0.055+13);  // v46 中尺度斑块
+    const grain  = hash2(Math.floor(x*0.8), Math.floor(z*0.8)); // v46 确定性颗粒
     if (h < 0.35) tmp.copy(cSeaBed).lerp(cWet, Math.max(0,Math.min(1,(h+2)/2.35)));
     else if (h < 1.1) tmp.copy(cWet).lerp(cSand, (h-0.35)/0.75);
     else if (h < 2.4) tmp.copy(cSand).lerp(cMeadow, (h-1.1)/1.3*0.55);
@@ -570,11 +589,29 @@ const ISLAND_R = 565; // v10 扩大地图
     const ri2 = riverInfo(x,z);
     if (ri2.d < 13 && h < ri2.level+1.6) tmp.lerp(new THREE.Color(0x8a7a5c), 0.65);
     if (lakeInfo(x,z) < 1.12 && h < EAST_LAKE.level+1.4) tmp.lerp(new THREE.Color(0xa08a62), 0.6);
+    // v46 地面层次：干草/苔藓斑块、坡面裸土、等高层带、坡向光影
+    if (h > 2.2 && h < 42){
+      if (tmp.g >= tmp.r && tmp.g >= tmp.b){ // 只在绿色地面上铺斑块
+        if (patch  > 0.58) tmp.lerp(cDry,  Math.min(0.42,(patch-0.58)*1.5));
+        if (patch2 < 0.40) tmp.lerp(cMoss, Math.min(0.38,(0.40-patch2)*1.4));
+      }
+      if (slope > 1.8) tmp.lerp(cSoil, Math.min(0.45,(slope-1.8)*0.16)*(0.5+patch2*0.7));
+      const band = 0.5 + 0.5*Math.sin(h*1.15 + patch*4.0); // 等高层带（被噪声打散，不成同心圈）
+      tmp.multiplyScalar(1 + (band-0.5)*(slope>1.2 ? 0.10 : 0.045));
+      const gx = heightAt(x+3,z)-heightAt(x-3,z), gz = heightAt(x,z+3)-heightAt(x,z-3);
+      const gl = Math.hypot(gx,gz);
+      if (gl > 0.4){ // 朝阳坡面微亮、背阴微暗，层次更立体
+        const aspect = -(gx*0.55+gz*0.30)/gl;
+        tmp.multiplyScalar(1 + aspect*Math.min(0.07, gl*0.012));
+      }
+    }
     const ao = 1 - Math.min(0.22, slope*0.035); // 陡坡/谷地压暗，立体感更真实
-    const jitter = (0.95 + detail*0.06 + Math.random()*0.04) * ao;
-    colors[i*3]   = tmp.r*jitter;
-    colors[i*3+1] = tmp.g*jitter;
-    colors[i*3+2] = tmp.b*jitter;
+    const jitter = Math.max(0.82, Math.min(1.08,
+      (0.94 + detail*0.05 + (grain-0.5)*0.05 + (patch2-0.5)*0.08) * ao));
+    // v46 颜色下限保底：任何通道不低于0.12，地面永不发黑
+    colors[i*3]   = Math.max(0.12, Math.min(1, tmp.r*jitter));
+    colors[i*3+1] = Math.max(0.12, Math.min(1, tmp.g*jitter));
+    colors[i*3+2] = Math.max(0.12, Math.min(1, tmp.b*jitter));
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
@@ -582,10 +619,87 @@ const ISLAND_R = 565; // v10 扩大地图
   // 顶点色会被整片乘黑，玩着玩着地面全黑、之前还出过黑绿棋盘），改纯
   // 顶点色 Lambert 材质 + 微自发光保底；地面不再接收阴影，避免阴影贴图
   // 异常把整片地压黑。草地/花海颜色全靠顶点色渐变，长时间运行不黑。
-  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors:true,
-    emissive:0x1a2414 }));
+  const groundMat = new THREE.MeshLambertMaterial({ vertexColors:true,
+    emissive:0x1a2414 });
+  // v46 程序化地面纹理（无贴图）：片段着色器多尺度噪声斑驳+细颗粒+
+  // 草叶斑点+坡面岩层条纹。倍率封顶0.80~1.18且有颜色下限，贴图失效
+  // 乘黑/棋盘格的路径不存在；细纹理随距离淡出，远处不闪烁不糊成噪点。
+  groundMat.onBeforeCompile = sh=>{
+    sh.vertexShader = "varying vec3 vGroundW; varying vec3 vGroundN;\n" + sh.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+       vGroundW = (modelMatrix * vec4(position,1.0)).xyz;
+       vGroundN = normalize(mat3(modelMatrix) * normal);`);
+    sh.fragmentShader = (`varying vec3 vGroundW; varying vec3 vGroundN;
+      float gHash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float gNoise(vec2 p){ vec2 i=floor(p), f=fract(p);
+        vec2 u=f*f*(3.0-2.0*f);
+        return mix(mix(gHash(i),gHash(i+vec2(1.0,0.0)),u.x),
+                   mix(gHash(i+vec2(0.0,1.0)),gHash(i+vec2(1.0,1.0)),u.x),u.y); }
+      float gPatch(vec2 p){ return gNoise(p)*0.62 + gNoise(p*2.63+17.3)*0.38; }
+    `) + sh.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+       {
+         vec3 gp = vGroundW;
+         vec3 gn = normalize(vGroundN);
+         float gDist = length(vViewPosition);
+         float nearFade = exp(-gDist*0.010);
+         float midFade  = exp(-gDist*0.0035);
+         float patch  = gPatch(gp.xz*0.018);
+         float patch2 = gNoise(gp.xz*0.085+31.7);
+         float grain  = gNoise(gp.xz*1.35);
+         float micro  = gNoise(gp.xz*5.2);
+         float slopeK = clamp(1.0-gn.y, 0.0, 1.0);
+         float tex = 1.0 + (patch-0.5)*0.16 + (patch2-0.5)*0.14*midFade
+                   + (grain-0.5)*0.13*nearFade + (micro-0.5)*0.07*nearFade;
+         float strata = sin(gp.y*2.1 + patch*5.0 + patch2*2.0); // 坡面岩层条纹
+         tex *= 1.0 + strata*0.055*smoothstep(0.08,0.45,slopeK);
+         float greenK = smoothstep(0.02,0.12,
+           diffuseColor.g - max(diffuseColor.r,diffuseColor.b));
+         float blade = step(0.72, micro); // 草叶亮斑点
+         tex *= 1.0 + greenK*nearFade*(blade*0.10-0.03);
+         diffuseColor.rgb *= clamp(tex, 0.80, 1.18);
+         diffuseColor.rgb = mix(diffuseColor.rgb,
+           diffuseColor.rgb*vec3(1.07,1.02,0.88),
+           smoothstep(0.62,0.85,patch)*0.45*greenK);   // 暖干草色块
+         diffuseColor.rgb = mix(diffuseColor.rgb,
+           diffuseColor.rgb*vec3(0.92,1.05,0.94),
+           (1.0-smoothstep(0.16,0.38,patch2))*0.40*greenK);  // 冷苔藓色块
+         diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.055,0.065,0.045));
+       }`);
+  };
+  groundMat.customProgramCacheKey = ()=>"ground-v46";
+  const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = false;
   scene.add(ground);
+  // v46 卵石层：海滩/河岸/坡面/峡谷散布小石，地面多一层真实颗粒感
+  {
+    const pebPts=[]; let guard=0;
+    while (pebPts.length<1100 && guard++<60000){
+      const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*520;
+      const x=Math.cos(a)*r, z=Math.sin(a)*r, h=heightAt(x,z);
+      const slope=Math.abs(heightAt(x+3,z)-h)+Math.abs(heightAt(x,z+3)-h);
+      const nearWater = riverInfo(x,z).d<16 || lakeInfo(x,z)<1.25;
+      if ((h>0.4 && h<3.2) || nearWater || slope>2.2 || canyonInfo(x,z)<42)
+        pebPts.push({x,z,h});
+    }
+    const pebGeo=new THREE.DodecahedronGeometry(0.32,0);
+    const pebbles=new THREE.InstancedMesh(pebGeo,
+      new THREE.MeshLambertMaterial({color:0xffffff}), pebPts.length);
+    const pm=new THREE.Matrix4(), pq=new THREE.Quaternion(), pe=new THREE.Euler();
+    const pebCols=[0xb8a894,0x9c8f80,0xcabfa8,0x8d8272,0xb59a7a].map(c=>new THREE.Color(c));
+    pebPts.forEach((t,i)=>{
+      const sc=0.5+Math.random()*1.5;
+      pe.set(Math.random()*3,Math.random()*3,Math.random()*3); pq.setFromEuler(pe);
+      pm.compose(new THREE.Vector3(t.x,t.h+0.02,t.z),pq,
+        new THREE.Vector3(sc,sc*0.55,sc*(0.7+Math.random()*0.6)));
+      pebbles.setMatrixAt(i,pm);
+      pebbles.setColorAt(i,pebCols[i%pebCols.length]);
+    });
+    if (pebbles.instanceColor) pebbles.instanceColor.needsUpdate=true;
+    scene.add(pebbles);
+  }
 }
 
 // ---------- 水体：透明渐变 + 波浪 + 太阳反光 + 岸边泡沫 ----------

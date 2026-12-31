@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v26</title>
+<title>花海飞行 v27</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v26</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v27</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,13 +116,13 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v26 · 上下视角更灵敏 · 贴地不弹跳 · 行走摆臂摆腿</div>
+  <div class="ver">v27 · 移动中也能切换行走/飞行</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
      请横屏游玩 · 在画面上拖动转动视角，往上拖爬升、往下拖下降<br>
-     左摇杆左右转向 · 右边加速 · 贴地后点「收扫把行走」可步行<br>
+     左摇杆左右转向 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
      电脑：拖动鼠标转视角 · A/D 转向 · W/S 抬头低头 · Shift 加速 · F 切换行走</p>
   <button id="startButton">开始飞行 🧹</button>
 </div>
@@ -130,7 +130,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v26 =================
+/* ================= 花海飞行 v27 =================
+   v27：移动中也可以切换行走/飞行——飞行中点「收扫把行走」不用停下、不用贴地
+        再点第二次：低空直接收扫把落地行走并继承前进速度（太快先以疾跑速度
+        滑行减速），高空自动边飞边下降落地、触地自动切换行走（落地中再点一次
+        可取消、继续飞行）；行走/疾跑中点「骑扫把飞行」直接带速度起飞，
+        跑得越快起飞速度越快，不用停下。
    v26：上下拖动视角灵敏度约翻倍（0.0055→0.0115/像素，键盘W/S同步加快），
         升降俯仰跟随也加快，抬头低头立刻有反应；
         贴地飞行不再弹跳——地面高度改平滑跟随（升得快、降得慢，陡坡限滞后
@@ -2296,6 +2301,7 @@ let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDist
 let viewPitch = 0; // v25 手动视角俯仰：正=抬头爬升，负=低头下降，拖动保持角度
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
 let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
+let landingToWalk = false; // v27 飞行移动中点行走：自动边飞边落地，触地自动切换
 let smoothGroundY = null; // v26 贴地平滑地面高度（防弹跳）
 let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
 let toastTimer = 0;
@@ -2357,7 +2363,8 @@ document.getElementById("startButton").addEventListener("click", ()=>{
   chime([659, 880, 1046]);
 });
 
-// v25 走路/飞行切换：贴地才能收扫把行走；行走中再点就骑扫把起飞
+// v27 走路/飞行切换：移动中也能切——飞行中点行走直接落地步行（高空自动边飞
+// 边下降、触地自动切换，不用停下不用再点第二次），行走中点飞行带速度直接起飞
 const modeBtn = document.getElementById("modeBtn");
 function groundYAt(x,z){
   let g = Math.max(heightAt(x,z), 0);
@@ -2368,35 +2375,53 @@ function groundYAt(x,z){
   }
   return g;
 }
+function enterWalk(g, inheritSpeed){
+  landingToWalk = false;
+  walkMode = true;
+  if (broomGroup) broomGroup.visible = false; // 收回扫把
+  modeBtn.textContent = "🧹 骑扫把飞行";
+  document.getElementById("boostBtn").textContent = "🏃 疾跑";
+  viewPitch = 0; climbVel = 0; skim = 0; boostLevel = 0;
+  // v27 继承飞行前进速度落地：太快先以疾跑速度滑行，摇杆没推就慢慢减速停下
+  walkSpeed = Math.max(0, Math.min(11, inheritSpeed || 0));
+  speed = walkSpeed;
+  if (pos.y > g + 1.6) pos.y = g + 1.6; // 不瞬移砸到地面，行走物理再平滑贴地
+  toast("🚶 收起扫把啦！摇杆上下走路，拖动画面转视角", 2800);
+  chime([523, 659]);
+}
 function toggleMode(){
   if (!playing) return;
+  if (landingToWalk){ // v27 落地中再点一次：取消落地，继续飞行
+    landingToWalk = false;
+    modeBtn.textContent = "🚶 收扫把行走";
+    viewPitch = 0.25;
+    toast("🧹 取消落地，继续飞行", 2000);
+    return;
+  }
   if (walkMode){
+    // v27 行走/疾跑移动中直接起飞：继承当前步行速度，跑得越快起飞越快，不用停下
+    const ws = walkSpeed;
     walkMode = false;
     if (broomGroup) broomGroup.visible = true;
     modeBtn.textContent = "🚶 收扫把行走";
     document.getElementById("boostBtn").textContent = "💨 加速";
-    viewPitch = 0.38; climbVel = 7; speed = Math.max(speed, 15);
-    pos.y += 1.2;
+    viewPitch = 0.38;
+    climbVel = 6 + Math.abs(ws) * 0.4;
+    speed = Math.max(15, Math.min(27, 15 + Math.abs(ws) * 1.1));
+    pos.y += 0.7;
     toast("🧹 骑上扫把，起飞啦！拖动画面控制方向", 2400);
     chime([659, 880]);
     return;
   }
   const g = groundYAt(pos.x, pos.z);
   const alt = pos.y - g;
-  if (g < 1.2){ toast("🌊 这里是水面，先飞到陆地上再行走吧", 2400); return; }
-  if (alt > 11){
-    viewPitch = -0.55; // 自动低头下降，贴地后再点一次
-    toast("🛬 先贴地降落，再点一次就能收扫把行走", 2600);
-    return;
-  }
-  walkMode = true;
-  if (broomGroup) broomGroup.visible = false; // 收回扫把
-  modeBtn.textContent = "🧹 骑扫把飞行";
-  document.getElementById("boostBtn").textContent = "🏃 疾跑";
-  viewPitch = 0; climbVel = 0; walkSpeed = 0; skim = 0; boostLevel = 0;
-  pos.y = g + 0.25;
-  toast("🚶 收起扫把啦！摇杆上下走路，拖动画面转视角", 2800);
-  chime([523, 659]);
+  if (g < 1.2 && alt <= 4.5){ toast("🌊 这里是水面，先飞到陆地上再行走吧", 2400); return; }
+  if (alt <= 4.5){ enterWalk(g, speed); return; } // v27 低空移动中直接收扫把落地
+  // v27 高空移动中点行走：自动边飞边下降落地，触地自动切换，不用再点第二次
+  landingToWalk = true;
+  modeBtn.textContent = "🛬 正在落地…点取消";
+  toast("🛬 正在边飞边落地，落地自动收扫把行走", 2600);
+  chime([659, 523]);
 }
 modeBtn.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); toggleMode(); });
 addEventListener("keydown", e=>{ if (e.key.toLowerCase() === "f") toggleMode(); });
@@ -2430,7 +2455,9 @@ function step(dt){
     if (keys["w"] || keys["arrowup"]) move = 1;
     if (keys["s"] || keys["arrowdown"]) move = -1;
     const targetWalk = move * (boost ? 11 : 6);
-    walkSpeed += (targetWalk - walkSpeed) * Math.min(1, dt*7);
+    // v27 落地继承的速度滑行减速（没推摇杆时慢慢停，不一下子刹住）
+    const walkRate = (Math.abs(move) < 0.05 && Math.abs(walkSpeed) > 6) ? 2.0 : 7;
+    walkSpeed += (targetWalk - walkSpeed) * Math.min(1, dt*walkRate);
     speed = Math.abs(walkSpeed);
     boostLevel += (((boost && Math.abs(move)>0.1) ? 1 : 0) - boostLevel) * Math.min(1, dt*5);
     const prevWX = pos.x, prevWZ = pos.z;
@@ -2449,6 +2476,13 @@ function step(dt){
     wakeK += (0 - wakeK) * Math.min(1, dt*4);
     wakeUniforms.uWake.value = wakeK;
    } else {
+    // v27 自动落地：视角自动低头、下降速度随高度收敛，仍可左右转向选落点
+    let landingAlt = 0;
+    if (landingToWalk){
+      landingAlt = pos.y - groundYAt(pos.x, pos.z);
+      viewPitch = Math.max(-0.8, Math.min(-0.16, -landingAlt / 30));
+      climb = viewPitch;
+    }
     // 输入平滑：不抖、跟手
     smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13); // v11 输入平滑更稳
     // v22 上升继承当前速度由慢到快；下降先停滞转换再由慢到最快：
@@ -2475,8 +2509,9 @@ function step(dt){
     // 贴地疾驰、下降冲刺前冲都算在内，任何情况不超200。
     const MAX_SPEED = 200 / 3.6;
     const diveBoost = Math.max(0, -climbVel - 10) * 0.55; // v24 下降冲刺前冲更早更强（仍200封顶） // 下降冲刺带前冲，越俯冲飞得越快（仍受200封顶）
-    const targetSpeed = Math.min(MAX_SPEED,
+    let targetSpeed = Math.min(MAX_SPEED,
       (boost ? 52 : 18) + skim*(boost?3.56:12) - climb*3 + diveBoost);
+    if (landingToWalk) targetSpeed = Math.min(targetSpeed, landingAlt > 26 ? 30 : 19); // v27 落地中逐渐减速但保持前进
     speed += (targetSpeed - speed) * Math.min(1, dt*(boost?6.5:((skim>0.3)?3.8:2.0)));
     if (speed > MAX_SPEED) speed = MAX_SPEED; // 硬上限：显示最高200km/h
     boostLevel += ((boost?1:0) - boostLevel) * Math.min(1, dt*(boost?7:3.2));
@@ -2486,7 +2521,9 @@ function step(dt){
     // 下降先停滞转换——按住前约0.45秒升降速度先归零、空中短暂停滞，
     // 之后由慢到最快：约2秒从约2加速到约27俯冲冲刺。松手逐渐减速回平。
     let targetClimb = 0;
-    if (rawClimb > 0.08){
+    if (landingToWalk){
+      targetClimb = Math.max(-15, Math.min(-2.5, -landingAlt * 0.5)); // v27 高空降得快、近地轻轻落
+    } else if (rawClimb > 0.08){
       const speedK = Math.min(1, speed / MAX_SPEED);       // 继承当前速度
       const climbCap = 16 + 14 * speedK;                   // v24 巡航约20.5 / 满速30，上升明显加快
       const uk = Math.min(1, upHoldT / 0.65), uease = uk*uk*(3-2*uk);
@@ -2499,7 +2536,7 @@ function step(dt){
         targetClimb = rawClimb * (12 + 28 * dease); // v24 停滞后起步12、约0.65秒冲到约40
       }
     }
-    const climbVelRate = rawClimb < -0.08
+    const climbVelRate = landingToWalk ? 5.5 : rawClimb < -0.08
       ? (downHoldT < DOWN_STALL ? 9.0 : 7.5)  // v24 停滞快速归零；冲刺迅速跟上目标
       : (rawClimb > 0.08 ? 6.5 : 6.5);       // v24 上升跟随更快；松手回落也利落
     climbVel += (targetClimb - climbVel) * Math.min(1, dt*climbVelRate);
@@ -2560,6 +2597,11 @@ function step(dt){
     // v14 房子/树/竹/岩石等碰撞推出，推完再保底不低于地面
     resolveCollisions(pos,1.15,true);
     if (pos.y < minY) pos.y = minY;
+    // v27 自动落地完成：触到陆地（或浮岛顶）就直接切换行走，继承前进速度；
+    // 落在水面上不切换，继续贴水滑行到陆地再落
+    if (landingToWalk && groundY >= 1.2 && pos.y - groundY <= 3.1){
+      enterWalk(groundY, speed);
+    }
 
     // 飞太远：温柔地把方向掰回岛上
     const distC = Math.hypot(pos.x, pos.z);

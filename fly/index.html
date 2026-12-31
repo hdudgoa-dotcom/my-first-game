@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v47</title>
+<title>🌸 v48</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v47</div>
+<div class="hud" id="titleHud">🌸 v48</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v47</div>
+  <div class="ver">v48</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ⭐12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -2729,9 +2729,9 @@ renderer.domElement.addEventListener("pointermove", e=>{
   else heading -= dx * 0.0062; // 飞行时左右拖 = 转动飞行方向
   // 上下拖 = 抬头/低头：往上拖（dy<0）视角上仰→爬升，往下拖视角下俯→下降；
   // 角度保持不回弹，拖回中间平飞。行走时只作看上下，范围收小。
-  // v36 向上滑动屏幕人物不会翻转：抬头封顶 1（上仰80°），取消 v29 翻圈；
+  // v48 上下视角共180°：抬头封顶 1（上仰90°竖直，不翻转），低头封顶 -1（下俯90°）；
   // 往下拖封顶满下俯。行走时只作看上下，范围收小。
-  if (walkMode) viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0135, -0.55, 0.55);
+  if (walkMode) viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0135, -1, 1); // v48 行走上下视角也扩到±90°共180°
   else viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0135, -1, 1);
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
@@ -2758,7 +2758,7 @@ const hintEl = document.getElementById("hintHud");
 const toastEl = document.getElementById("toast");
 const regionEl = document.getElementById("regionHud");
 let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDistSmooth=17.5; // v19 HUD节流+相机距离平滑量
-let viewPitch = 0; // v36 手动视角俯仰：正=抬头爬升（封顶1=80°，不翻转），负=低头下降（封顶-1）
+let viewPitch = 0; // v48 手动视角俯仰：正=抬头爬升（封顶1=90°，不翻转），负=低头下降（封顶-1=-90°），上下共180°
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
 let camHeading = heading, prevHeadingForCam = heading; // v40 镜头朝向独立；v43 已取消向下转身
 let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
@@ -2844,7 +2844,7 @@ function groundYAt(x,z){
 }
 // v29 翻圈后把身体俯仰角折回与目标等价的最近角度，切换模式时不反转好几圈
 function normalizePitchTo(vp){
-  const target = vp * 1.396;
+  const target = vp * 1.571; // v48 上下视角共180°（±90°）
   pitch = target + Math.atan2(Math.sin(pitch-target), Math.cos(pitch-target));
 }
 function enterWalk(g, inheritSpeed){
@@ -2914,7 +2914,7 @@ function step(dt){
     if (keys["s"] || keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*3.8);
   }
   // v29 爬升分量按俯仰角 sin 走：抬头到竖直爬升最快，翻过顶后逐渐变平、倒飞时转下降
-  let climb = walkMode ? 0 : Math.sin(viewPitch*1.396) / Math.sin(1.396);
+  let climb = walkMode ? 0 : Math.sin(viewPitch*1.571); // v48 ±90°，竖直爬升/俯冲最快
 
   if (playing){
    if (walkMode){
@@ -3092,7 +3092,7 @@ function step(dt){
     // v29 水平分量按俯仰角 cos 走：越接近竖直水平越慢，翻过顶后水平方向反过来（翻圈）
     // v30 贴地时人物始终向前：水平分量随 skim 收敛回 1，低头贴地也不被
     // cos 压慢（原来满下俯贴地水平只剩约17%，像撞地减速）；离地后恢复翻圈 cos
-    let horizK = Math.cos(viewPitch*1.396);
+    let horizK = Math.cos(viewPitch*1.571); // v48 ±90°时水平分量为0
     if (viewPitch >= -1 && viewPitch <= 1) horizK += (1 - horizK) * skim;
     else horizK += (1 - horizK) * skim * 0.85;
     pos.x += Math.sin(heading) * speed * horizK * dt;
@@ -3509,7 +3509,7 @@ function step(dt){
   // pitch 用指数平滑过渡，松手后慢慢回平，不会猛地跳变。
   // v8: 前倾/后仰最大 80°（1.40 弧度）。满推上升身体几乎竖着上仰，满推下降几乎竖着下俯；
   // 半推约 40°，松手平滑回平。输入+实际升降速度一起算，拖动升降也跟随。
-  const MAX_PITCH = 1.396; // 80°（高空满推）
+  const MAX_PITCH = 1.571; // v48 90°（高空满推，上下共180°）
   // v9 贴地飞行俯仰收敛：越贴地/贴海，身体越接近水平疾驰，不再80°扎地；
   // 高空仍保留80°前倾后仰。贴地时下俯最多约10°、上仰最多约16°。
   const altNow = pos.y - (smoothGroundY!==null ? smoothGroundY : Math.max(heightAt(pos.x,pos.z),0)); // v33 俯仰收敛按平滑面算，不随小丘抖
@@ -3664,7 +3664,7 @@ function step(dt){
   sun.target.position.set(snapX, pos.y, snapZ);
   const lookAhead = THREE.MathUtils.clamp(13 - Math.max(0,speed-16)*0.04, 10, 13); // v23 注视点变化幅度也收小
   camera.lookAt(pos.x + Math.sin(camHeading)*lookAhead,
-    pos.y + 1.6 + Math.sin(pitch)*6 + (walkMode ? viewPitch*6 : Math.sin(viewPitch*1.396)*3.5), // v29 镜头俯仰按 sin 走，翻圈时视角跟着转过去不爆冲
+    pos.y + 1.6 + Math.sin(pitch)*6 + (walkMode ? Math.sin(viewPitch*1.571)*10 : Math.sin(viewPitch*1.571)*3.5), // v29 镜头俯仰按 sin 走，翻圈时视角跟着转过去不爆冲
     pos.z + Math.cos(camHeading)*lookAhead);
 
   // v8 LOD：每0.5秒查一次，远房子整组隐藏、中距离藏小细节，绘制次数大减

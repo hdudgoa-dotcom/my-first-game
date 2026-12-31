@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v63</title>
+<title>🌸 v64</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -12,20 +12,25 @@
   #game{position:fixed;inset:0}
   canvas{display:block}
   .hud{position:fixed;z-index:10;pointer-events:none;text-shadow:0 2px 8px rgba(60,30,90,.45)}
-  #treasureHud{top:calc(12px + env(safe-area-inset-top));left:14px;font-size:24px;font-weight:800;
-    background:rgba(255,255,255,.28);border-radius:999px;padding:7px 16px 8px}
+  #treasureHud{top:calc(12px + env(safe-area-inset-top));left:14px;font-size:20px;font-weight:800;
+    background:rgba(255,255,255,.28);border-radius:50%;width:82px;height:82px;padding:0;
+    display:flex;align-items:center;justify-content:center} /* v64 UI全圆形 */
   #hintHud{top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
     font-size:14px;font-weight:600;white-space:nowrap;opacity:.95}
   #regionHud{top:calc(88px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
-    font-size:13px;font-weight:700;white-space:nowrap;letter-spacing:2px;opacity:0;transition:opacity .6s;
-    background:rgba(35,55,60,.32);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 16px}
+    font-size:24px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .6s;
+    background:rgba(35,55,60,.32);border:1px solid rgba(255,255,255,.35);border-radius:50%;
+    width:56px;height:56px;padding:0;display:flex;align-items:center;justify-content:center} /* v64 圆形 */
   #regionHud.show{opacity:.96}
-  #speedHud{right:158px;bottom:calc(34px + env(safe-area-inset-bottom));text-align:right}
+  #speedHud{left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));text-align:center;
+    width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.22);
+    border:2px solid rgba(255,255,255,.45);display:flex;flex-direction:column;align-items:center;justify-content:center} /* v64 时速表中下方圆形 */
   #speedNum{font-size:38px;font-weight:800;line-height:1}
   #speedUnit{font-size:13px;font-weight:700;opacity:.9}
   #toast{top:22%;left:50%;transform:translate(-50%,-50%) scale(.9);font-size:26px;font-weight:800;
     text-align:center;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap;
-    background:rgba(255,183,213,.85);color:#6b2450;border-radius:20px;padding:14px 24px;text-shadow:none;
+    background:rgba(255,183,213,.85);color:#6b2450;border-radius:50%;width:128px;height:128px;padding:10px;
+    display:flex;align-items:center;justify-content:center;text-shadow:none; /* v64 圆形提示 */
     box-shadow:0 12px 34px rgba(120,40,90,.35)}
   #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   /* 左下虚拟摇杆 */
@@ -39,14 +44,16 @@
   #buttons{position:fixed;z-index:20;right:26px;bottom:calc(30px + env(safe-area-inset-bottom));
     display:flex;flex-direction:column;gap:20px;align-items:flex-end;pointer-events:none}
   .flyBtn{pointer-events:auto;touch-action:none;border:2px solid rgba(255,255,255,.65);color:#fff;
-    background:rgba(255,150,200,.55);border-radius:999px;
-    font-size:16px;font-weight:800;padding:14px 24px;min-width:112px;cursor:pointer;
-    text-shadow:0 1px 4px rgba(60,30,90,.4)}
+    background:rgba(255,150,200,.55);border-radius:50%;
+    font-size:27px;font-weight:800;padding:0;width:78px;height:78px;min-width:78px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    text-shadow:0 1px 4px rgba(60,30,90,.4)} /* v64 右边按钮全圆形 */
+  #dogBtn{font-size:21px;letter-spacing:-3px}
   .flyBtn:active,.flyBtn.on{background:rgba(255,110,180,.9)}
   #boostBtn{background:rgba(255,180,80,.6)}
   #boostBtn:active,#boostBtn.on{background:rgba(255,150,40,.98);transform:scale(1.10);box-shadow:0 0 26px rgba(255,170,40,.95),0 0 8px rgba(255,220,120,.9)}
   #boostBtn{transition:transform .12s,box-shadow .12s,background .12s}
-  #speedNum{transition:transform .15s,color .15s;transform-origin:right center}
+  #speedNum{transition:transform .15s,color .15s;transform-origin:center}
   /* 开始界面 */
   #startScreen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;
     justify-content:flex-start;text-align:center;padding:24px;pointer-events:none;
@@ -56,7 +63,7 @@
     text-shadow:0 2px 10px rgba(60,30,90,.6)}
   #startButton{pointer-events:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;border:none;cursor:pointer;
     font-size:34px;font-weight:800;color:#7a2458;background:linear-gradient(180deg,#fff,#ffd7ec);
-    border-radius:999px;padding:18px 58px;box-shadow:0 14px 36px rgba(120,40,90,.45)}
+    border-radius:50%;width:158px;height:158px;padding:0;box-shadow:0 14px 36px rgba(120,40,90,.45)} /* v64 圆形开始键，仅形状 */
   #startButton:active{transform:translate(-50%,-50%) scale(.96)}
   #fullscreenBtn{position:fixed;z-index:40;right:calc(26px + env(safe-area-inset-right));top:calc(68px + env(safe-area-inset-top));bottom:auto;
     pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);
@@ -81,11 +88,11 @@
   #uiPanel input[type=range]{width:104px;height:26px;accent-color:#ff8fc7}
   #uiDoneBtn{position:fixed;z-index:71;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);
     display:none;pointer-events:auto;border:2px solid rgba(255,255,255,.7);background:rgba(255,110,180,.92);
-    color:#fff;border-radius:999px;font-size:22px;padding:8px 26px;cursor:pointer}
+    color:#fff;border-radius:50%;font-size:22px;padding:0;width:58px;height:58px;cursor:pointer} /* v64 圆形 */
   body.uiEdit #uiDoneBtn{display:block}
   body.uiEdit #swingBtn{display:block!important}
   #uiPanel .pbtn{pointer-events:auto;border:2px solid rgba(255,255,255,.65);background:rgba(255,150,200,.55);
-    color:#fff;border-radius:999px;font-size:22px;padding:8px 20px;margin:6px 4px 0;cursor:pointer}
+    color:#fff;border-radius:50%;font-size:20px;padding:0;width:60px;height:60px;margin:6px 4px 0;cursor:pointer} /* v64 圆形 */
   #uiPanel .pbtn.on{background:rgba(255,110,180,.95)}
   body.uiEdit #stick,body.uiEdit .flyBtn,body.uiEdit #fullscreenBtn,body.uiEdit #dayBtn,body.uiEdit #settingsBtn{outline:3px dashed #ffd93d;outline-offset:3px}
   @media (max-height:500px){#settingsBtn{width:42px;height:42px;font-size:17px;right:calc(22px + env(safe-area-inset-right))}}
@@ -99,21 +106,21 @@
   #stick{left:calc(46px + env(safe-area-inset-left))}
   #buttons{right:calc(26px + env(safe-area-inset-right))}
   #fullscreenBtn{right:calc(26px + env(safe-area-inset-right))}
-  #speedHud{right:calc(158px + env(safe-area-inset-right))}
+  /* v64 时速表已居中 */
   @media (max-height:500px){
     #stick{width:104px;height:104px;left:calc(38px + env(safe-area-inset-left));bottom:calc(62px + env(safe-area-inset-bottom))}
     #stickKnob{width:42px;height:42px;font-size:19px}
     #buttons{bottom:calc(20px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right));gap:16px}
-    .flyBtn{font-size:15px;padding:11px 18px;min-width:96px}
-    #speedHud{right:calc(140px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
+    .flyBtn{font-size:23px;padding:0;width:66px;height:66px;min-width:66px} #dogBtn{font-size:18px}
+    #speedHud{bottom:calc(10px + env(safe-area-inset-bottom));width:82px;height:82px}
     #speedNum{font-size:28px}
     #fullscreenBtn{top:calc(60px + env(safe-area-inset-top));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
     #dayBtn{top:calc(108px + env(safe-area-inset-top));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
-    #treasureHud{font-size:18px;padding:5px 12px 6px}
+    #treasureHud{font-size:16px;width:68px;height:68px;padding:0}
     #hintHud{top:calc(50px + env(safe-area-inset-top));font-size:13px}
     #startScreen h1{font-size:36px}
     #startScreen p{font-size:14px;line-height:1.55;margin:10px 0 16px}
-    #startButton{font-size:20px;padding:13px 44px}
+    #startButton{font-size:28px;width:126px;height:126px;padding:0}
   }
 </style>
 </head>
@@ -261,7 +268,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v63 =================
+/* ================= 花海飞行 v64 =================
+   v64：UI全圆形（按钮/爱心计数/时速表/提示/开始键仅形状）；时速表挪到中下方；
+        水面波光粼粼细碎闪光；小草8500→12500（草叶减面）；花瓣/海面减面保流畅。
    v63：右边每个UI（🪑🖐️🐶🚶💨⛶☀️⚙️）可独立拖动位置、独立滑杆调大小并保存；
         治卡顿（环境动画隔帧、阴影降档、远处蝴蝶/鸟跳过）；昼夜切换预计算颜色+缓动更顺。
         不动开始按钮逻辑，UI无汉字。
@@ -1008,6 +1017,12 @@ function makeWaterMaterial(opts){
         float spec=pow(max(dot(N,H),0.0),180.0);
         float glitter=pow(fract(n0*2.7),6.0)*1.4; // v40 复用已有噪声，不再单独采样
         col+=uReflectCol*(spec*1.5+glitter*spec*2.2); // 太阳/月亮反光
+        // v64 波光粼粼：细碎光点随波纹一闪一闪（哈希格子，单次采样省帧率）
+        vec2 cell=floor(p*1.65+vec2(uTime*1.35,-uTime*0.95));
+        float tw=hash(cell);
+        float sparkle=smoothstep(0.86,0.995,tw)*pow(0.5+0.5*sin(uTime*3.2+tw*43.0),3.0);
+        float sparkle2=smoothstep(0.93,0.998,hash(cell+17.0))*pow(0.5+0.5*cos(uTime*4.1+tw*29.0),2.0);
+        col+=(uReflectCol*0.9+vec3(0.35))*(sparkle*0.85+sparkle2*0.65)*(0.35+0.65*max(dot(N,H),0.0));
         // v62 湖面倒影：夜晚月光在波纹上拉出闪烁光带，日落时是橙金倒影
         float spec2=pow(max(dot(N,H),0.0),60.0);
         col+=uReflectCol*spec2*(0.25+uNight*0.85)*(0.55+glitter);
@@ -1040,7 +1055,7 @@ function makeWaterMaterial(opts){
       }`
   });
 }
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,168,168) /* v46 海面168分段：长浪波长大、起伏照样看得见，面数减约42% */, makeWaterMaterial({alpha:0.88,surge:1.55}));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,144,144) /* v64 海面144分段保流畅，长浪起伏仍明显 */, makeWaterMaterial({alpha:0.88,surge:1.55}));
 sea.rotation.x=-Math.PI/2; sea.position.y=0; sea.renderOrder=2;
 scene.add(sea);
 // 沿真实海岸线（高度≈0 的等高线）铺一圈泡沫带
@@ -1348,8 +1363,8 @@ function scatter(count, test, maxR){
   scene.add(rStems); scene.add(rHeads); scene.add(rLeaves);
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
-  const grassPts = scatter(8500, /* v46 草7000保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
-  const bladeGeo = new THREE.ConeGeometry(0.145, 0.82, 4, 2); // v45 草地柔和：草叶更宽更短更软
+  const grassPts = scatter(12500, /* v64 增加小草8500→12500，草叶减面抵消 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
+  const bladeGeo = new THREE.ConeGeometry(0.145, 0.82, 3, 1); // v64 草叶3边1段减面，数量增加总面数仍降
   bladeGeo.translate(0, 0.37, 0);
   const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)}, uAir:{value:0} };
   window.__grassUniforms = grassUniforms;
@@ -1403,7 +1418,7 @@ function scatter(count, test, maxR){
 }
 
 // ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=20000; // v54 地面花瓣20000治掉帧（对冲像素比/阴影提高），仍铺满
+const GPETAL_N=17000; // v64 花瓣20000→17000，对冲小草增加，仍铺满
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);

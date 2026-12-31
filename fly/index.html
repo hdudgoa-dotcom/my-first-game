@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v45</title>
+<title>花海飞行 v46</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v45</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v46</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,13 +116,13 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v45 · 左右推摇杆人物会动 · 地面纹理层次 · 水面波浪</div>
+  <div class="ver">v46 · 摇杆推哪边人物朝哪边 · 摇杆不转视角 · 更流畅</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
      请横屏游玩 · 在画面上拖动转动视角，往上拖爬升（抬头有上限、不会翻转）、往下拖下降；贴地时摇杆向下可降低高度<br>
-     左摇杆左右转向 · 行走时拖动只转镜头、身体不跟随 · 向后拉摇杆后退 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
+     左摇杆左右转向 · 行走时摇杆推哪个方向人物就面朝哪个方向走（摇杆不转视角）· 拖动画面转镜头、身体不跟随 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
      电脑：拖动鼠标转视角 · A/D 转向 · W/S 抬头低头 · Shift 加速 · F 切换行走</p>
   <button id="startButton">开始飞行 🧹</button>
 </div>
@@ -130,7 +130,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v45 =================
+/* ================= 花海飞行 v46 =================
+   v46（基于 v45，不动开始按钮/开始界面结构）：
+        1) 移除左右摇杆转动视角：行走时镜头朝向不再同步人物转向，
+           摇杆只管人物，拖动画面才转镜头（身体不跟随，保留 v42）；
+        2) 行走人物面朝摇杆方向：以镜头为参照，摇杆推上/下/左/右/
+           斜向，人物就平滑转身面朝那个方向走（下拉=转身朝镜头走，
+           不再倒退）；键盘 W/A/S/D 同理；
+        3) 提高流畅度：像素比上限1.8→1.5（仍清晰不降糊）、海面/地形
+           网格减面、草8000→7000、地面花瓣32000→28000。
    v45（基于 v44，不动开始按钮/开始界面结构/UI汉字/轮盘位置）：
         1) 行走左右推摇杆人物转向的同时朝前走，不再原地只转视角；
         2) 踩水声去铁板感：去掉带共振的 bandpass，改低通粉红噪声
@@ -311,7 +319,7 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-const MAX_RATIO = Math.min(devicePixelRatio||1, 1.8); // v40 固定像素比1.8：取消动态分辨率，掉帧也不降糊
+const MAX_RATIO = Math.min(devicePixelRatio||1, 1.5); // v46 像素比上限1.5：比1.8少约三成像素治卡顿，固定不动态降档、不糊不屏闪
 renderer.setPixelRatio(MAX_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -522,7 +530,7 @@ function flowerZone(x, z){
 
 const ISLAND_R = 565; // v10 扩大地图
 {
-  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 256, 256) /* v45 地形加密，纹理层次更顺 */;
+  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 232, 232) /* v46 地形232分段：纹理层次保留、面数减约18%保流畅 */;
   geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count*3);
@@ -756,7 +764,7 @@ function makeWaterMaterial(opts){
       }`
   });
 }
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,220,220) /* v45 海面加密，波浪起伏看得见 */, makeWaterMaterial({alpha:0.88,surge:1.55}));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,168,168) /* v46 海面168分段：长浪波长大、起伏照样看得见，面数减约42% */, makeWaterMaterial({alpha:0.88,surge:1.55}));
 sea.rotation.x=-Math.PI/2; sea.position.y=0; sea.renderOrder=2;
 scene.add(sea);
 // 沿真实海岸线（高度≈0 的等高线）铺一圈泡沫带
@@ -1024,7 +1032,7 @@ function scatter(count, test, maxR){
   scene.add(petals); scene.add(centers); scene.add(stems); scene.add(fleaves);
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
-  const grassPts = scatter(8000, /* v37 草减量保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
+  const grassPts = scatter(7000, /* v46 草7000保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
   const bladeGeo = new THREE.ConeGeometry(0.145, 0.82, 4, 2); // v45 草地柔和：草叶更宽更短更软
   bladeGeo.translate(0, 0.37, 0);
   const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)}, uAir:{value:0} };
@@ -1079,7 +1087,7 @@ function scatter(count, test, maxR){
 }
 
 // ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=32000; // v40 花瓣3200簇×10片，仍铺满地面、更流畅
+const GPETAL_N=28000; // v46 地面花瓣28000片，仍铺满、更流畅
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
@@ -2664,7 +2672,7 @@ document.getElementById("soundBtn").addEventListener("click", (e)=>{
 });
 
 // ---------- 输入：摇杆 / 按钮 / 拖动 / 键盘 ----------
-const input = { turn:0, climb:0, move:0, boost:false }; // v43 move=行走前进/后退（下拉后退，不再转身）
+const input = { turn:0, climb:0, move:0, boost:false, jx:0, jy:0 }; // v46 jx/jy=摇杆原始方向（右+/上+），行走人物面朝此方向
 const keys = {};
 addEventListener("keydown", e=>{ keys[e.key.toLowerCase()] = true; });
 addEventListener("keyup",   e=>{ keys[e.key.toLowerCase()] = false; });
@@ -2681,8 +2689,9 @@ function stickMove(e){
   if (d > max){ dx *= max/d; dy *= max/d; }
   knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
   const curve = v=>{ const a=Math.abs(v); return a<0.07?0:Math.sign(v)*Math.min(0.85,Math.pow((a-0.07)/0.93,1.35)*0.85); }; // v11 灵敏度调低：死区加大、曲线更缓、满推也稳
-  input.turn = curve(dx/max);          // 左右 = 转向（死区+曲线，微调更稳）
-  input.move = curve(-dy/max); // v43 摇杆上推前进、下拉后退；飞行时下拉仍可贴地降高
+  input.turn = curve(dx/max);          // 飞行左右 = 转向（死区+曲线，微调更稳）
+  input.move = curve(-dy/max); // 飞行下拉贴地降高；行走改用下面原始方向
+  input.jx = dx/max; input.jy = -dy/max; // v46 原始方向不经单轴曲线，斜推角度不歪
   input.climb = 0;
 }
 stick.addEventListener("pointerdown", e=>{
@@ -2696,7 +2705,7 @@ function stickEnd(e){
   if (e.pointerId !== stickId) return;
   stickId = null;
   knob.style.transform = "translate(-50%,-50%)";
-  input.turn = 0; input.climb = 0; input.move = 0;
+  input.turn = 0; input.climb = 0; input.move = 0; input.jx = 0; input.jy = 0;
 }
 stick.addEventListener("pointerup", stickEnd);
 stick.addEventListener("pointercancel", stickEnd);
@@ -2855,7 +2864,7 @@ function enterWalk(g, inheritSpeed){
   walkSpeed = Math.max(0, Math.min(11, inheritSpeed || 0));
   speed = walkSpeed;
   if (pos.y > g + 1.6) pos.y = g + 1.6; // 不瞬移砸到地面，行走物理再平滑贴地
-  toast("🚶 扫把背在背上啦！摇杆上推前进、向后拉后退，拖动画面转视角", 2800);
+  toast("🚶 扫把背在背上啦！摇杆推哪个方向人物就朝哪个方向走，拖动画面转视角", 2800);
   chime([523, 659]);
 }
 function toggleMode(){
@@ -2915,25 +2924,35 @@ function step(dt){
 
   if (playing){
    if (walkMode){
-    // v43 走路模式：摇杆上推前进、向下拉后退（取消向下180°转身），
-    // 左右转向。加速键=疾跑；贴着地面走，腿脚摆动，后退时摆腿反向。
-    let move = input.move;
-    if (keys["w"] || keys["arrowup"]) move = 1;
-    if (keys["s"] || keys["arrowdown"]) move = -1;
-    // v45 方向向两边拖人物会动：左右推摇杆（或 A/D）时人物转向的
-    // 同时朝前走，不再原地站着只转视角；上推前进、下拉后退不变。
-    // 侧推满格约 0.89 前进量（摇杆曲线满推 0.85），斜推取较大者。
-    const sidePush = Math.abs(turn);
-    let walkMove = move;
-    if (walkMove >= 0) walkMove = Math.max(walkMove, sidePush > 0.08 ? Math.min(1, sidePush*1.05) : 0);
-    // 负值=后退，人物朝向不变（下拉后退时侧推不抵消后退）
-    smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13);
-    heading -= smoothTurn * 1.9 * dt;
+    // v46 走路模式：摇杆推哪个方向，人物就面朝哪个方向走（以镜头为
+    // 参照：上=远离镜头、下=朝镜头、左/右=画面左右、斜推=斜向），
+    // 摇杆不再转动视角（镜头只由拖动画面转，身体不跟随）。
+    // 键盘 W/A/S/D 同理。加速键=疾跑；贴着地面走，腿脚摆动。
+    let jx = input.jx, jy = input.jy;
+    if (keys["a"] || keys["arrowleft"])  jx = -1;
+    if (keys["d"] || keys["arrowright"]) jx = 1;
+    if (keys["w"] || keys["arrowup"])    jy = 1;
+    if (keys["s"] || keys["arrowdown"])  jy = -1;
+    const jMag = Math.hypot(jx, jy);
+    let walkMove = 0;
+    if (jMag > 0.12){
+      // 目标朝向：镜头前方=camHeading，推右=camHeading-90度，推下=+180度
+      const targetHeading = camHeading + Math.atan2(-jx, jy);
+      let hd = targetHeading - heading;
+      while (hd > Math.PI) hd -= Math.PI*2;
+      while (hd < -Math.PI) hd += Math.PI*2;
+      const maxTurn = 11 * dt; // 平滑转身：180度约0.3秒转完，不瞬移不甩
+      heading += Math.max(-maxTurn, Math.min(maxTurn, hd));
+      // 推多远走多快（死区外重新映射）；转身没对齐时先慢一点，对齐全速
+      const magK = Math.min(1, (jMag - 0.12) / 0.88);
+      walkMove = magK * (0.3 + 0.7 * Math.max(0, Math.cos(hd)));
+    }
+    smoothTurn = 0; // v46 行走不用左右转向平滑量（起飞时不残留）
     bank += (0 - bank) * Math.min(1, dt*8);
     smoothClimb += (0 - smoothClimb) * Math.min(1, dt*8);
     climbVel = 0; skim = 0; upHoldT = 0; downHoldT = 0; groundGlide = 0; groundContact = false;
     const targetWalk = walkMove * (boost ? 11 : 6);
-    // v27 落地继承的速度滑行减速（没推摇杆时慢慢停，不一下子刹住）
+    // v27 落地继承的速度滑行减速（没推摇杆时慢慢停，不一下子刹住）；v46 walkMove恒≥0，不再倒退
     const walkRate = (Math.abs(walkMove) < 0.05 && Math.abs(walkSpeed) > 6) ? 2.0 : 7;
     walkSpeed += (targetWalk - walkSpeed) * Math.min(1, dt*walkRate);
     speed = Math.abs(walkSpeed);
@@ -2950,7 +2969,7 @@ function step(dt){
     resolveCollisions(pos, 0.9, false); // 走路不爬屋顶，撞墙/树干绕开
     const gy = groundYAt(pos.x, pos.z);
     pos.y += ((gy + 0.25) - pos.y) * Math.min(1, dt*14); // 贴合地形起伏
-    walkPhase += walkSpeed * dt * 1.75; // v43 前进摆腿向前、后退摆腿反向；疾跑步频更快
+    walkPhase += walkSpeed * dt * 1.75; // v46 始终朝前走摆腿；疾跑步频更快
     // v44 踩水：脚下是浅水（海面/河面/湖面以下且不深）时，每步落脚踩水声+水滴
     {
       const stepIdx = Math.floor(walkPhase/Math.PI);
@@ -3300,7 +3319,7 @@ function step(dt){
     } else if (nearestT){
       // 箭头方向与移动方向一致：↑=正前方，摇杆往箭头那边推就对了
       const bearing = Math.atan2(nearestT.position.x-pos.x, nearestT.position.z-pos.z);
-      let rel = bearing - heading;
+      let rel = bearing - (walkMode ? camHeading : heading); // v46 行走箭头按镜头方向，摇杆往箭头那边推就对了
       while (rel > Math.PI) rel -= Math.PI*2;
       while (rel < -Math.PI) rel += Math.PI*2;
       const arrows = ["↑","↗","→","↘","↓","↙","←","↖"];
@@ -3603,16 +3622,12 @@ function step(dt){
     : THREE.MathUtils.clamp(17.5 - Math.max(0,speed-16)*0.07 - boostLevel*0.5, 14.5, 17.5);
   camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*3.2);
   const camDist = camDistSmooth;
-  // v40 镜头朝向独立于人物朝向；v42 行走拖动只转镜头身体不跟随。
-  // v43 已取消向下转身：行走左右转向时镜头同步增量，拖动改 camHeading。
+  // v46 镜头朝向独立于人物朝向：行走时摇杆只转人物、绝不带动镜头
+  // （移除左右摇杆转动视角的bug）；拖动画面才转镜头、身体不跟随。
+  // 飞行时镜头平滑回到人物身后。
   {
-    let hd = heading - prevHeadingForCam;
-    while (hd > Math.PI) hd -= Math.PI*2;
-    while (hd < -Math.PI) hd += Math.PI*2;
     prevHeadingForCam = heading;
-    if (walkMode){
-      camHeading += hd; // 行走左右转向时镜头同步；拖动转镜头不改人物朝向
-    } else {
+    if (!walkMode){
       let cd = heading - camHeading;
       while (cd > Math.PI) cd -= Math.PI*2;
       while (cd < -Math.PI) cd += Math.PI*2;

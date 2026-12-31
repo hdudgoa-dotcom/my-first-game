@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v12</title>
+<title>花海飞行 v13</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -59,9 +59,11 @@
     font-size:24px;font-weight:800;color:#7a2458;background:linear-gradient(180deg,#fff,#ffd7ec);
     border-radius:999px;padding:18px 58px;box-shadow:0 14px 36px rgba(120,40,90,.45)}
   #startButton:active{transform:scale(.96)}
-  #soundBtn{position:fixed;z-index:40;right:14px;bottom:calc(196px + env(safe-area-inset-bottom));
+  #soundBtn,#fullscreenBtn{position:fixed;z-index:40;right:14px;bottom:calc(196px + env(safe-area-inset-bottom));
     pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);
     color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;}
+  #fullscreenBtn{bottom:calc(252px + env(safe-area-inset-bottom));font-weight:800}
+  #fullscreenBtn:active{background:rgba(255,255,255,.55)}
   .hidden{display:none!important}
   /* 横屏提示：竖屏时显示，不挡点击 */
   #rotateTip{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
@@ -71,7 +73,7 @@
   /* 横屏矮屏：控件缩小不遮画面，避开刘海安全区 */
   #stick{left:calc(34px + env(safe-area-inset-left))}
   #buttons{right:calc(16px + env(safe-area-inset-right))}
-  #soundBtn{right:calc(14px + env(safe-area-inset-right))}
+  #soundBtn,#fullscreenBtn{right:calc(14px + env(safe-area-inset-right))}
   #speedHud{right:calc(16px + env(safe-area-inset-right))}
   @media (max-height:500px){
     #stick{width:104px;height:104px;bottom:calc(52px + env(safe-area-inset-bottom))}
@@ -81,6 +83,7 @@
     #speedHud{bottom:calc(158px + env(safe-area-inset-bottom))}
     #speedNum{font-size:28px}
     #soundBtn{bottom:calc(150px + env(safe-area-inset-bottom));width:40px;height:40px;font-size:17px}
+    #fullscreenBtn{bottom:calc(198px + env(safe-area-inset-bottom));width:40px;height:40px;font-size:17px}
     #treasureHud{font-size:18px;padding:5px 12px 6px}
     #titleHud{font-size:13px;padding:6px 11px}
     #hintHud{top:calc(50px + env(safe-area-inset-top));font-size:13px}
@@ -95,7 +98,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v12</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v13</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -108,10 +111,11 @@
   <button class="flyBtn" id="boostBtn">💨 加速</button>
 </div>
 <button id="soundBtn" title="音效开关">🔊</button>
+<button id="fullscreenBtn" title="全屏开关" aria-label="全屏开关">⛶</button>
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v12 · 哗啦哗啦浪花声 · 草地铺满樱花瓣</div>
+  <div class="ver">v13 · 水面涌浪 · 全屏按钮</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -124,7 +128,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v12 =================
+/* ================= 花海飞行 v13 =================
+   v13：水面涌动的波浪感（多方向涌浪起伏、浪峰翻白、波光随浪移动）、局内全屏按钮（点按切换、横屏锁定）。
    v12：贴水飞行声音改哗啦哗啦浪花拍打声（一波波涌起退下、随速度变急）、
         草原地面成片铺满半透明樱花瓣，贴地飞过被气流吹开卷起。
    v11：移动灵敏度调低更稳、沙沙声只在贴地草地响、模型加细节、
@@ -414,12 +419,12 @@ const wakeUniforms = {
   uWake:{value:0}
 };
 function makeWaterMaterial(opts){
-  const o = Object.assign({ shallow:0x7fd4d8, deep:0x146b96, alpha:0.82, flow:0, edgeFoam:0 }, opts||{});
+  const o = Object.assign({ shallow:0x7fd4d8, deep:0x146b96, alpha:0.82, flow:0, edgeFoam:0, surge:1 }, opts||{});
   const uniforms = {
     uTime:{value:0},
     uShallow:{value:new THREE.Color(o.shallow)},
     uDeep:{value:new THREE.Color(o.deep)},
-    uAlpha:{value:o.alpha}, uFlow:{value:o.flow}, uEdgeFoam:{value:o.edgeFoam},
+    uAlpha:{value:o.alpha}, uFlow:{value:o.flow}, uEdgeFoam:{value:o.edgeFoam}, uSurge:{value:o.surge},
     uSunDir:{value:new THREE.Vector3(0.55,0.72,0.30).normalize()},
     uWakePlayer:wakeUniforms.uWakePlayer,
     uWakeHeading:wakeUniforms.uWakeHeading,
@@ -429,13 +434,24 @@ function makeWaterMaterial(opts){
   return new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
-      uniform float uTime; uniform vec3 uWakePlayer; uniform vec2 uWakeHeading; uniform float uWake;
-      varying vec3 vW; varying vec2 vUv; varying float vGroove; varying float vWakeFoam;
+      uniform float uTime; uniform float uSurge; uniform vec3 uWakePlayer; uniform vec2 uWakeHeading; uniform float uWake;
+      varying vec3 vW; varying vec2 vUv; varying float vGroove; varying float vWakeFoam; varying float vCrest;
       void main(){
         vUv=uv;
         vec4 wp=modelMatrix*vec4(position,1.0);
-        float w=sin(wp.x*0.11+uTime*1.5)*0.16+cos(wp.z*0.13-uTime*1.2)*0.14
-               +sin((wp.x+wp.z)*0.045+uTime*0.7)*0.20;
+        // v13 涌浪：三组不同方向/波长/速度的长浪叠加，浪峰尖、浪谷缓，
+        // 并带水平推移，水面像一波波涌过来而不是原地抖
+        float p1=wp.x*0.052+wp.z*0.031-uTime*1.05;
+        float p2=-wp.x*0.027+wp.z*0.068-uTime*0.78;
+        float p3=(wp.x-wp.z)*0.115-uTime*1.65;
+        float s1=sin(p1), s2=sin(p2), s3=sin(p3);
+        float sharp1=sign(s1)*pow(abs(s1),0.72);
+        float sharp2=sign(s2)*pow(abs(s2),0.80);
+        float w=(sharp1*0.62+sharp2*0.42+s3*0.16
+               +sin(wp.x*0.11+uTime*1.5)*0.10+cos(wp.z*0.13-uTime*1.2)*0.09)*uSurge;
+        wp.x+=(cos(p1)*0.34+cos(p2)*-0.14)*uSurge;
+        wp.z+=(cos(p1)*0.20+cos(p2)*0.30)*uSurge;
+        vCrest=clamp((sharp1*0.65+sharp2*0.45+s3*0.18)*uSurge,-1.0,1.25);
         // 沟壑：玩家身后一道被撕开的沟，越往后越宽越浅；沟两侧隆起浪脊
         vec2 rel=wp.xz-uWakePlayer.xz;
         float behind=-dot(rel,uWakeHeading);
@@ -450,9 +466,9 @@ function makeWaterMaterial(opts){
         gl_Position=projectionMatrix*viewMatrix*wp;
       }`,
     fragmentShader:`
-      uniform float uTime,uAlpha,uFlow,uEdgeFoam;
+      uniform float uTime,uAlpha,uFlow,uEdgeFoam,uSurge;
       uniform vec3 uShallow,uDeep,uSunDir;
-      varying vec3 vW; varying vec2 vUv; varying float vGroove; varying float vWakeFoam;
+      varying vec3 vW; varying vec2 vUv; varying float vGroove; varying float vWakeFoam; varying float vCrest;
       float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -469,7 +485,10 @@ function makeWaterMaterial(opts){
         float n0=noise(p*0.16+flow)+0.6*noise(p*0.42-flow*1.4)+0.3*noise(p*1.1+flow*2.0);
         float nx=noise((p+vec2(e,0.0))*0.16+flow)+0.6*noise((p+vec2(e,0.0))*0.42-flow*1.4);
         float nz=noise((p+vec2(0.0,e))*0.16+flow)+0.6*noise((p+vec2(0.0,e))*0.42-flow*1.4);
-        vec3 N=normalize(vec3((n0-nx)*1.15,1.0,(n0-nz)*1.15));
+        // 涌浪坡面参与法线：迎浪面更亮、背浪面更暗，浪的体积感出来
+        float swellSlope=cos(p.x*0.052+p.y*0.031-uTime*1.05)*0.55
+                        +cos(-p.x*0.027+p.y*0.068-uTime*0.78)*0.38;
+        vec3 N=normalize(vec3((n0-nx)*1.35+swellSlope*0.34*uSurge,1.0,(n0-nz)*1.35+swellSlope*0.22*uSurge));
         vec3 V=normalize(cameraPosition-vW);
         float fres=pow(1.0-max(dot(N,V),0.0),3.0);
         col=mix(col,vec3(0.78,0.90,0.97),fres*0.55);          // 天空反射
@@ -478,6 +497,8 @@ function makeWaterMaterial(opts){
         float glitter=pow(noise(p*1.7+flow*3.0),6.0)*1.4;
         col+=vec3(1.0,0.86,0.62)*(spec*1.5+glitter*spec*2.2); // 太阳反光
         col+=vec3(0.05,0.08,0.08)*n0;                          // 波浪层次
+        col*=1.0+vCrest*0.10;                                  // 浪峰提亮、浪谷压暗
+        col=mix(col,uShallow*1.12,smoothstep(0.55,1.05,vCrest)*0.28*uSurge); // 浪峰透光青绿
         // 岸边泡沫：海边按半径噪声带，河湖按 uv 边缘
         float foam=0.0;
         if(uEdgeFoam>0.5){
@@ -488,18 +509,22 @@ function makeWaterMaterial(opts){
           foam=smoothstep(0.72,0.98,band)*smoothstep(515.0,395.0,r)*smoothstep(285.0,365.0,r);
         }
         col=mix(col,vec3(1.0),clamp(foam,0.0,1.0)*0.75);
+        // v13 浪峰翻白：只有浪尖带破碎泡沫，随涌浪一起移动
+        float crestFoam=smoothstep(0.72,1.08,vCrest)
+          *(0.35+0.65*noise(p*0.55+vec2(uTime*0.9,-uTime*0.7)))*uSurge;
+        col=mix(col,vec3(1.0),clamp(crestFoam,0.0,1.0)*0.55);
         // v9 沟壑：沟底更深更暗，沟沿翻白浪花（带噪声破碎感）
         col=mix(col,uDeep*0.55,clamp(vGroove,0.0,1.0)*0.75);
         float wakeFoam=vWakeFoam*(0.55+0.65*noise(p*1.35+vec2(uTime*2.6,-uTime*1.9)));
         col=mix(col,vec3(1.0),clamp(wakeFoam,0.0,1.0)*0.9);
-        float alpha=uAlpha*(0.62+0.38*depth)+fres*0.18+foam*0.25+clamp(vWakeFoam,0.0,1.0)*0.3;
+        float alpha=uAlpha*(0.62+0.38*depth)+fres*0.18+foam*0.25+crestFoam*0.18+clamp(vWakeFoam,0.0,1.0)*0.3;
         float dist=length(cameraPosition-vW);
         col=mix(col,vec3(0.84,0.91,0.93),smoothstep(300.0,1150.0,dist)*0.75); // 雾
         gl_FragColor=vec4(col,clamp(alpha,0.0,0.96));
       }`
   });
 }
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,96,96), makeWaterMaterial({alpha:0.88}));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,168,168), makeWaterMaterial({alpha:0.88}));
 sea.rotation.x=-Math.PI/2; sea.position.y=0; sea.renderOrder=2;
 scene.add(sea);
 // 沿真实海岸线（高度≈0 的等高线）铺一圈泡沫带
@@ -540,13 +565,13 @@ function riverRibbon(){
   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(verts),3));
   g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(uvs),2));
   g.setIndex(idx);
-  const m=new THREE.Mesh(g,makeWaterMaterial({shallow:0x8fe0dc,deep:0x1d7fa8,alpha:0.84,flow:1,edgeFoam:1}));
+  const m=new THREE.Mesh(g,makeWaterMaterial({shallow:0x8fe0dc,deep:0x1d7fa8,alpha:0.84,flow:1,edgeFoam:1,surge:0.32}));
   m.renderOrder=3; scene.add(m); return m;
 }
 riverRibbon();
 {
   const eastLake=new THREE.Mesh(new THREE.CircleGeometry(1,48),
-    makeWaterMaterial({shallow:0x93e2da,deep:0x2079a4,alpha:0.85,edgeFoam:1}));
+    makeWaterMaterial({shallow:0x93e2da,deep:0x2079a4,alpha:0.85,edgeFoam:1,surge:0.5}));
   eastLake.rotation.x=-Math.PI/2;
   eastLake.scale.set(EAST_LAKE.rx,EAST_LAKE.rz,1);
   eastLake.position.set(EAST_LAKE.x,EAST_LAKE.level,EAST_LAKE.z);
@@ -570,7 +595,7 @@ const waterfallParts = [];
   waterfallParts.push(fall);
   // 山脚小湖
   const lake = new THREE.Mesh(new THREE.CircleGeometry(21, 40),
-    makeWaterMaterial({shallow:0x9fe6e2,deep:0x1d7fa8,alpha:0.86,edgeFoam:1}));
+    makeWaterMaterial({shallow:0x9fe6e2,deep:0x1d7fa8,alpha:0.86,edgeFoam:1,surge:0.45}));
   lake.rotation.x = -Math.PI/2;
   lake.position.set(bottom.x, RIVER[0][2], bottom.z);
   lake.renderOrder = 3;
@@ -1855,14 +1880,48 @@ function toast(msg, ms){
   toastTimer = setTimeout(()=>toastEl.classList.remove("show"), ms || 2400);
 }
 
-document.getElementById("startButton").addEventListener("click", ()=>{
-  // 横屏：尝试全屏并锁定横屏（不支持的浏览器自动忽略，竖屏有提示）
+// v13 全屏按钮：局内随时点按切换全屏，进入时锁定横屏
+const fullscreenBtn = document.getElementById("fullscreenBtn");
+function isFullscreen(){ return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function lockLandscape(){
   try{
-    const el = document.documentElement;
-    const fs = el.requestFullscreen ? el.requestFullscreen() : null;
-    if (fs && fs.then) fs.then(()=>{ try{ screen.orientation.lock("landscape"); }catch(e){} }).catch(()=>{});
-    else if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(()=>{});
+    if (screen.orientation && screen.orientation.lock){
+      const r = screen.orientation.lock("landscape");
+      if (r && r.catch) r.catch(()=>{});
+    }
   }catch(e){}
+}
+function enterFullscreen(){
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req){ toast("当前浏览器不支持网页全屏，可添加到主屏幕再打开", 2800); return; }
+  try{
+    const r = req.call(el);
+    if (r && r.then) r.then(lockLandscape).catch(()=>toast("全屏没打开成功，再点一次试试", 2200));
+    else setTimeout(lockLandscape, 60);
+  }catch(e){ toast("全屏没打开成功，再点一次试试", 2200); }
+}
+function exitFullscreen(){
+  try{
+    const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    if (r && r.catch) r.catch(()=>{});
+  }catch(e){}
+  try{ if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+}
+function syncFullscreenBtn(){
+  fullscreenBtn.textContent = isFullscreen() ? "🗗" : "⛶";
+  fullscreenBtn.title = isFullscreen() ? "退出全屏" : "全屏开关";
+  setTimeout(()=>dispatchEvent(new Event("resize")), 80);
+}
+fullscreenBtn.addEventListener("click", e=>{
+  e.preventDefault(); e.stopPropagation();
+  if (isFullscreen()) exitFullscreen(); else enterFullscreen();
+});
+document.addEventListener("fullscreenchange", syncFullscreenBtn);
+document.addEventListener("webkitfullscreenchange", syncFullscreenBtn);
+
+document.getElementById("startButton").addEventListener("click", ()=>{
+  enterFullscreen(); // 横屏：尝试全屏并锁定横屏（不支持的浏览器自动忽略，竖屏有提示）
   initAudio();
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   document.getElementById("startScreen").classList.add("hidden");

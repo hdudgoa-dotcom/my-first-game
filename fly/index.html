@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v21</title>
+<title>花海飞行 v22</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v21</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v22</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -117,7 +117,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v20 · 花瓣更多更鲜艳 · 下降冲刺 · 上升先快后慢</div>
+  <div class="ver">v22 · 加速最高200km/h · 上升继承速度 · 下降停滞转换 · 花瓣柔和</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v21 =================
+/* ================= 花海飞行 v22 =================
+   v22：加速最高200千米/时（总速度硬上限，贴地/俯冲也不超）；
+        上升继承当前飞行速度并由慢到快（飞得越快爬升上限越高，按住逐渐加快）；
+        下降先在空中短暂停滞转换（约0.45秒速度归零），再由慢到最快冲刺；
+        花瓣降低饱和度（地面/尾流樱花改柔和浅粉，不再艳粉）。
    v21：树木树叶多层层次（主冠+副冠+高光叶簇+深色下层，松树三层+雪顶）；
         树叶可被穿透（只留树干细碰撞，飞进树冠直接穿过不撞停）；
         治卡顿（像素比上限1.4→1.25、阴影1024→768、动态分辨率更快降档保帧率、
@@ -884,9 +888,9 @@ let groundPetals=null;
   shape.bezierCurveTo(-0.48,0.28,-0.46,-0.35,0,-0.62);
   const geo=new THREE.ShapeGeometry(shape,6); geo.rotateX(-Math.PI/2);
   groundPetals=new THREE.InstancedMesh(geo,
-    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.58,depthWrite:false}),GPETAL_N); // v20 半透明保留、略提不透明度让鲜艳色显出来
+    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.52,depthWrite:false}),GPETAL_N); // v22 花瓣降低饱和度，半透明柔和浅粉
   groundPetals.frustumCulled=false;
-  const cols=[0xff2e88,0xff5da2,0xff8fc7,0xe84393,0xff1493,0xff7ab8,0xd63384].map(c=>new THREE.Color(c)); // v20 地面樱花瓣高饱和鲜艳粉
+  const cols=[0xf0a8c0,0xeeb4c9,0xf5c8d8,0xe5a0b8,0xf2bccc,0xeab0c4,0xdf9db2].map(c=>new THREE.Color(c)); // v22 地面樱花瓣降低饱和度：柔和浅粉
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   for(let i=0;i<GPETAL_N;i++){
     const t=pts[Math.floor(i/10)%Math.max(1,pts.length)]||{x:0,z:0,h:8};
@@ -1883,24 +1887,24 @@ const sakuraTex=(()=>{
   const c=document.createElement('canvas'); c.width=c.height=64;
   const g=c.getContext('2d');
   const grad=g.createRadialGradient(32,42,4,32,32,30);
-  grad.addColorStop(0,'rgba(255,214,232,0.98)'); // v20 尾流樱花更鲜艳
-  grad.addColorStop(0.55,'rgba(255,92,168,0.92)');
-  grad.addColorStop(1,'rgba(255,20,147,0.72)');
+  grad.addColorStop(0,'rgba(255,232,240,0.96)'); // v22 尾流樱花降低饱和度：柔和浅粉
+  grad.addColorStop(0.55,'rgba(240,175,200,0.88)');
+  grad.addColorStop(1,'rgba(229,160,184,0.68)');
   g.fillStyle=grad; g.beginPath();
   g.moveTo(32,58);
   g.bezierCurveTo(54,44,54,16,40,6); g.lineTo(32,16); g.lineTo(24,6);
   g.bezierCurveTo(10,16,10,44,32,58); g.fill();
-  g.strokeStyle='rgba(214,51,132,0.75)'; g.lineWidth=2;
+  g.strokeStyle='rgba(205,145,168,0.65)'; g.lineWidth=2;
   g.beginPath(); g.moveTo(32,56); g.quadraticCurveTo(30,34,32,18); g.stroke();
   const t=new THREE.CanvasTexture(c); return t;
 })();
 const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
-  size:0.9, map:sakuraTex, vertexColors:true, transparent:true, opacity:0.5, // v20 尾流樱花更鲜艳，仍半透明不遮眼
+  size:0.9, map:sakuraTex, vertexColors:true, transparent:true, opacity:0.44, // v22 尾流樱花柔和低饱和，半透明不遮眼
   depthWrite:false, sizeAttenuation:true, alphaTest:0.02
 }));
 trail.frustumCulled = false;
 scene.add(trail);
-const petalCols = [0xff2e88,0xff5da2,0xff8fc7,0xe84393,0xff1493].map(c=>new THREE.Color(c)); // v20 尾流花瓣高饱和鲜艳
+const petalCols = [0xf0a8c0,0xeeb4c9,0xf5c8d8,0xe5a0b8,0xf2bccc].map(c=>new THREE.Color(c)); // v22 尾流花瓣降低饱和度
 function spawnPetal(x,y,z, spread, up, vx, vz){
   const i = trailHead; trailHead = (trailHead+1)%TRAIL_N;
   trailPos[i*3]=x+(Math.random()-0.5)*spread;
@@ -2300,13 +2304,16 @@ function step(dt){
   if (playing){
     // 输入平滑：不抖、跟手
     smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13); // v11 输入平滑更稳
-    // v20 上升由快到慢、下降由慢到快冲刺：
-    // 上升输入立刻跟上（身体马上上仰、速度爆发），下降输入慢慢爬升（俯冲感渐强）。
+    // v22 上升继承当前速度由慢到快；下降先停滞转换再由慢到最快：
+    // 上升输入平滑渐强（身体慢慢上仰），下降前约0.45秒输入几乎不动（空中停滞），
+    // 停滞过后下俯输入才逐渐爬满。
     const rawClimb = climb;
     if (rawClimb > 0.08){ upHoldT += dt; downHoldT = 0; }
     else if (rawClimb < -0.08){ downHoldT += dt; upHoldT = 0; }
     else { upHoldT = 0; downHoldT = 0; }
-    const climbRampRate = rawClimb > 0.08 ? 6.5 : (rawClimb < -0.08 ? 1.35 : 4.8);
+    const DOWN_STALL = 0.45; // v22 下降停滞转换时长（秒）
+    const climbRampRate = rawClimb > 0.08 ? 2.4
+      : (rawClimb < -0.08 ? (downHoldT < DOWN_STALL ? 0.55 : 2.1) : 4.8);
     smoothClimb += (climb - smoothClimb) * Math.min(1, dt*climbRampRate);
     turn = smoothTurn; climb = smoothClimb;
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
@@ -2316,26 +2323,38 @@ function step(dt){
     const altBefore = pos.y - Math.max(heightAt(pos.x,pos.z),0);
     const skimTarget = altBefore < 7.5 ? Math.min(1,(7.5-altBefore)/5) : 0;
     skim += (skimTarget-skim)*Math.min(1,dt*4.5);
-    // v17 速度：巡航 18，加速 68（巡航近4倍），贴地疾驰再 +16/+22，贴地+加速约90（巡航5倍）
-    // 按下加速瞬间猛提速（响应 3.8→6.5，约0.35秒窜到大半），松开较慢回落，推背感明显
-    const diveBoost = Math.max(0, -climbVel - 14) * 0.45; // v20 下降冲刺带前冲，越俯冲飞得越快
-    const targetSpeed = (boost ? 68 : 18) + skim*(boost?22:16) - climb*3 + diveBoost;
+    // v22 加速最高200千米/时：显示 speed*3.6 km/h，所以总速度硬上限 200/3.6≈55.6。
+    // 巡航18（约65km/h），加速52（约187km/h），贴地+加速正好冲到200km/h封顶；
+    // 贴地疾驰、下降冲刺前冲都算在内，任何情况不超200。
+    const MAX_SPEED = 200 / 3.6;
+    const diveBoost = Math.max(0, -climbVel - 14) * 0.45; // 下降冲刺带前冲，越俯冲飞得越快（仍受200封顶）
+    const targetSpeed = Math.min(MAX_SPEED,
+      (boost ? 52 : 18) + skim*(boost?3.56:12) - climb*3 + diveBoost);
     speed += (targetSpeed - speed) * Math.min(1, dt*(boost?6.5:((skim>0.3)?3.8:2.0)));
+    if (speed > MAX_SPEED) speed = MAX_SPEED; // 硬上限：显示最高200km/h
     boostLevel += ((boost?1:0) - boostLevel) * Math.min(1, dt*(boost?7:3.2));
-    // v20 升降速度曲线：
-    // 上升由快到慢——起步爆发约20，约1秒回落到约12，之后约8.5稳升；
-    // 下降由慢到快冲刺——起步约6，按住约2.2秒平滑加速到约27俯冲；
-    // 松手逐渐减速回平。
+    // v22 升降速度曲线：
+    // 上升继承当前速度由慢到快——爬升上限随当前飞行速度走（巡航约10.5、
+    // 200km/h时约20），按住后约1.8秒从约35%逐渐加速到满，飞得越快升得越快；
+    // 下降先停滞转换——按住前约0.45秒升降速度先归零、空中短暂停滞，
+    // 之后由慢到最快：约2秒从约2加速到约27俯冲冲刺。松手逐渐减速回平。
     let targetClimb = 0;
     if (rawClimb > 0.08){
-      targetClimb = rawClimb * (8.5 + 11.5 * Math.exp(-upHoldT * 1.15));
+      const speedK = Math.min(1, speed / MAX_SPEED);       // 继承当前速度
+      const climbCap = 6 + 14 * speedK;                    // 巡航约10.5 / 满速20
+      const uk = Math.min(1, upHoldT / 1.8), uease = uk*uk*(3-2*uk);
+      targetClimb = rawClimb * climbCap * (0.35 + 0.65 * uease); // 由慢到快
     } else if (rawClimb < -0.08){
-      const dk = Math.min(1, downHoldT / 2.2), dease = dk*dk*(3-2*dk);
-      targetClimb = rawClimb * (6 + 21 * dease);
+      if (downHoldT < DOWN_STALL){
+        targetClimb = 0; // 停滞转换：先停住，再开始下降
+      } else {
+        const dk = Math.min(1, (downHoldT - DOWN_STALL) / 2.0), dease = dk*dk*(3-2*dk);
+        targetClimb = rawClimb * (2 + 25 * dease); // 由慢到最快约27
+      }
     }
-    const climbVelRate = targetClimb > climbVel
-      ? (rawClimb > 0.08 ? 7.0 : 5.0)   // 上升爆发跟得快；松手/反向回落中等
-      : (rawClimb < -0.08 ? 3.4 : 5.0); // 下降冲刺渐进加速，不一按就窜到底
+    const climbVelRate = rawClimb < -0.08
+      ? (downHoldT < DOWN_STALL ? 6.5 : 3.2)  // 停滞时快速归零；冲刺时渐进加速
+      : (rawClimb > 0.08 ? 2.8 : 5.0);       // 上升渐进跟随；松手回落中等
     climbVel += (targetClimb - climbVel) * Math.min(1, dt*climbVelRate);
 
     pos.x += Math.sin(heading) * speed * dt;
@@ -2514,9 +2533,9 @@ function step(dt){
       const vert = dyStar > 8 ? " · 在上面⬆" : (dyStar < -8 ? " · 在下面⬇" : "");
       hintEl.textContent = `⭐ ${arrow} 最近的星星还有 ${Math.round(nearest)} 米${vert}`;
     }
-    const spdTxt=Math.round(speed * 3.6);
+    const spdTxt=Math.min(200, Math.round(speed * 3.6)); // v22 显示最高200km/h
     if(speedEl.textContent!=spdTxt) speedEl.textContent = spdTxt;
-    speedEl.style.color = speed>45 ? "#ffd94d" : (speed>28 ? "#ffb3d9" : "#fff");
+    speedEl.style.color = speed>42 ? "#ffd94d" : (speed>28 ? "#ffb3d9" : "#fff"); // v22 接近200km/h时变黄
     speedEl.style.transform = "scale(" + (1 + boostLevel*0.38).toFixed(3) + ")"; // v17 加速时速度数字放大
     } // v19 HUD节流结束
     if (windGain && soundOn){
@@ -2638,10 +2657,9 @@ function step(dt){
   }
 
   // 相机跟随（平滑，不晕）
-  // v19 速度越快摄像机越近：慢速约20（看全景）、巡航18约20、加速68约13、
-  // 贴地疾驰90约10，人物越飞越大越贴脸；距离平滑过渡不跳变。
+  // v19 速度越快摄像机越近；v22 最高200km/h（约55.6）时约10，人物贴脸。
   const camDistTarget = playing
-    ? THREE.MathUtils.clamp(20 - Math.max(0,speed-16)*0.135 - boostLevel*1.2, 9.5, 20)
+    ? THREE.MathUtils.clamp(20 - Math.max(0,speed-16)*0.22 - boostLevel*1.2, 9.5, 20)
     : 24;
   camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*2.6);
   const camDist = camDistSmooth;

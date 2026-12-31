@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v31</title>
+<title>花海飞行 v32</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v31</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v32</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v31 · 收扫把背在背上 · 衣服更贴身 · 腰间飘带</div>
+  <div class="ver">v32 · 画质流畅双升 · 贴地速度回原设定 · 走路细节</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v31 =================
+/* ================= 花海飞行 v32 =================
+   v32：提高画质（像素比上限1.35/阴影1024收窄范围更锐/各向异性8/曝光微调，
+        动态分辨率保底流畅）；贴地飞行人物始终面朝前保持（俯仰收敛水平）；
+        取消贴地会一直加速——去掉v30滑行动量保持与俯冲撞地转速，贴地速度
+        回到原设定（巡航18+贴地12、加速52+贴地约3.56，200封顶，正常减速）；
+        提高流畅度（相机向量复用、动态分辨率更快降档、阴影范围收窄）；
+        增加走路细节（脚跟脚尖滚动、肘部弯曲、肩髋反向扭转、头部帽子双马尾
+        随步伐滞后摆动、落地尘土小花瓣）。
    v31：收扫把时把扫把背在背上——行走时扫帚斜背在后背（枝条/绑绳/铃铛
         全部跟随扫帚同组，不再消失或悬空），飞行↔行走平滑过渡并随步伐
         轻晃，胸前加斜背带固定；衣服更贴合身体——裙身行走收窄更多贴腿、
@@ -230,14 +237,14 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.15)); // v23 上限再收一档治卡顿
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35)); // v32 画质：像素比上限1.35，掉帧由动态分辨率降档保流畅
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // v8: 软阴影太贵，换普通阴影保帧率
 renderer.shadowMap.autoUpdate = true; // v19 阴影每帧更新：隔帧刷新会让影子一跳一跳（顿闪感）
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.13;
+renderer.toneMappingExposure = 1.16; // v32 曝光微提，画面更通透
 renderer.physicallyCorrectLights = false;
 document.getElementById("game").appendChild(renderer.domElement);
 
@@ -251,9 +258,9 @@ camera.position.set(0, 30, 60);
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
-sun.shadow.mapSize.set(640, 640); // v23 阴影再降档保帧率
-sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
-sun.shadow.camera.top = 95;  sun.shadow.camera.bottom = -95;
+sun.shadow.mapSize.set(1024, 1024); // v32 阴影1024更锐，范围收窄抵消开销
+sun.shadow.camera.left = -78; sun.shadow.camera.right = 78;
+sun.shadow.camera.top = 78;  sun.shadow.camera.bottom = -78; // v32 阴影范围收窄，近处影子更清晰
 sun.shadow.camera.far = 800;
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.6;
@@ -514,7 +521,7 @@ const ISLAND_R = 565; // v10 扩大地图
     dg.fillRect(Math.random()*256,Math.random()*256,3,2); }
   const detailTex=new THREE.CanvasTexture(detailC);
   detailTex.wrapS=detailTex.wrapT=THREE.RepeatWrapping; detailTex.repeat.set(118,118);
-  detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=4;
+  detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors:true, map:detailTex,
     bumpMap:detailTex, bumpScale:0.35, roughness:0.96, metalness:0 }));
   ground.receiveShadow = true;
@@ -1046,7 +1053,7 @@ function canvasTexture(draw, rx, ry){
   draw(c.getContext('2d'));
   const t=new THREE.CanvasTexture(c);
   t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rx||2,ry||2);
-  t.encoding=THREE.sRGBEncoding; t.anisotropy=4;
+  t.encoding=THREE.sRGBEncoding; t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   return t;
 }
 const wallTex = canvasTexture(g=>{
@@ -1782,6 +1789,7 @@ let scarf;
 let dressGroup, scarfGroup, satchelGroup, torsoMesh, beltMesh; // v29 衣服枢轴组：行走贴身跟随带动
 const ribbonChains = []; let broomStrap = null; // v31 腰间飘带分段链 + 背扫把斜背带
 let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], flightOnlyParts = []; // v26 行走关节枢轴（肩/髋/膝）+飞行专属小件
+let headParts = null; const twinTails = []; // v32 头部组（脸/头发/帽子）+双马尾，走路随步伐滞后摆动
 {
   const skin = new THREE.MeshStandardMaterial({ color:0xf2c9a4, roughness:0.65 });
   const dressMat = new THREE.MeshStandardMaterial({ color:0x6d55b8, roughness:0.85 });
@@ -1823,29 +1831,30 @@ let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], fligh
   head.position.set(0, 2.32, -0.32);
   head.castShadow = true;
   rider.add(head);
+  headParts = new THREE.Group(); rider.add(headParts); // v32 头部组
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10),
     new THREE.MeshLambertMaterial({ color:0x8a4a2b }));
   hair.position.set(0, 2.38, -0.16);
   hair.scale.set(1, 1.05, 1);
-  rider.add(hair);
+  headParts.add(hair); // v32
   const face = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), skin);
   face.position.set(0, 2.3, -0.42);
-  rider.add(face);
+  headParts.add(face); // v32
   // 女巫帽：帽檐 + 尖顶（稍微歪一点更可爱）
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.09, 16), hatMat);
   brim.position.set(0, 2.72, -0.3);
   brim.rotation.x = 0.18;
-  rider.add(brim);
+  headParts.add(brim); // v32
   const hatTop = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.35, 14), hatMat);
   hatTop.position.set(0.08, 3.35, -0.18);
   hatTop.rotation.z = -0.22;
   hatTop.rotation.x = 0.15;
-  rider.add(hatTop);
+  headParts.add(hatTop); // v32
   const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.1, 8, 16),
     new THREE.MeshLambertMaterial({ color:0xff8fc7 }));
   hatBand.position.set(0.02, 2.82, -0.26);
   hatBand.rotation.x = Math.PI/2 + 0.15;
-  rider.add(hatBand);
+  headParts.add(hatBand); // v32
   // v26 手臂/腿改关节枢轴：枢轴在肩/髋，肢体向下挂在枢轴里，
   // 摆动时绕关节转（旧版绕肢体自身中心转，幅度小又被裙子挡，看不出走路）。
   // 大腿+小腿两段，膝盖能弯；手掌、鞋子挂在肢体末端跟着摆。
@@ -1853,16 +1862,21 @@ let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], fligh
     // 手臂：肩枢轴，飞行时向前扶扫帚杆，行走时垂下前后摆
     const armPivot = new THREE.Group();
     armPivot.position.set(side*0.44, 1.86, -0.22);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 1.05, 8), dressMat);
-    arm.position.set(0, -0.5, 0);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.58, 8), dressMat);
+    arm.position.set(0, -0.27, 0);
     armPivot.add(arm);
+    // v32 肘枢轴：前臂+手挂肘部，走路时肘部自然弯曲、疾跑弯得更多
+    const elbowPivot = new THREE.Group(); elbowPivot.position.set(0,-0.55,0);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.52, 8), skin);
+    forearm.position.set(0,-0.24,0); elbowPivot.add(forearm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), skin);
-    hand.position.set(0, -1.05, 0);
-    armPivot.add(hand);
+    hand.position.set(0, -0.52, 0);
+    elbowPivot.add(hand);
+    armPivot.add(elbowPivot); armPivot.userData.elbow = elbowPivot;
     // v29 袖口挂手臂枢轴：摆臂时袖子贴着手臂跟随带动，不悬空
     const sleeveCuff = new THREE.Mesh(new THREE.TorusGeometry(0.15,0.055,6,12),
       new THREE.MeshLambertMaterial({color:0xffffff}));
-    sleeveCuff.position.set(0,-0.88,0); sleeveCuff.rotation.x = Math.PI/2;
+    sleeveCuff.position.set(0,-0.5,0); // v32 袖口在肘上方 sleeveCuff.rotation.x = Math.PI/2;
     armPivot.add(sleeveCuff);
     armPivot.userData.side = side;
     walkArms.push(armPivot);
@@ -1893,17 +1907,17 @@ let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], fligh
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
       new THREE.MeshBasicMaterial({ color:0x33222b }));
     eye.position.set(side*0.16, 2.36, -0.8);
-    rider.add(eye);
+    headParts.add(eye); // v32
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.1,8,8),
       new THREE.MeshBasicMaterial({ color:0xffa8c5 }));
     cheek.position.set(side*0.3, 2.2, -0.72);
     cheek.scale.set(1,0.7,0.5);
-    rider.add(cheek);
+    headParts.add(cheek); // v32
   });
   const hatStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.17,0),
     new THREE.MeshBasicMaterial({ color:0xffd94d }));
   hatStar.position.set(0.02, 2.86, -0.78);
-  rider.add(hatStar);
+  headParts.add(hatStar); // v32
   const dressTrim = new THREE.Mesh(new THREE.TorusGeometry(0.84,0.07,8,20),
     new THREE.MeshLambertMaterial({ color:0xffc2dd }));
   dressTrim.position.set(0, -1.39, 0.07);
@@ -1923,6 +1937,7 @@ let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], fligh
     const tail=new THREE.Mesh(new THREE.ConeGeometry(0.2,1.15,8),
       new THREE.MeshLambertMaterial({color:0x8a4a2b}));
     tail.position.set(side*0.52,1.95,-0.05); tail.rotation.z=side*0.45; tail.rotation.x=0.5;
+    tail.userData.side = side; twinTails.push(tail); // v32 双马尾走路摆动
     rider.add(tail);
     const tie=new THREE.Mesh(new THREE.SphereGeometry(0.13,8,8),
       new THREE.MeshBasicMaterial({color:0xff8fc7}));
@@ -2403,6 +2418,7 @@ let gotCount = 0;
 let smoothTurn = 0, smoothClimb = 0, trailAcc = 0;
 const pos = new THREE.Vector3(170, 42, 212);  // 出生点：东南海上，朝岛飞
 const camPos = new THREE.Vector3(212, 52, 268);
+const _camBehind = new THREE.Vector3(); // v32 相机目标向量复用，不每帧分配
 const countEl = document.getElementById("treasureCount");
 const speedEl = document.getElementById("speedNum");
 const hintEl = document.getElementById("hintHud");
@@ -2631,29 +2647,19 @@ function step(dt){
     const MAX_SPEED = 200 / 3.6;        // 平飞/上升总速度上限
     const MAX_DIVE_SPEED = 250 / 3.6;   // v28 下降/俯冲总速度上限
     const diving = !landingToWalk && rawClimb < -0.08 && downHoldT >= DOWN_STALL;
-    // v30 贴地滑行动量：上一帧贴地时把当前总速度记为滑行动量，
-    // 之后只极缓慢衰减（约2.9km/h每秒）；拉平/松开俯冲也不突然掉速，
-    // 贴地滑行期间总速度上限放宽到滑行动量（最高仍250封顶）
-    if (!landingToWalk && groundContact && skim > 0.35){
-      groundGlide = Math.max(groundGlide, Math.min(MAX_DIVE_SPEED, Math.hypot(speed, climbVel)));
-    }
-    if (groundGlide > 0) groundGlide = Math.max(0, groundGlide - dt*0.8);
-    const glideCap = (skim > 0.35 && groundGlide > MAX_SPEED)
-      ? Math.min(MAX_DIVE_SPEED, groundGlide) : 0;
-    const capTotal = Math.max((diving || climbVel < -8) ? MAX_DIVE_SPEED : MAX_SPEED, glideCap);
+    // v32 取消贴地会一直加速：去掉 v30 滑行动量保持，贴地速度回到原设定
+    // （巡航18+贴地加成12、加速52+贴地加成约3.56，平飞200封顶；
+    // 俯冲250只在下降时，拉平/贴地后正常减速回落，不再越滑越快）
+    groundGlide = 0;
+    const capTotal = (diving || climbVel < -8) ? MAX_DIVE_SPEED : MAX_SPEED;
     // 水平分量上限：总速度封顶时，垂直越快、水平能用的越少
     const capHoriz = Math.sqrt(Math.max(0, capTotal*capTotal - climbVel*climbVel));
     const diveBoost = Math.max(0, -climbVel - 10) * 0.55; // v24 下降冲刺前冲更早更强（v28 俯冲总速度250封顶）
     let targetSpeed = Math.min(capHoriz,
       (boost ? 52 : 18) + skim*(boost?3.56:12) - climb*3 + diveBoost);
-    // v30 贴地不撞地减速：目标速度不低于滑行动量，碰地滑行保持速度
-    if (!landingToWalk && skim > 0.35 && groundGlide > targetSpeed){
-      targetSpeed = Math.min(capHoriz, groundGlide);
-    }
     if (landingToWalk) targetSpeed = Math.min(targetSpeed, landingAlt > 26 ? 30 : 19); // v27 落地中逐渐减速但保持前进
-    // v30 贴地时减速响应也放慢：速度只朝目标极缓慢回落，不一碰地就刹
-    const speedRate = targetSpeed >= speed ? (boost?6.5:3.8)
-      : (skim > 0.35 && !landingToWalk ? 0.35 : 2.0);
+    // v32 减速响应回原设定：贴地不再极缓慢回落，正常减速
+    const speedRate = targetSpeed >= speed ? (boost?6.5:3.8) : 2.0;
     speed += (targetSpeed - speed) * Math.min(1, dt*speedRate);
     if (speed > MAX_DIVE_SPEED) speed = MAX_DIVE_SPEED; // 绝对硬上限：水平分量也不超250km/h
     boostLevel += ((boost?1:0) - boostLevel) * Math.min(1, dt*(boost?7:3.2));
@@ -2689,7 +2695,7 @@ function step(dt){
       if (speed > capH) speed = capH;
     }
     // v28 上升总速度也不超200km/h：爬升越快水平分量同步收住，合成封顶200
-    if (!landingToWalk && climbVel > 8 && groundGlide <= MAX_SPEED){
+    if (!landingToWalk && climbVel > 8){ // v32
       const capH = Math.sqrt(Math.max(0, MAX_SPEED*MAX_SPEED - climbVel*climbVel));
       if (speed > capH) speed = capH;
     }
@@ -2738,14 +2744,9 @@ function step(dt){
     if (pos.y < minY){
       pos.y = minY;
       groundContact = !landingToWalk;
-      // v30 不撞地减速：俯冲撞地的垂直速度转成前进速度（能量守恒式，
-      // 85% 转化、总速度250封顶），而不是被地面吃掉；再压小负值贴地滑行
-      if (climbVel < -1.2){
-        const excess = climbVel*climbVel - 1.44;
-        speed = Math.min(MAX_DIVE_SPEED, Math.sqrt(speed*speed + excess*0.85));
-        groundGlide = Math.max(groundGlide, speed);
-        climbVel = -1.2;
-      }
+      // v32 取消贴地一直加速：俯冲撞地不再把垂直速度转成前进速度，
+      // 只压小负值贴地滑行，水平速度按原设定正常回落
+      if (climbVel < -1.2) climbVel = -1.2;
       // 贴地俯冲：花瓣被大量溅起卷成浪
       if (groundY > 2){
         const n = flowerZone(pos.x,pos.z) > 0.4 ? 6 : 3;
@@ -3033,6 +3034,27 @@ function step(dt){
     const ph = walkPhase + (1-i)*Math.PI;                        // 与同侧腿反相摆臂
     arm.rotation.x = Math.sin(ph) * armAmp * wk + (1-walkBlend)*0.95; // 飞行向前扶杆
     arm.rotation.z = arm.userData.side * (0.16*wk - 0.20*(1-walkBlend)); // 飞行手向内扶杆/行走垂在身侧
+    // v32 肘部弯曲：摆臂向前时肘弯得更多，疾跑明显屈肘；飞行扶杆微弯
+    if (arm.userData.elbow) arm.userData.elbow.rotation.x =
+      -(0.25 + runK*0.75 + Math.max(0,Math.sin(ph))*0.35) * wk - 0.18*(1-walkBlend);
+  });
+  // v32 走路细节：脚跟→脚尖滚动（膝枢轴叠加脚踝俯仰）、肩髋反向扭转、
+  // 头部/帽子/双马尾随步伐滞后半拍摆动，疾跑更明显
+  walkKnees.forEach((knee,i)=>{
+    const ph = walkPhase + i*Math.PI;
+    knee.rotation.x += Math.sin(ph - 0.9) * 0.28 * wk; // 脚踝滚动感
+  });
+  if (headParts){
+    headParts.rotation.z = Math.sin(walkPhase) * 0.055 * wk;
+    headParts.rotation.x = Math.sin(walkPhase*2 - 0.8) * 0.045 * wk
+      - (0.04 + runK*0.06) * wk; // 走路头微低看路，疾跑更低
+    headParts.position.y = Math.abs(Math.cos(walkPhase - 0.5)) * 0.05 * wk;
+    headParts.rotation.y = Math.sin(walkPhase) * 0.07 * wk; // 肩髋扭转带动头部微转
+  }
+  twinTails.forEach(tail=>{
+    tail.rotation.x = 0.5 + Math.sin(walkPhase*2 - 1.1) * (0.16 + runK*0.22) * wk
+      + (1-walkBlend)*Math.sin(elapsed*7 + tail.userData.side)*0.08;
+    tail.rotation.z = tail.userData.side * (0.45 + Math.sin(walkPhase - 0.7)*0.10*wk);
   });
   if (walkBlend > 0.02){
     // 身体起伏（每步一次）+ 疾跑时更明显；左右 sway 在下面叠到 rotation.z
@@ -3154,11 +3176,10 @@ function step(dt){
     : THREE.MathUtils.clamp(17.5 - Math.max(0,speed-16)*0.07 - boostLevel*0.5, 14.5, 17.5);
   camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*3.2);
   const camDist = camDistSmooth;
-  const behind = new THREE.Vector3(
+  const behind = _camBehind.set(
     pos.x - Math.sin(heading)*camDist,
     pos.y + (2.1+camDist*0.165) - climbVel*0.14 - Math.sin(pitch)*2.2, // v29 翻圈时相机高度按 sin 走不飞走
-    pos.z - Math.cos(heading)*camDist
-  );
+    pos.z - Math.cos(heading)*camDist); // v32 复用向量
   const camGround = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
   if (behind.y < camGround) behind.y = camGround;
   camPos.lerp(behind, Math.min(1, dt*(6+speed*0.12))); // v23 高速跟随更快，镜头不被甩远
@@ -3306,7 +3327,7 @@ function step(dt){
 
 // 主循环：固定 60 次/秒逻辑更新，渲染跟屏幕走
 let last = performance.now(), acc = 0;
-let dynRatio = Math.min(devicePixelRatio, 1.15), frameAvg = 16, dynTimer = 0, dynCooldown = 0;
+let dynRatio = Math.min(devicePixelRatio, 1.35), frameAvg = 16, dynTimer = 0, dynCooldown = 0; // v32
 const STEP = 1/60;
 function loop(now){
   requestAnimationFrame(loop);
@@ -3324,8 +3345,8 @@ function loop(now){
   dynTimer += frame; dynCooldown -= frame;
   if (dynTimer > 1.6 && dynCooldown <= 0){
     dynTimer = 0;
-    const maxR = Math.min(devicePixelRatio, 1.15);
-    if (frameAvg > 18 && dynRatio > 0.6){ dynRatio = Math.max(0.6, dynRatio-0.18); renderer.setPixelRatio(dynRatio); dynCooldown = 2.5; } // v23 掉帧更快更果断降档
+    const maxR = Math.min(devicePixelRatio, 1.35); // v32
+    if (frameAvg > 17.5 && dynRatio > 0.6){ dynRatio = Math.max(0.6, dynRatio-0.22); renderer.setPixelRatio(dynRatio); dynCooldown = 2.0; } // v32 流畅度：掉帧更快更果断降档，流畅再升回画质
     else if (frameAvg < 10.5 && dynRatio < maxR){ dynRatio = Math.min(maxR, dynRatio+0.06); renderer.setPixelRatio(dynRatio); dynCooldown = 6; }
   }
 }

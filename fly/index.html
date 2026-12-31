@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v43</title>
+<title>花海飞行 v44</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v43</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v44</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v43 · 取消向下转身 · 向后拉摇杆后退</div>
+  <div class="ver">v44 · 人物模型细节 · 踩水声音</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v43 =================
+/* ================= 花海飞行 v44 =================
+   v44：提高人物模型细节——眉毛/鼻子/嘴巴/眼高光/刘海/耳朵/项链吊坠/
+        领口花边/泡泡袖/裙面星星/腰带扣/袜筒/鞋面蝴蝶结/帽尖月亮/
+        挎包小花/扫帚杆纹环，全部挂对应关节组随动作跟随。增加踩水声音：
+        行走可踏入浅水（海滩/河边/湖边浅滩），每步落脚触发合成踩水声
+        （粉红噪声水花+低频咕嘟+水滴点缀，疾跑更响更急）并溅起水滴；
+        深水仍挡住不能走进去。
    v43：取消方向向下转身——行走时摇杆向下拉不再触发180°转身，
         恢复为向后退（键盘S/↓同样后退），人物朝向不变、摆腿反向。
    v42：拖尾变成蓝色——飞行尾流花瓣贴图与粒子色由粉色改蓝色系
@@ -2185,6 +2191,96 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   broomStrap.rotation.set(0.18, 0, 0.62);
   broomStrap.visible = false;
   rider.add(broomStrap);
+
+  // v44 人物模型细节：五官/刘海/耳朵/首饰/衣饰/鞋袜，全部挂对应组随动作跟随
+  const hairMat2 = new THREE.MeshLambertMaterial({color:0x8a4a2b});
+  const goldMat = new THREE.MeshStandardMaterial({color:0xffd94d,metalness:0.65,roughness:0.32});
+  [-1,1].forEach(side=>{
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.17,0.035,0.04),
+      new THREE.MeshLambertMaterial({color:0x5a3320}));
+    brow.position.set(side*0.17,0.20,-0.47); brow.rotation.z = -side*0.18;
+    headParts.add(brow);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022,6,6),
+      new THREE.MeshBasicMaterial({color:0xffffff}));
+    glint.position.set(side*0.14,0.09,-0.53);
+    headParts.add(glint);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11,8,8), skin);
+    ear.position.set(side*0.46,-0.02,-0.02); ear.scale.set(0.55,1,0.8);
+    headParts.add(ear);
+    const bang = new THREE.Mesh(new THREE.ConeGeometry(0.16,0.42,7), hairMat2);
+    bang.position.set(side*0.24,0.30,-0.40); bang.rotation.x = 2.85; bang.rotation.z = side*0.25;
+    headParts.add(bang);
+  });
+  const bangC = new THREE.Mesh(new THREE.ConeGeometry(0.18,0.48,7), hairMat2);
+  bangC.position.set(0,0.34,-0.42); bangC.rotation.x = 2.9;
+  headParts.add(bangC);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045,7,7), skin);
+  nose.position.set(0,-0.05,-0.50);
+  headParts.add(nose);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.09,0.028,6,12,Math.PI),
+    new THREE.MeshLambertMaterial({color:0xc94f6d}));
+  mouth.position.set(0,-0.16,-0.46); mouth.rotation.z = Math.PI;
+  headParts.add(mouth);
+  const hatMoon = new THREE.Mesh(new THREE.TorusGeometry(0.13,0.045,6,14,Math.PI*1.35), goldMat);
+  hatMoon.position.set(-0.18,1.62,0.30); hatMoon.rotation.z = 0.7;
+  headParts.add(hatMoon);
+  const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.26,0.03,6,18), goldMat);
+  necklace.position.set(0,1.98,-0.34); necklace.rotation.x = Math.PI/2-0.45;
+  rider.add(necklace);
+  const pendant = new THREE.Mesh(new THREE.OctahedronGeometry(0.11,0),
+    new THREE.MeshStandardMaterial({color:0x6ec1ff,metalness:0.3,roughness:0.25}));
+  pendant.position.set(0,1.78,-0.50);
+  rider.add(pendant);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.36,0.09,7,18),
+    new THREE.MeshLambertMaterial({color:0xffffff}));
+  collar.position.set(0,2.04,-0.28); collar.rotation.x = Math.PI/2-0.35;
+  rider.add(collar);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.20,0.16,0.07), goldMat);
+  buckle.position.set(0,1.30,-0.50);
+  rider.add(buckle);
+  for(let i=0;i<7;i++){
+    const pa = i/7*Math.PI*2 + 0.4;
+    const skirtStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.085,0),
+      new THREE.MeshBasicMaterial({color:i%2?0xffe98a:0xffc2dd}));
+    skirtStar.position.set(Math.cos(pa)*0.62,-0.95,0.07+Math.sin(pa)*0.62);
+    skirtStar.scale.y = 1.4;
+    dressGroup.add(skirtStar);
+  }
+  walkArms.forEach(armPivot=>{
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.24,10,8), dressMat);
+    puff.position.set(0,-0.05,0); puff.scale.set(1,0.85,1);
+    armPivot.add(puff);
+    const armStripe = new THREE.Mesh(new THREE.TorusGeometry(0.145,0.035,6,12),
+      new THREE.MeshLambertMaterial({color:0xffc2dd}));
+    armStripe.position.set(0,-0.42,0); armStripe.rotation.x = Math.PI/2;
+    armPivot.add(armStripe);
+  });
+  walkKnees.forEach(kneePivot=>{
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.135,0.125,0.30,8),
+      new THREE.MeshLambertMaterial({color:0xffffff}));
+    sock.position.set(0,-0.34,0);
+    kneePivot.add(sock);
+    const sockStripe = new THREE.Mesh(new THREE.TorusGeometry(0.135,0.03,6,12),
+      new THREE.MeshLambertMaterial({color:0xff8fc7}));
+    sockStripe.position.set(0,-0.22,0); sockStripe.rotation.x = Math.PI/2;
+    kneePivot.add(sockStripe);
+    [-1,1].forEach(sd=>{
+      const shoeBow = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.18,6),
+        new THREE.MeshLambertMaterial({color:0xffc2dd}));
+      shoeBow.position.set(sd*0.09,-0.46,-0.16); shoeBow.rotation.z = sd*1.2;
+      kneePivot.add(shoeBow);
+    });
+  });
+  const bagFlower = new THREE.Mesh(new THREE.OctahedronGeometry(0.10,0),
+    new THREE.MeshBasicMaterial({color:0xff8fc7}));
+  bagFlower.position.set(0.08,-0.30,-0.10); bagFlower.scale.y = 1.3;
+  satchelGroup.add(bagFlower);
+  [-1.15,-0.55,0.15].forEach(dz=>{
+    const grip = new THREE.Mesh(new THREE.TorusGeometry(0.105,0.03,6,12),
+      new THREE.MeshLambertMaterial({color:0x7a4a2b}));
+    grip.position.set(0,0,dz);
+    broom.add(grip);
+  });
   rider.traverse(o=>{ if (o.isMesh) o.castShadow = true; });
 }
 scene.add(rider);
@@ -2402,7 +2498,8 @@ const treasures = [];
 
 // ---------- 音效（WebAudio 合成，不用下载文件） ----------
 let audioCtx = null, soundOn = true, windGain = null, windFilter = null, splashGain = null, grassGain = null, splashFilter = null, splashFilter2 = null, splashLowGain = null, splashHissGain = null, splashGurgleFilter = null;
-let waterLevel = 0, grassLevel = 0; // v16 声音平滑电平（渐入渐出，不突兀）
+let waterLevel = 0, grassLevel = 0;
+let pinkBuf = null, lastStepIdx = 0; // v44 踩水声：粉红噪声缓存 + 步伐计数 // v16 声音平滑电平（渐入渐出，不突兀）
 let audioZoneT = 0, waterProxK = 0, grassZoneK = 0; // v23 声音区域判定缓存（节流+触发放宽）
 function initAudio(){
   if (audioCtx) return;
@@ -2443,6 +2540,7 @@ function initAudio(){
       pb2 = 0.950*pb2 + white*0.048;
       wdata[i] = (pb0+pb1+pb2+white*0.05) * 3.2; // 粉红噪声近似
     }
+    pinkBuf = wbuf; // v44 踩水声复用粉红噪声
     const sp=mkNoise("lowpass",620,0.5,0.85,wbuf); splashGain=sp.gain; splashFilter=sp.filter;
     const sp2=mkNoise("bandpass",430,1.1,0.7,wbuf); splashGurgleFilter=sp2.filter;
     const sp3=mkNoise("bandpass",2100,0.7,1.0,wbuf); splashHissGain=sp3.gain; splashFilter2=sp3.filter;
@@ -2452,6 +2550,28 @@ function initAudio(){
     // 低频水声跟随：用 setTargetAtTime 在主循环同步（存引用）
     splashLowGain=sp2.gain;
   } catch(e){ audioCtx = null; }
+}
+
+// v44 踩水声：每步落脚一次——粉红噪声水花主体（低通哗啦）+ 中低频咕嘟
+// + 少量水滴高频，疾跑更响；不是白噪声沙沙声
+function stepSplash(intensity){
+  if (!audioCtx || !soundOn || !pinkBuf) return;
+  const t = audioCtx.currentTime;
+  const mk = (type,freq,q,peak,decay,rate)=>{
+    const src = audioCtx.createBufferSource();
+    src.buffer = pinkBuf; src.loop = true; src.playbackRate.value = rate;
+    const f = audioCtx.createBiquadFilter();
+    f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001,peak), t+0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+decay);
+    src.connect(f).connect(g).connect(audioCtx.destination);
+    src.start(t, Math.random()*2); src.stop(t+decay+0.05);
+  };
+  mk("lowpass", 750+Math.random()*350, 0.6, 0.20*intensity, 0.42, 0.9+Math.random()*0.25);
+  mk("bandpass", 380+Math.random()*160, 1.2, 0.13*intensity, 0.30, 0.7);
+  mk("bandpass", 1900+Math.random()*700, 0.8, 0.035*intensity, 0.20, 1.05);
 }
 function chime(notes){
   if (!audioCtx || !soundOn) return;
@@ -2749,8 +2869,8 @@ function step(dt){
     const prevWX = pos.x, prevWZ = pos.z;
     pos.x += Math.sin(heading) * walkSpeed * dt;
     pos.z += Math.cos(heading) * walkSpeed * dt;
-    // 行走不能走进海里（浮岛顶面除外）：到水边停住
-    if (heightAt(pos.x,pos.z) < 0.6 && !FLOAT_ISLANDS.some(f=>Math.hypot(pos.x-f.x,pos.z-f.z)<f.r && pos.y>f.y-7)){
+    // v44 行走可踏入浅水（海滩/河边/湖边浅滩踩水），深水仍挡住（浮岛顶面除外）
+    if (heightAt(pos.x,pos.z) < -0.75 && !FLOAT_ISLANDS.some(f=>Math.hypot(pos.x-f.x,pos.z-f.z)<f.r && pos.y>f.y-7)){
       pos.x = prevWX; pos.z = prevWZ; walkSpeed = 0;
     }
     const distW = Math.hypot(pos.x, pos.z);
@@ -2759,6 +2879,32 @@ function step(dt){
     const gy = groundYAt(pos.x, pos.z);
     pos.y += ((gy + 0.25) - pos.y) * Math.min(1, dt*14); // 贴合地形起伏
     walkPhase += walkSpeed * dt * 1.75; // v43 前进摆腿向前、后退摆腿反向；疾跑步频更快
+    // v44 踩水：脚下是浅水（海面/河面/湖面以下且不深）时，每步落脚踩水声+水滴
+    {
+      const stepIdx = Math.floor(walkPhase/Math.PI);
+      if (stepIdx !== lastStepIdx){
+        lastStepIdx = stepIdx;
+        const ghW = heightAt(pos.x,pos.z);
+        let wLevel = -1e9;
+        if (ghW < 0.35) wLevel = 0;
+        const riW = riverInfo(pos.x,pos.z);
+        if (riW.d < 13) wLevel = Math.max(wLevel, riW.level);
+        if (lakeInfo(pos.x,pos.z) < 1.1) wLevel = Math.max(wLevel, EAST_LAKE.level);
+        const depth = wLevel - ghW;
+        if (wLevel > -1e8 && depth > 0.08 && depth < 1.15 && Math.abs(walkSpeed) > 0.8){
+          const inten = Math.min(1.5, 0.55 + Math.abs(walkSpeed)*0.11) * Math.min(1, depth*1.6+0.35);
+          stepSplash(inten);
+          const sideS = (stepIdx % 2 === 0) ? 1 : -1;
+          const fx = pos.x + Math.cos(heading)*sideS*0.35 + Math.sin(heading)*0.3;
+          const fz = pos.z - Math.sin(heading)*sideS*0.35 + Math.cos(heading)*0.3;
+          for (let i=0;i<9;i++){
+            spawnSplash(fx, wLevel+0.15, fz,
+              (Math.random()-0.5)*2.2, 1.6+Math.random()*2.0*Math.min(1.4,inten), (Math.random()-0.5)*2.2);
+          }
+          if (wLevel === 0) spawnFoamRing(fx, fz, false);
+        }
+      }
+    }
     wakeK += (0 - wakeK) * Math.min(1, dt*4);
     wakeUniforms.uWake.value = wakeK;
    } else {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v39</title>
+<title>花海飞行 v40</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v39</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v40</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -130,7 +130,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v39 =================
+/* ================= 花海飞行 v40 =================
+   v40：人物转身镜头不跟着转——镜头朝向 camHeading 独立于人物 heading：
+        行走180°转身期间镜头朝向冻结，人物自己转过来朝镜头走；转完保留
+        偏移（之后左右转向镜头同步增量、拖动转视角照常），起飞后镜头才
+        平滑回到人物身后。画质变糊修复——取消动态分辨率（旧版掉帧降到
+        0.9整局糊），像素比固定 min(设备像素比,1.8) 不降档；卡顿靠减
+        开销治：云改Lambert材质、水面着色器减噪声层、草9200→8000、
+        地面花瓣38000→32000且瓣形减面、阴影范围收窄更锐。
    v39：飞行时草被拉成长黑线修复——气流压弯旧版 press 未封顶
         （uAir大时press可达约5.8，草尖横移press*2.7≈15米、压低3.6米，
         短草被拉成十几米长线）。改 press 封顶1.0、草尖横移上限约0.55
@@ -275,7 +282,7 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-const MAX_RATIO = Math.min(devicePixelRatio||1, 1.6); // v37 流畅优先：像素比上限1.6，动态分辨率兜底不糊
+const MAX_RATIO = Math.min(devicePixelRatio||1, 1.8); // v40 固定像素比1.8：取消动态分辨率，掉帧也不降糊
 renderer.setPixelRatio(MAX_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -298,8 +305,8 @@ const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
 sun.shadow.mapSize.set(768, 768); // v37 阴影768+范围收窄，近处仍锐、开销更低
-sun.shadow.camera.left = -56; sun.shadow.camera.right = 56;
-sun.shadow.camera.top = 56;  sun.shadow.camera.bottom = -56; // v37 阴影范围收窄保帧率
+sun.shadow.camera.left = -48; sun.shadow.camera.right = 48;
+sun.shadow.camera.top = 48;  sun.shadow.camera.bottom = -48; // v40 阴影范围再收窄：更锐且阴影绘制更少
 sun.shadow.camera.far = 800;
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.6;
@@ -634,7 +641,7 @@ function makeWaterMaterial(opts){
         // 多层波纹法线
         float e=0.55;
         vec2 flow=vec2(uTime*0.55,-uTime*0.35)+vec2(0.0,-uTime*uFlow*2.2);
-        float n0=noise(p*0.16+flow)+0.6*noise(p*0.42-flow*1.4)+0.3*noise(p*1.1+flow*2.0);
+        float n0=noise(p*0.16+flow)+0.6*noise(p*0.42-flow*1.4); // v40 减一层噪声保帧率
         float nx=noise((p+vec2(e,0.0))*0.16+flow)+0.6*noise((p+vec2(e,0.0))*0.42-flow*1.4);
         float nz=noise((p+vec2(0.0,e))*0.16+flow)+0.6*noise((p+vec2(0.0,e))*0.42-flow*1.4);
         // 涌浪坡面参与法线：迎浪面更亮、背浪面更暗，浪的体积感出来
@@ -646,7 +653,7 @@ function makeWaterMaterial(opts){
         col=mix(col,vec3(0.78,0.90,0.97),fres*0.55);          // 天空反射
         vec3 H=normalize(V+uSunDir);
         float spec=pow(max(dot(N,H),0.0),180.0);
-        float glitter=pow(noise(p*1.7+flow*3.0),6.0)*1.4;
+        float glitter=pow(fract(n0*2.7),6.0)*1.4; // v40 复用已有噪声，不再单独采样
         col+=vec3(1.0,0.86,0.62)*(spec*1.5+glitter*spec*2.2); // 太阳反光
         col+=vec3(0.05,0.08,0.08)*n0;                          // 波浪层次
         col*=1.0+vCrest*0.10;                                  // 浪峰提亮、浪谷压暗
@@ -944,7 +951,7 @@ function scatter(count, test, maxR){
   scene.add(petals); scene.add(centers); scene.add(stems); scene.add(fleaves);
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
-  const grassPts = scatter(9200, /* v37 草减量保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
+  const grassPts = scatter(8000, /* v37 草减量保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
   const bladeGeo = new THREE.ConeGeometry(0.11, 0.95, 3, 2); // v37 草太长：草叶1.65→0.95
   bladeGeo.translate(0, 0.43, 0);
   const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)}, uAir:{value:0} };
@@ -999,7 +1006,7 @@ function scatter(count, test, maxR){
 }
 
 // ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=38000; // v37 花瓣3800簇×10片，仍铺满地面、更流畅
+const GPETAL_N=32000; // v40 花瓣3200簇×10片，仍铺满地面、更流畅
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
@@ -1008,7 +1015,7 @@ let groundPetals=null;
 {
   // v18 花瓣簇铺满全岛陆地：草原、花海、小镇、竹海、峡谷和山坡都有，
   // 只避开海面、河道与湖面；陡峭高峰少铺，避免花瓣悬在峭壁上。
-  const pts=scatter(3800,(x,z,h)=>{ /* v37 花瓣簇 */
+  const pts=scatter(3200,(x,z,h)=>{ /* v40 花瓣簇 */
     if(h<0.75||h>58||riverInfo(x,z).d<7.5||lakeInfo(x,z)<0.94) return false;
     const slope=Math.max(Math.abs(heightAt(x+2.2,z)-h),Math.abs(heightAt(x,z+2.2)-h));
     return slope<2.6;
@@ -1019,7 +1026,7 @@ let groundPetals=null;
   shape.bezierCurveTo(0.46,-0.35,0.48,0.28,0.16,0.58);
   shape.lineTo(0,0.42); shape.lineTo(-0.16,0.58);
   shape.bezierCurveTo(-0.48,0.28,-0.46,-0.35,0,-0.62);
-  const geo=new THREE.ShapeGeometry(shape,6); geo.rotateX(-Math.PI/2);
+  const geo=new THREE.ShapeGeometry(shape,3); // v40 瓣形减面，3.2万片顶点大减 geo.rotateX(-Math.PI/2);
   groundPetals=new THREE.InstancedMesh(geo,
     new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x5a2a3a,side:THREE.DoubleSide,transparent:true,opacity:0.52,depthWrite:false,alphaTest:0.02}),GPETAL_N); // v22 花瓣降低饱和度，半透明柔和浅粉
   groundPetals.frustumCulled=false;
@@ -1825,7 +1832,7 @@ const clouds = [];
 {
   // 云海层：贴地疾驰拉起后穿云而过，浮岛藏在云层上方
   const puffGeo=new THREE.SphereGeometry(1,8,6); // v37 云减面
-  const puffMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.55,transparent:true,opacity:0.52,roughness:1,depthWrite:false}); // v35 云更白半透明
+  const puffMat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xbbbbbb,transparent:true,opacity:0.52,depthWrite:false}); // v40 Lambert更省，云仍白蓬松
   const puffs=new THREE.InstancedMesh(puffGeo,puffMat,210);
   const m=new THREE.Matrix4(),q=new THREE.Quaternion();
   for(let i=0;i<210;i++){
@@ -1838,7 +1845,7 @@ const clouds = [];
   puffs.renderOrder=4; scene.add(puffs);
 }
 {
-  const cloudMat = new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xffffff, emissiveIntensity:0.6, transparent:true, opacity:0.62, roughness:1, depthWrite:false }); // v35 白蓬松半透明
+  const cloudMat = new THREE.MeshLambertMaterial({ color:0xffffff, emissive:0xbbbbbb, transparent:true, opacity:0.62, depthWrite:false }); // v40 Lambert更省
   for (let i=0;i<26;i++){
     const cloud = new THREE.Group();
     const puffs = 5 + Math.floor(Math.random()*4);
@@ -2551,6 +2558,7 @@ let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDist
 let viewPitch = 0; // v36 手动视角俯仰：正=抬头爬升（封顶1=80°，不翻转），负=低头下降（封顶-1）
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
 let walkTurnTarget = null, walkTurnLatch = false; // v38 向后拉摇杆转身：目标朝向+单次触发锁
+let camHeading = heading, prevHeadingForCam = heading, prevWalkTurning = false; // v40 镜头朝向独立：转身时镜头不跟转
 let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
 let landingToWalk = false; // v27 飞行移动中点行走：自动边飞边落地，触地自动切换
 let smoothGroundY = null; // v33 预判式平滑滑行面高度（防弹跳）
@@ -3387,12 +3395,30 @@ function step(dt){
     : THREE.MathUtils.clamp(17.5 - Math.max(0,speed-16)*0.07 - boostLevel*0.5, 14.5, 17.5);
   camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*3.2);
   const camDist = camDistSmooth;
+  // v40 人物转身、镜头不跟着转：镜头朝向独立于人物朝向。
+  // 行走180°转身期间冻结镜头朝向（人物自己转过来）；转完保留偏移，
+  // 之后左右转向/拖动视角按增量同步，镜头不突然甩回；起飞后平滑回身后。
+  {
+    let hd = heading - prevHeadingForCam;
+    while (hd > Math.PI) hd -= Math.PI*2;
+    while (hd < -Math.PI) hd += Math.PI*2;
+    prevHeadingForCam = heading;
+    if (walkMode){
+      if (walkTurnTarget === null && !prevWalkTurning) camHeading += hd; // 转身中(含收尾帧)冻结，其余同步增量
+      prevWalkTurning = walkTurnTarget !== null;
+    } else {
+      let cd = heading - camHeading;
+      while (cd > Math.PI) cd -= Math.PI*2;
+      while (cd < -Math.PI) cd += Math.PI*2;
+      camHeading += cd * Math.min(1, dt*3.2); // 飞行时平滑回到人物身后
+    }
+  }
   const behind = _camBehind.set(
-    pos.x - Math.sin(heading)*camDist,
+    pos.x - Math.sin(camHeading)*camDist,
     // v33 贴地时去掉 climbVel 抖动项（俯冲撞地速度反复变化会把相机上下甩），
     // 高空保留一点预判；翻圈时相机高度按 sin 走不飞走
     pos.y + (2.1+camDist*0.165) - climbVel*0.14*(1-skim) - Math.sin(pitch)*2.2,
-    pos.z - Math.cos(heading)*camDist); // v32 复用向量
+    pos.z - Math.cos(camHeading)*camDist); // v40 镜头位置按镜头朝向，不跟人物转身甩
   // v33 相机地面保底先平滑再用：地形小起伏不再把相机目标硬顶上去
   const camGroundRaw = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
   if (camGroundSmooth === null) camGroundSmooth = camGroundRaw;
@@ -3422,9 +3448,9 @@ function step(dt){
   sun.position.set(snapX+170, pos.y+230, snapZ+95);
   sun.target.position.set(snapX, pos.y, snapZ);
   const lookAhead = THREE.MathUtils.clamp(13 - Math.max(0,speed-16)*0.04, 10, 13); // v23 注视点变化幅度也收小
-  camera.lookAt(pos.x + Math.sin(heading)*lookAhead,
+  camera.lookAt(pos.x + Math.sin(camHeading)*lookAhead,
     pos.y + 1.6 + Math.sin(pitch)*6 + (walkMode ? viewPitch*6 : Math.sin(viewPitch*1.396)*3.5), // v29 镜头俯仰按 sin 走，翻圈时视角跟着转过去不爆冲
-    pos.z + Math.cos(heading)*lookAhead);
+    pos.z + Math.cos(camHeading)*lookAhead);
 
   // v8 LOD：每0.5秒查一次，远房子整组隐藏、中距离藏小细节，绘制次数大减
   lodT -= dt;
@@ -3548,7 +3574,6 @@ function step(dt){
 
 // 主循环：固定 60 次/秒逻辑更新，渲染跟屏幕走
 let last = performance.now(), acc = 0;
-let dynRatio = MAX_RATIO, frameAvg = 16.7, dynTimer = 0, dynCooldown = 0; // v34 起步满画质
 const STEP = 1/60;
 function loop(now){
   requestAnimationFrame(loop);
@@ -3559,23 +3584,7 @@ function loop(now){
   let steps = 0;
   while (acc >= STEP && steps < 3){ step(STEP); acc -= STEP; steps++; }
   if (acc >= STEP) acc = 0;
-  renderer.render(scene, camera);
-  // v19 动态分辨率防抖：每2.5秒才评估、升降都要过冷却期、步子小，
-  // 不再0.8秒一升一降反复重建画布（那是画面顿闪的主因之一）
-  // v34 动态分辨率重做：旧阈值(>17.5降/<10.5升)在60Hz屏幕上降了就升不回，
-  // 像素比一路掉到0.6整局糊+反复重建画布屏闪。现在：帧时持续>20.5ms才
-  // 小步降(下限1.0不糊)，<17.6ms(60Hz流畅)就小步升回上限，评估间隔
-  // 2.5秒+长冷却，setPixelRatio很少触发，不再屏闪
-  frameAvg = frameAvg*0.95 + Math.min(frame*1000,50)*0.05;
-  dynTimer += frame; dynCooldown -= frame;
-  if (dynTimer > 1.8 && dynCooldown <= 0){ // v37 评估更勤、降档更果断治卡顿
-    dynTimer = 0;
-    if (frameAvg > 19.5 && dynRatio > 0.9){
-      dynRatio = Math.max(0.9, dynRatio-0.20); renderer.setPixelRatio(dynRatio); dynCooldown = 3;
-    } else if (frameAvg < 17.2 && dynRatio < MAX_RATIO){
-      dynRatio = Math.min(MAX_RATIO, dynRatio+0.08); renderer.setPixelRatio(dynRatio); dynCooldown = 6;
-    }
-  }
+  renderer.render(scene, camera); // v40 固定像素比渲染，不再动态降分辨率（不糊、不重建画布屏闪）
 }
 requestAnimationFrame(loop);
 

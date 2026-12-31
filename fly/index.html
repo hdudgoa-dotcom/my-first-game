@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v38</title>
+<title>花海飞行 v39</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v38</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v39</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v38 · 行走向后拉摇杆转身</div>
+  <div class="ver">v39 · 飞行时草不再被拉成长线</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v38 =================
+/* ================= 花海飞行 v39 =================
+   v39：飞行时草被拉成长黑线修复——气流压弯旧版 press 未封顶
+        （uAir大时press可达约5.8，草尖横移press*2.7≈15米、压低3.6米，
+        短草被拉成十几米长线）。改 press 封顶1.0、草尖横移上限约0.55
+        （小于草高0.95），压低按弧线跟随横移（弯而不拉长）；风浪幅度
+        同步收小。草保持短、弯曲自然。
    v38：行走状态向后拉摇杆可以转身——摇杆下拉不再倒退，而是触发一次
         平滑180°转身，转完朝新方向正常行走/疾跑；同一次下拉只触发
         一次（松开或推回上方后才可再次触发），避免一直拉着连续翻转。
@@ -959,18 +964,22 @@ function scatter(count, test, maxR){
          // v9 风吹草浪：一波波阵风扫过草地，波峰处草整片倒伏起伏
          float gust = 0.5 + 0.5*sin(uTime*1.15 - iPos.x*0.055 - iPos.z*0.038
                                     + sin(iPos.z*0.021 + uTime*0.4)*2.2);
-         float wave = sin(uTime*2.7 - iPos.x*0.30 - iPos.z*0.22) * (0.16 + gust*0.30)
-                    + sin(uTime*4.6 + iPos.z*0.65 + iPos.x*0.2) * 0.07;
+         // v39 风浪幅度收小：草高只有0.95，摆幅必须明显小于草高
+         float wave = sin(uTime*2.7 - iPos.x*0.30 - iPos.z*0.22) * (0.05 + gust*0.09)
+                    + sin(uTime*4.6 + iPos.z*0.65 + iPos.x*0.2) * 0.025;
          transformed.x += wave * bendK;
          transformed.z += wave * 0.62 * bendK;
-         transformed.y -= max(wave,0.0) * 0.38 * bendK;
+         transformed.y -= wave * wave * 0.55 * bendK; // 弧线压低：弯而不拉长
          vec2 away = iPos.xz - uPlayer.xz;
          float distP = length(away);
-         // v9 贴地气流强力吹开：范围更大、向两侧分开更远、压得更低
+         // v39 气流压弯封顶：旧版 press 未封顶（最高约5.8）×2.7，
+         // 草尖被推出十几米拉成长黑线。现 press 封顶1.0，
+         // 草尖横移上限0.55（小于草高0.95），只弯不拉长。
          float press = smoothstep(13.0 + uAir*15.0, 0.0, distP) * smoothstep(12.0, 1.0, uPlayer.y - iPos.y);
-         press *= 0.85 + uAir*2.6;
-         if (distP > 0.01) transformed.xz += normalize(away) * press * 2.7 * bendK;
-         transformed.y -= press * 0.62 * bendK; // v37 短草压弯幅度同步
+         press = clamp(press * (0.55 + uAir*0.45), 0.0, 1.0);
+         float bendAmt = press * 0.55;
+         if (distP > 0.01) transformed.xz += normalize(away) * bendAmt * bendK;
+         transformed.y -= bendAmt * bendAmt * 0.55 * bendK; // 弧线压低保长度
        #endif`);
   };
   const grass = new THREE.InstancedMesh(bladeGeo, gMat, grassPts.length);

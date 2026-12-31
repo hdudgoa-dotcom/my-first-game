@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v44</title>
+<title>花海飞行 v45</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v44</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v45</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v44 · 人物模型细节 · 踩水声音</div>
+  <div class="ver">v45 · 左右推摇杆人物会动 · 地面纹理层次 · 水面波浪</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,17 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v44 =================
+/* ================= 花海飞行 v45 =================
+   v45（基于 v44，不动开始按钮/开始界面结构/UI汉字/轮盘位置）：
+        1) 行走左右推摇杆人物转向的同时朝前走，不再原地只转视角；
+        2) 踩水声去铁板感：去掉带共振的 bandpass，改低通粉红噪声
+           哗啦主体（频率下扫）+ 延迟低通水滴串，攻击柔和尾巴长；
+        3) 模型精细：树冠叶簇9→12、果实4→6、松针叶簇4→6、
+           竹叶5→7、花心/竹竿/松锥分段提高（全是低面数实例）；
+        4) 草地柔和：草叶更宽更短、颜色提亮降饱和；
+        5) 地面真实纹理层次：顶点色多层斑驳（干草/苔藓/裸土/等高
+           层带/坡向光影/岩层条纹）+ 卵石层，不挂贴图、不黑不棋盘；
+        6) 水面波浪上下起伏：海面网格加密、涌浪幅度加强。
    v44：提高人物模型细节——眉毛/鼻子/嘴巴/眼高光/刘海/耳朵/项链吊坠/
         领口花边/泡泡袖/裙面星星/腰带扣/袜筒/鞋面蝴蝶结/帽尖月亮/
         挎包小花/扫帚杆纹环，全部挂对应关节组随动作跟随。增加踩水声音：
@@ -512,15 +522,18 @@ function flowerZone(x, z){
 
 const ISLAND_R = 565; // v10 扩大地图
 {
-  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 220, 220) /* v37 地形减面保流畅 */;
+  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 256, 256) /* v45 地形加密，纹理层次更顺 */;
   geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count*3);
   const cSand  = new THREE.Color(0xf4e0ae);
   const cWet   = new THREE.Color(0xd9bd84);
-  const cGrass = new THREE.Color(0x639c4e);
-  const cGrass2= new THREE.Color(0x3a7a40);
-  const cMeadow= new THREE.Color(0x8ab864);
+  const cGrass = new THREE.Color(0x74aa5e); // v45 草地柔和：提亮降饱和
+  const cGrass2= new THREE.Color(0x4d8a52);
+  const cMeadow= new THREE.Color(0x9cc47c);
+  const cDry   = new THREE.Color(0xb9bd7d); // v45 干草斑
+  const cMoss  = new THREE.Color(0x3f7a4c); // v45 苔藓深绿斑
+  const cSoil  = new THREE.Color(0x8a7358); // v45 坡面裸土
   const cPink  = new THREE.Color(0xe84393); // v20 花海更鲜艳饱和
   const cPink2 = new THREE.Color(0xff8fc7);
   const cPurple= new THREE.Color(0x8b5cf6);
@@ -547,6 +560,17 @@ const ISLAND_R = 565; // v10 扩大地图
       const f = flowerZone(x,z);
       const grassMix = 0.5 + 0.5*Math.sin(x*0.04+3)*Math.sin(z*0.036);
       tmp.copy(cGrass).lerp(cGrass2, grassMix).lerp(cMeadow, detail*0.28);
+      // v45 地面层次：大尺度干草/苔藓斑块（确定性噪声，不用随机麻点）
+      const patch = Math.sin(x*0.021+1.3)*Math.sin(z*0.019-0.7)
+                  + 0.55*Math.sin((x-z)*0.013+2.1);
+      if (patch > 0.55) tmp.lerp(cDry, Math.min(0.42,(patch-0.55)*0.75));
+      else if (patch < -0.62) tmp.lerp(cMoss, Math.min(0.45,(-patch-0.62)*0.85));
+      // 中尺度草甸斑驳 + 细颗粒（两层正弦叠加，近看有纹理）
+      const grain = 0.5+0.5*Math.sin(x*0.34+Math.sin(z*0.21)*2.4)*Math.sin(z*0.31+Math.sin(x*0.17)*2.0);
+      tmp.lerp(grain>0.5?cMeadow:cGrass2, Math.abs(grain-0.5)*0.36);
+      // 等高层带：被噪声打散，不成同心圈，山坡有层次
+      const band = 0.5+0.5*Math.sin(h*1.15 + patch*2.6 + detail*1.8);
+      tmp.offsetHSL(0, 0, (band-0.5)*0.035);
       if (f > 0.42){
         // 花海边缘渐变，不再是一刀切色块
         const k = Math.min(1, (f-0.42)/0.38);
@@ -554,6 +578,7 @@ const ISLAND_R = 565; // v10 扩大地图
         const flowerC = cPink.clone().lerp(cPurple, mixv).lerp(cPink2, detail*0.45);
         tmp.lerp(flowerC, k*0.92);
       }
+      if (slope > 1.7) tmp.lerp(cSoil, Math.min(0.38,(slope-1.7)/3.2)); // v45 缓坡露裸土
       if (slope > 2.6) tmp.lerp(cRock, Math.min(0.55,(slope-2.6)/2.2));
       if (bambooZone(x,z)) tmp.lerp(new THREE.Color(0x2e6b3a), 0.55); // 竹海地面更深绿
     }
@@ -570,11 +595,18 @@ const ISLAND_R = 565; // v10 扩大地图
     const ri2 = riverInfo(x,z);
     if (ri2.d < 13 && h < ri2.level+1.6) tmp.lerp(new THREE.Color(0x8a7a5c), 0.65);
     if (lakeInfo(x,z) < 1.12 && h < EAST_LAKE.level+1.4) tmp.lerp(new THREE.Color(0xa08a62), 0.6);
-    const ao = 1 - Math.min(0.22, slope*0.035); // 陡坡/谷地压暗，立体感更真实
-    const jitter = (0.95 + detail*0.06 + Math.random()*0.04) * ao;
-    colors[i*3]   = tmp.r*jitter;
-    colors[i*3+1] = tmp.g*jitter;
-    colors[i*3+2] = tmp.b*jitter;
+    // v45 坡向光影：朝阳坡（向东南倾）提亮、背阴坡压暗，层次立体
+    const gx = heightAt(x+3,z)-h, gz = heightAt(x,z+3)-h;
+    const aspect = Math.max(-1,Math.min(1,(-gx*0.55-gz*0.35)/2.2));
+    // v45 岩层条纹：陡坡按高度分层明暗，像真实岩层
+    const strataK = slope>2.4 ? (0.5+0.5*Math.sin(h*2.3+detail*2.0))*0.10 : 0;
+    const ao = 1 - Math.min(0.20, slope*0.032);
+    // 确定性细纹理倍率封顶 0.88~1.12，永不接近 0，地面永不发黑
+    const tex = 0.94 + detail*0.08 + Math.sin(x*1.7)*Math.sin(z*1.55)*0.035;
+    const jitter = Math.max(0.80, Math.min(1.16, tex*ao*(1+aspect*0.07+strataK-0.05)));
+    colors[i*3]   = Math.max(0.12, tmp.r*jitter);
+    colors[i*3+1] = Math.max(0.12, tmp.g*jitter);
+    colors[i*3+2] = Math.max(0.12, tmp.b*jitter);
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
@@ -586,6 +618,27 @@ const ISLAND_R = 565; // v10 扩大地图
     emissive:0x141c10 }));
   ground.receiveShadow = false;
   scene.add(ground);
+  // v45 卵石层：海滩/河岸/坡面散布小石，地面多一层真实颗粒感
+  // （实例化低面数，不挂贴图，不会黑不会棋盘）
+  const pebPts=[]; let pGuard=0;
+  while (pebPts.length<900 && pGuard++<40000){
+    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*520;
+    const x=Math.cos(a)*r, z=Math.sin(a)*r, h=heightAt(x,z);
+    if (h<0.15||h>46) continue;
+    const sl=Math.abs(heightAt(x+2.5,z)-h)+Math.abs(heightAt(x,z+2.5)-h);
+    const nearW = riverInfo(x,z).d<16 || lakeInfo(x,z)<1.25 || h<2.6;
+    if (!nearW && sl<1.5 && Math.random()<0.72) continue; // 平草地少放
+    pebPts.push({x,z,h});
+  }
+  const pebbles=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.32,0),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),pebPts.length);
+  { const pm=new THREE.Matrix4(),pq=new THREE.Quaternion(),pe=new THREE.Euler();
+    const pCols=[0xb8ab98,0x9a9186,0xcabfa8,0x8d8578].map(c=>new THREE.Color(c));
+    pebPts.forEach((t,i)=>{ const sc=0.5+Math.random()*1.3;
+      pe.set(Math.random()*3,Math.random()*3,Math.random()*3); pq.setFromEuler(pe);
+      pm.compose(new THREE.Vector3(t.x,t.h+0.05*sc,t.z),pq,new THREE.Vector3(sc,sc*0.55,sc));
+      pebbles.setMatrixAt(i,pm); pebbles.setColorAt(i,pCols[i%pCols.length]); }); }
+  scene.add(pebbles);
 }
 
 // ---------- 水体：透明渐变 + 波浪 + 太阳反光 + 岸边泡沫 ----------
@@ -625,8 +678,9 @@ function makeWaterMaterial(opts){
         float s1=sin(p1), s2=sin(p2), s3=sin(p3);
         float sharp1=sign(s1)*pow(abs(s1),0.72);
         float sharp2=sign(s2)*pow(abs(s2),0.80);
-        float w=(sharp1*0.62+sharp2*0.42+s3*0.16
-               +sin(wp.x*0.11+uTime*1.5)*0.10+cos(wp.z*0.13-uTime*1.2)*0.09)*uSurge;
+        // v45 波浪上下起伏加强：长浪振幅加大，浪峰浪谷高差明显
+        float w=(sharp1*0.95+sharp2*0.62+s3*0.24
+               +sin(wp.x*0.11+uTime*1.5)*0.15+cos(wp.z*0.13-uTime*1.2)*0.13)*uSurge;
         wp.x+=(cos(p1)*0.34+cos(p2)*-0.14)*uSurge;
         wp.z+=(cos(p1)*0.20+cos(p2)*0.30)*uSurge;
         vCrest=clamp((sharp1*0.65+sharp2*0.45+s3*0.18)*uSurge,-1.0,1.25);
@@ -702,7 +756,7 @@ function makeWaterMaterial(opts){
       }`
   });
 }
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,144,144) /* v37 海面减面 */, makeWaterMaterial({alpha:0.88}));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,220,220) /* v45 海面加密，波浪起伏看得见 */, makeWaterMaterial({alpha:0.88,surge:1.55}));
 sea.rotation.x=-Math.PI/2; sea.position.y=0; sea.renderOrder=2;
 scene.add(sea);
 // 沿真实海岸线（高度≈0 的等高线）铺一圈泡沫带
@@ -743,13 +797,13 @@ function riverRibbon(){
   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(verts),3));
   g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(uvs),2));
   g.setIndex(idx);
-  const m=new THREE.Mesh(g,makeWaterMaterial({shallow:0x8fe0dc,deep:0x1d7fa8,alpha:0.84,flow:1,edgeFoam:1,surge:0.32}));
+  const m=new THREE.Mesh(g,makeWaterMaterial({shallow:0x8fe0dc,deep:0x1d7fa8,alpha:0.84,flow:1,edgeFoam:1,surge:0.55}));
   m.renderOrder=3; scene.add(m); return m;
 }
 riverRibbon();
 {
   const eastLake=new THREE.Mesh(new THREE.CircleGeometry(1,48),
-    makeWaterMaterial({shallow:0x93e2da,deep:0x2079a4,alpha:0.85,edgeFoam:1,surge:0.5}));
+    makeWaterMaterial({shallow:0x93e2da,deep:0x2079a4,alpha:0.85,edgeFoam:1,surge:0.85}));
   eastLake.rotation.x=-Math.PI/2;
   eastLake.scale.set(EAST_LAKE.rx,EAST_LAKE.rz,1);
   eastLake.position.set(EAST_LAKE.x,EAST_LAKE.level,EAST_LAKE.z);
@@ -773,7 +827,7 @@ const waterfallParts = [];
   waterfallParts.push(fall);
   // 山脚小湖
   const lake = new THREE.Mesh(new THREE.CircleGeometry(21, 40),
-    makeWaterMaterial({shallow:0x9fe6e2,deep:0x1d7fa8,alpha:0.86,edgeFoam:1,surge:0.45}));
+    makeWaterMaterial({shallow:0x9fe6e2,deep:0x1d7fa8,alpha:0.86,edgeFoam:1,surge:0.75}));
   lake.rotation.x = -Math.PI/2;
   lake.position.set(bottom.x, RIVER[0][2], bottom.z);
   lake.renderOrder = 3;
@@ -825,13 +879,13 @@ function scatter(count, test, maxR){
   const leaves3 = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(1.25, 1),0.40), leafMat, treePts.length);
   const leaves4 = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(1.95, 1),0.36), leafMat, treePts.length); // v21 深色下层叶
   const leaves5 = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(0.95, 1),0.42), leafMat, treePts.length); // v21 顶部高光叶簇
-  const leafHi = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(0.46, 0),0.45), leafMat, treePts.length*9); // v37 冠面9个小叶簇，层次更细
+  const leafHi = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(0.44, 1),0.45), leafMat, treePts.length*12); // v45 冠面12个小叶簇，层次更细
   const barkRings = new THREE.InstancedMesh(new THREE.TorusGeometry(0.42,0.07,6,12), trunkMat, treePts.length*2); // v21 树皮环
   const branches2 = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07,0.16,1.8,6), trunkMat, treePts.length); // v21 第二枝杈
   const branches = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09,0.2,2.1,6), trunkMat, treePts.length);
   const roots = new THREE.InstancedMesh(new THREE.ConeGeometry(0.85,0.9,8), trunkMat, treePts.length); // v15 树根隆起
   const fruits = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2,8,7),
-    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.55}), treePts.length*4); // v15 树冠果实/花点
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.5}), treePts.length*6); // v45 树冠果实/花点 4→6
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const leafColors = [0x2f7d3e,0x478c46,0x256b45,0xe3a0b8,0xecc3cf].map(c=>new THREE.Color(c));
   treePts.forEach((t,i)=>{
@@ -850,11 +904,11 @@ function scatter(count, test, maxR){
     m.compose(p,tq,s); leaves4.setMatrixAt(i,m);
     p.set(t.x-0.35*scale, t.h+(3.6+4.15)*scale, t.z+0.2*scale); s.set(scale,scale*0.9,scale); // 顶层高光叶
     m.compose(p,tq,s); leaves5.setMatrixAt(i,m);
-    for(let hi=0;hi<9;hi++){ // v37 冠面小叶簇：深浅/大小交错
-      const ha=hi*0.72+i*0.7, hy=(4.3+((hi*29+i*7)%13)/4.6)*scale, hr=(1.85+((hi*17+i)%5)*0.14)*scale;
+    for(let hi=0;hi<12;hi++){ // v45 冠面小叶簇：深浅/大小交错
+      const ha=hi*0.54+i*0.7, hy=(4.3+((hi*29+i*7)%13)/4.6)*scale, hr=(1.85+((hi*17+i)%5)*0.14)*scale;
       const hs=scale*(0.75+((hi*23+i*3)%7)*0.11);
       p.set(t.x+Math.cos(ha)*hr, t.h+hy, t.z+Math.sin(ha)*hr); s.set(hs,hs*0.82,hs);
-      m.compose(p,tq,s); leafHi.setMatrixAt(i*9+hi,m);
+      m.compose(p,tq,s); leafHi.setMatrixAt(i*12+hi,m);
     }
     s.set(scale,scale,scale);
     const rq=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,0));
@@ -866,11 +920,11 @@ function scatter(count, test, maxR){
     m.compose(p,bq,s); branches.setMatrixAt(i,m);
     p.set(t.x, t.h+0.28*scale, t.z); q.identity();
     m.compose(p,q,s); roots.setMatrixAt(i,m);
-    for(let fi=0;fi<4;fi++){
-      const fa=fi*1.7+i*0.9;
+    for(let fi=0;fi<6;fi++){
+      const fa=fi*1.12+i*0.9;
       p.set(t.x+Math.cos(fa)*1.9*scale, t.h+(5.1+((fi*37)%10)/9)*scale, t.z+Math.sin(fa)*1.9*scale);
-      m.compose(p,q,s); fruits.setMatrixAt(i*4+fi,m);
-      fruits.setColorAt(i*4+fi, new THREE.Color([0xff8fa8,0xffd94d,0xffffff,0xff7a6b][fi%4]));
+      m.compose(p,q,s); fruits.setMatrixAt(i*6+fi,m);
+      fruits.setColorAt(i*6+fi, new THREE.Color([0xff8fa8,0xffd94d,0xffffff,0xff7a6b][fi%4]));
     }
     // 大部分绿树，少数粉色樱花树
     const lc = Math.random()<0.18 ? leafColors[3+(Math.random()<0.5?0:1)]
@@ -881,7 +935,7 @@ function scatter(count, test, maxR){
     leaves3.setColorAt(i, lc.clone().offsetHSL(0.01, 0, -0.04));
     leaves4.setColorAt(i, lc.clone().offsetHSL(0, 0.04, -0.10)); // 下层更深
     leaves5.setColorAt(i, lc.clone().offsetHSL(-0.01, 0, 0.11)); // 顶层更亮
-    for(let hi=0;hi<9;hi++) leafHi.setColorAt(i*9+hi, lc.clone().offsetHSL(0,0,(hi%3-1)*0.07));
+    for(let hi=0;hi<12;hi++) leafHi.setColorAt(i*12+hi, lc.clone().offsetHSL(0,0,(hi%3-1)*0.07));
   });
   leaves.castShadow = true; // v8: 只主树冠投影，树干/副冠不投影省阴影绘制
   scene.add(trunks); scene.add(branches); scene.add(branches2); scene.add(barkRings); scene.add(roots); scene.add(fruits); scene.add(leaves); scene.add(leaves2); scene.add(leaves3); scene.add(leaves4); scene.add(leaves5); scene.add(leafHi);
@@ -895,12 +949,12 @@ function scatter(count, test, maxR){
   });
   const pTrunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.20,0.40,2.6,9),
     new THREE.MeshStandardMaterial({color:0x6b4a30,roughness:1}),pinePts.length);
-  const pCone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.95,6.2,11),
+  const pCone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.95,6.2,14),
     new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,flatShading:true}),pinePts.length);
-  const pCone2=new THREE.InstancedMesh(new THREE.ConeGeometry(1.28,4.1,11),pCone.material,pinePts.length);
-  const pCone3=new THREE.InstancedMesh(new THREE.ConeGeometry(0.82,2.7,11),pCone.material,pinePts.length); // v21 松树第三层
-  const pCone4=new THREE.InstancedMesh(new THREE.ConeGeometry(2.35,3.4,11),pCone.material,pinePts.length); // v37 松树第四层枝裙
-  const pNeedles=new THREE.InstancedMesh(new THREE.ConeGeometry(0.42,1.5,6),pCone.material,pinePts.length*4); // v37 针叶簇
+  const pCone2=new THREE.InstancedMesh(new THREE.ConeGeometry(1.28,4.1,14),pCone.material,pinePts.length);
+  const pCone3=new THREE.InstancedMesh(new THREE.ConeGeometry(0.82,2.7,14),pCone.material,pinePts.length); // v21 松树第三层
+  const pCone4=new THREE.InstancedMesh(new THREE.ConeGeometry(2.35,3.4,14),pCone.material,pinePts.length); // v37 松树第四层枝裙
+  const pNeedles=new THREE.InstancedMesh(new THREE.ConeGeometry(0.42,1.5,7),pCone.material,pinePts.length*6); // v45 针叶簇 4→6
   const pSnow=new THREE.InstancedMesh(new THREE.ConeGeometry(0.72,1.25,11),
     new THREE.MeshStandardMaterial({color:0xf4f9ff,roughness:0.85,flatShading:true}),pinePts.length); // v21 松顶积雪
   const pm=new THREE.Matrix4(),pq=new THREE.Quaternion();
@@ -919,10 +973,10 @@ function scatter(count, test, maxR){
     pSnow.setMatrixAt(i,pm);
     pm.compose(new THREE.Vector3(t.x,t.h+(2.4+1.15)*sc,t.z),pq,new THREE.Vector3(sc,sc,sc)); // v37 枝裙
     pCone4.setMatrixAt(i,pm); pCone4.setColorAt(i,pCols[(i+3)%pCols.length].clone().offsetHSL(0,0,-0.05));
-    for(let ni=0;ni<4;ni++){ const na=ni*1.62+i*0.9; // v37 针叶簇垂在枝裙边缘
+    for(let ni=0;ni<6;ni++){ const na=ni*1.08+i*0.9; // v45 针叶簇垂在枝裙边缘
       const nq=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.85*Math.sin(na),na,0.85*Math.cos(na)));
       pm.compose(new THREE.Vector3(t.x+Math.cos(na)*1.95*sc,t.h+(2.4+1.5)*sc,t.z+Math.sin(na)*1.95*sc),nq,new THREE.Vector3(sc,sc,sc));
-      pNeedles.setMatrixAt(i*4+ni,pm); pNeedles.setColorAt(i*4+ni,pCols[(i+ni)%pCols.length]); }
+      pNeedles.setMatrixAt(i*6+ni,pm); pNeedles.setColorAt(i*6+ni,pCols[(i+ni)%pCols.length]); }
     addCollider(t.x,t.z,0.5*sc,t.h,t.h+2.8*sc); // v21 松针叶可穿透：只留树干
   });
   scene.add(pTrunk); scene.add(pCone4); scene.add(pCone); scene.add(pCone2); scene.add(pCone3); scene.add(pNeedles); scene.add(pSnow);
@@ -945,7 +999,7 @@ function scatter(count, test, maxR){
     new THREE.MeshLambertMaterial({ color:0x3f8f46 }), flowerPts.length);
   const petals = new THREE.InstancedMesh(petalGeo,
     new THREE.MeshLambertMaterial({ color:0xffffff, side:THREE.DoubleSide, emissive:0x2a0f1c }), flowerPts.length*5);
-  const centers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15,8,6),
+  const centers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15,10,8), // v45 花心更圆润
     new THREE.MeshLambertMaterial({ color:0xffffff }), flowerPts.length);
   const fleaves = new THREE.InstancedMesh(fleafGeo,
     new THREE.MeshLambertMaterial({ color:0x4a9a4e, side:THREE.DoubleSide }), flowerPts.length*2);
@@ -971,8 +1025,8 @@ function scatter(count, test, maxR){
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
   const grassPts = scatter(8000, /* v37 草减量保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
-  const bladeGeo = new THREE.ConeGeometry(0.11, 0.95, 3, 2); // v37 草太长：草叶1.65→0.95
-  bladeGeo.translate(0, 0.43, 0);
+  const bladeGeo = new THREE.ConeGeometry(0.145, 0.82, 4, 2); // v45 草地柔和：草叶更宽更短更软
+  bladeGeo.translate(0, 0.37, 0);
   const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)}, uAir:{value:0} };
   window.__grassUniforms = grassUniforms;
   const gMat = new THREE.MeshLambertMaterial({ color:0xffffff, side:THREE.DoubleSide }); // v37 Lambert更省
@@ -985,7 +1039,7 @@ function scatter(count, test, maxR){
       `#include <begin_vertex>
        #ifdef USE_INSTANCING
          vec3 iPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
-         float bendK = clamp(position.y / 0.90, 0.0, 1.0); // v37 短草弯曲范围同步
+         float bendK = clamp(position.y / 0.78, 0.0, 1.0); // v45 短草弯曲范围同步
          bendK *= bendK;
          // v9 风吹草浪：一波波阵风扫过草地，波峰处草整片倒伏起伏
          float gust = 0.5 + 0.5*sin(uTime*1.15 - iPos.x*0.055 - iPos.z*0.038
@@ -1009,14 +1063,14 @@ function scatter(count, test, maxR){
        #endif`);
   };
   const grass = new THREE.InstancedMesh(bladeGeo, gMat, grassPts.length);
-  const gCols = [0x4c9448,0x65a854,0x357a3c,0x86b95e,0x2c6b42,0x9cc46e].map(c=>new THREE.Color(c));
+  const gCols = [0x6fae62,0x82bc72,0x5a9a5e,0x9cc98a,0x4f8f66,0xb2d69a].map(c=>new THREE.Color(c)); // v45 草色柔和提亮降饱和
   const gm = new THREE.Matrix4(), gq = new THREE.Quaternion(), ge = new THREE.Euler();
   grassPts.forEach((t,i)=>{
     const sc = 0.9+Math.random()*0.8;
     ge.set((Math.random()-0.5)*0.30, Math.random()*Math.PI, (Math.random()-0.5)*0.30);
     gq.setFromEuler(ge);
     // v37 草高约0.7~1.6（原来约1.5~3.6），明显变短不扎眼
-    gm.compose(new THREE.Vector3(t.x,t.h-0.04,t.z), gq, new THREE.Vector3(sc,sc*(0.80+Math.random()*0.45),sc));
+    gm.compose(new THREE.Vector3(t.x,t.h-0.04,t.z), gq, new THREE.Vector3(sc,sc*(0.72+Math.random()*0.38),sc)); // v45 草高再收一点，柔和不扎
     grass.setMatrixAt(i,gm);
     grass.setColorAt(i, gCols[Math.floor(Math.random()*gCols.length)]);
   });
@@ -1652,7 +1706,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     if(h<2.2||h>34||!bambooZone(x,z)||riverInfo(x,z).d<13) continue;
     pts.push({x,z,h});
   }
-  const culmGeo=new THREE.CylinderGeometry(0.15,0.23,13,8); culmGeo.translate(0,6.5,0); // v37 竹竿更圆
+  const culmGeo=new THREE.CylinderGeometry(0.15,0.23,13,10); // v45 竹竿更圆 culmGeo.translate(0,6.5,0); // v37 竹竿更圆
   const culms=new THREE.InstancedMesh(culmGeo,
     new THREE.MeshLambertMaterial({color:0xffffff}),pts.length);
   // v37 竹节环：每根3道节，不再是光杆
@@ -1665,7 +1719,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   blShape.quadraticCurveTo(-0.20,0.85,0,0);
   const blGeo=new THREE.ShapeGeometry(blShape,4);
   const bleaves=new THREE.InstancedMesh(blGeo,
-    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),pts.length*5);
+    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),pts.length*7); // v45 竹叶 5→7
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   const culmCols=[0x6fae5a,0x8fbf6a,0x4d8f4e,0xa8c478].map(c=>new THREE.Color(c));
   const leafCols=[0x2e7d46,0x478c4a,0x5da653,0x74b95e].map(c=>new THREE.Color(c));
@@ -1677,10 +1731,10 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     for(let ni=0;ni<3;ni++){ // 竹节沿竿分布
       m.compose(new THREE.Vector3(t.x+lean*(3.2+ni*3.4)*sc,t.h+(3.2+ni*3.4)*sc,t.z),q,new THREE.Vector3(sc,sc,sc));
       nodes.setMatrixAt(i*3+ni,m); }
-    for(let li=0;li<5;li++){ const la=spin+li/5*Math.PI*2, lh=(8.6+((li*37+i)%5)*0.95)*sc;
+    for(let li=0;li<7;li++){ const la=spin+li/7*Math.PI*2, lh=(8.6+((li*37+i)%5)*0.95)*sc;
       e.set(1.02+((li*13+i)%4)*0.16,la,0,'YXZ'); q.setFromEuler(e);
       m.compose(new THREE.Vector3(t.x+Math.sin(la)*0.16*sc,t.h+lh,t.z+Math.cos(la)*0.16*sc),q,new THREE.Vector3(sc,sc,sc));
-      bleaves.setMatrixAt(i*5+li,m); bleaves.setColorAt(i*5+li,leafCols[(i+li)%leafCols.length]); }
+      bleaves.setMatrixAt(i*7+li,m); bleaves.setColorAt(i*7+li,leafCols[(i+li)%leafCols.length]); }
     addCollider(t.x,t.z,0.55*sc,t.h,t.h+13*sc); // v14 竹子防穿
   });
   // v8: 竹子不投影（数量多，阴影开销大）
@@ -2556,22 +2610,34 @@ function initAudio(){
 // + 少量水滴高频，疾跑更响；不是白噪声沙沙声
 function stepSplash(intensity){
   if (!audioCtx || !soundOn || !pinkBuf) return;
+  // v45 踩水声去铁板感：旧版 bandpass 共振（380Hz Q1.2 + 1900Hz）
+  // 听起来像踩铁板/金属 ping。改全低通粉红噪声：哗啦主体频率
+  // 向下扫（水被踩开又合拢）、攻击柔和、尾巴长，再加延迟的水滴串。
   const t = audioCtx.currentTime;
-  const mk = (type,freq,q,peak,decay,rate)=>{
+  const mk = (delay,freqFrom,freqTo,peak,attack,decay,rate)=>{
     const src = audioCtx.createBufferSource();
     src.buffer = pinkBuf; src.loop = true; src.playbackRate.value = rate;
     const f = audioCtx.createBiquadFilter();
-    f.type = type; f.frequency.value = freq; f.Q.value = q;
+    f.type = "lowpass"; f.Q.value = 0.35; // 低 Q 无共振，不金属
+    f.frequency.setValueAtTime(freqFrom, t+delay);
+    f.frequency.exponentialRampToValueAtTime(Math.max(90,freqTo), t+delay+decay);
     const g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.001,peak), t+0.025);
-    g.gain.exponentialRampToValueAtTime(0.0001, t+decay);
+    g.gain.setValueAtTime(0.0001, t+delay);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001,peak), t+delay+attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+delay+decay);
     src.connect(f).connect(g).connect(audioCtx.destination);
-    src.start(t, Math.random()*2); src.stop(t+decay+0.05);
+    src.start(t+delay, Math.random()*2); src.stop(t+delay+decay+0.08);
   };
-  mk("lowpass", 750+Math.random()*350, 0.6, 0.20*intensity, 0.42, 0.9+Math.random()*0.25);
-  mk("bandpass", 380+Math.random()*160, 1.2, 0.13*intensity, 0.30, 0.7);
-  mk("bandpass", 1900+Math.random()*700, 0.8, 0.035*intensity, 0.20, 1.05);
+  // 哗啦主体：中低频水体被踩开，频率 900→260 下扫
+  mk(0, 820+Math.random()*260, 240+Math.random()*70, 0.22*intensity, 0.045, 0.55, 0.82+Math.random()*0.18);
+  // 水花溅起：稍高一点的低通噪声，稍晚、更短
+  mk(0.035, 1500+Math.random()*500, 520, 0.075*intensity, 0.03, 0.34, 0.95+Math.random()*0.2);
+  // 水滴落回：3~4 颗延迟小水花，间隔随机，像水珠滴答回水面
+  const drops = 3 + Math.floor(Math.random()*2);
+  for (let i=0;i<drops;i++){
+    mk(0.14+i*0.09+Math.random()*0.05, 1100+Math.random()*500, 420,
+       0.028*intensity, 0.018, 0.16, 1.0+Math.random()*0.25);
+  }
 }
 function chime(notes){
   if (!audioCtx || !soundOn) return;
@@ -2854,7 +2920,13 @@ function step(dt){
     let move = input.move;
     if (keys["w"] || keys["arrowup"]) move = 1;
     if (keys["s"] || keys["arrowdown"]) move = -1;
-    const walkMove = move; // 负值=后退，人物朝向不变
+    // v45 方向向两边拖人物会动：左右推摇杆（或 A/D）时人物转向的
+    // 同时朝前走，不再原地站着只转视角；上推前进、下拉后退不变。
+    // 侧推满格约 0.89 前进量（摇杆曲线满推 0.85），斜推取较大者。
+    const sidePush = Math.abs(turn);
+    let walkMove = move;
+    if (walkMove >= 0) walkMove = Math.max(walkMove, sidePush > 0.08 ? Math.min(1, sidePush*1.05) : 0);
+    // 负值=后退，人物朝向不变（下拉后退时侧推不抵消后退）
     smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13);
     heading -= smoothTurn * 1.9 * dt;
     bank += (0 - bank) * Math.min(1, dt*8);

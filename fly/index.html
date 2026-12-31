@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v13</title>
+<title>花海飞行 v14</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -98,7 +98,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v13</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v14</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -115,7 +115,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v13 · 水面涌浪 · 全屏按钮</div>
+  <div class="ver">v14 · 防穿模 · 声音修正 · 花瓣大增</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -128,7 +128,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v13 =================
+/* ================= 花海飞行 v14 =================
+   v14：贴水只哗啦浪花声（去掉高频嘶声，不再像沙沙）、沙沙声只在绿色草地区域贴地响；
+        防穿模（地形多点采样+河湖水面、房子/树/竹/岩石/灯塔/风车/浮岛碰撞推出、相机防穿）；
+        地面樱花瓣 7600→15000 片。
    v13：水面涌动的波浪感（多方向涌浪起伏、浪峰翻白、波光随浪移动）、局内全屏按钮（点按切换、横屏锁定）。
    v12：贴水飞行声音改哗啦哗啦浪花拍打声（一波波涌起退下、随速度变急）、
         草原地面成片铺满半透明樱花瓣，贴地飞过被气流吹开卷起。
@@ -251,6 +254,34 @@ function regionAt(x,y,z){
   const g=heightAt(x,z);
   if(g<1.6) return "🌊 星光海岸";
   return "🌿 翡翠草原";
+}
+// ---------- v14 防穿模：圆柱碰撞体空间网格（房子/树/竹/岩石等） ----------
+const COLLIDERS=new Map(); const COLL_CELL=24;
+function addCollider(x,z,r,y0,y1){
+  const c={x,z,r,y0,y1};
+  const x0=Math.floor((x-r)/COLL_CELL), x1=Math.floor((x+r)/COLL_CELL);
+  const z0=Math.floor((z-r)/COLL_CELL), z1=Math.floor((z+r)/COLL_CELL);
+  for(let cx=x0;cx<=x1;cx++) for(let cz=z0;cz<=z1;cz++){
+    const k=cx+","+cz;
+    if(!COLLIDERS.has(k)) COLLIDERS.set(k,[]);
+    COLLIDERS.get(k).push(c);
+  }
+}
+// 把点 p（半径 pr）推出碰撞体；接近顶部时抬到顶上滑过，不硬穿
+function resolveCollisions(p,pr,liftTop){
+  const cx=Math.floor(p.x/COLL_CELL), cz=Math.floor(p.z/COLL_CELL);
+  for(let gx=cx-1;gx<=cx+1;gx++) for(let gz=cz-1;gz<=cz+1;gz++){
+    const list=COLLIDERS.get(gx+","+gz); if(!list) continue;
+    for(const c of list){
+      if(p.y<c.y0-0.5 || p.y>c.y1+pr) continue;
+      const dx=p.x-c.x, dz=p.z-c.z, rr=c.r+pr, d2=dx*dx+dz*dz;
+      if(d2>=rr*rr) continue;
+      if(liftTop && p.y>c.y1-1.9){ p.y=Math.max(p.y,c.y1+1.05); continue; }
+      const d=Math.sqrt(d2);
+      if(d<0.001){ p.x=c.x+rr; continue; }
+      p.x=c.x+dx/d*rr; p.z=c.z+dz/d*rr;
+    }
+  }
 }
 function heightAt(x, z){
   const r = Math.sqrt(x*x + z*z);
@@ -658,6 +689,7 @@ function scatter(count, test){
     // 大部分绿树，少数粉色樱花树
     const lc = Math.random()<0.18 ? leafColors[3+(Math.random()<0.5?0:1)]
                                   : leafColors[Math.floor(Math.random()*3)];
+    addCollider(t.x,t.z,2.0*scale,t.h,t.h+8.4*scale); // v14 树防穿
     leaves.setColorAt(i, lc);
     leaves2.setColorAt(i, lc.clone().offsetHSL(0, 0, 0.05));
     leaves3.setColorAt(i, lc.clone().offsetHSL(0.01, 0, -0.04));
@@ -687,6 +719,7 @@ function scatter(count, test){
     pCone.setMatrixAt(i,pm); pCone.setColorAt(i,pCols[i%pCols.length]);
     pm.compose(new THREE.Vector3(t.x,t.h+(2.4+5.6)*sc,t.z),pq,new THREE.Vector3(sc,sc,sc));
     pCone2.setMatrixAt(i,pm); pCone2.setColorAt(i,pCols[(i+1)%pCols.length]);
+    addCollider(t.x,t.z,1.5*sc,t.h,t.h+9.6*sc); // v14 松树防穿
   });
   scene.add(pTrunk); scene.add(pCone); scene.add(pCone2);
 }
@@ -765,7 +798,7 @@ function scatter(count, test){
 }
 
 // ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=7600; // 950 个花瓣簇 × 每簇 8 片，草地上成片铺满
+const GPETAL_N=15000; // v14 花瓣大增：1700 个花瓣簇 × 每簇约 9 片，草地铺得更满
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
@@ -773,7 +806,7 @@ const gPetalScale=new Float32Array(GPETAL_N);
 let groundPetals=null;
 {
   // v12 花瓣簇中心只落在草地（翡翠草原+花海边缘），避开竹海/峡谷/小镇/河湖/雪山高处
-  const pts=scatter(950,(x,z,h)=>h>2.2&&h<30&&riverInfo(x,z).d>12&&lakeInfo(x,z)>1.05&&canyonInfo(x,z)>30
+  const pts=scatter(1700,(x,z,h)=>h>2.2&&h<30&&riverInfo(x,z).d>12&&lakeInfo(x,z)>1.05&&canyonInfo(x,z)>30
     &&!bambooZone(x,z)&&Math.hypot(x-TOWN.x,z-TOWN.z)>62);
   // v11 樱花瓣形状：圆润瓣身 + 顶部小缺口
   const shape=new THREE.Shape();
@@ -788,7 +821,7 @@ let groundPetals=null;
   const cols=[0xffc9dd,0xffdce9,0xffffff,0xffb7d1,0xfff0f5].map(c=>new THREE.Color(c)); // v11 樱花粉白
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   for(let i=0;i<GPETAL_N;i++){
-    const t=pts[Math.floor(i/8)%Math.max(1,pts.length)]||{x:0,z:0,h:8};
+    const t=pts[Math.floor(i/9)%Math.max(1,pts.length)]||{x:0,z:0,h:8};
     // 簇内散开铺成一片：中心密、边缘疏，像落樱铺满草地
     const ca=Math.random()*Math.PI*2, cr=Math.pow(Math.random(),0.6)*7.5;
     const x=t.x+Math.cos(ca)*cr, z=t.z+Math.sin(ca)*cr;
@@ -815,7 +848,7 @@ function updateGroundPetals(dt){
   for(let i=0;i<GPETAL_N;i++){
     const ix=i*3;
     if(gPetalState[i]===0){
-      if(!canBlow||activated>=140) continue; // v12 花瓣多了，每帧多吹起一些
+      if(!canBlow||activated>=220) continue; // v14 花瓣大增，每帧多吹起一些
       const dx=gPetalPos[ix]-pos.x, dz=gPetalPos[ix+2]-pos.z;
       const d2=dx*dx+dz*dz;
       if(d2>blowR*blowR) continue;
@@ -1071,6 +1104,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     if(o.geometry.boundingSphere && o.geometry.boundingSphere.radius < 1.6*scale) detailMeshes.push(o);
   });
   g.userData={cx:x,cz:z,detailMeshes};
+  addCollider(x,z,Math.hypot(w,d)/2*0.86,heightAt(x,z)-0.15,heightAt(x,z)-0.15+h+2.7*scale); // v14 房子防穿（可滑上屋顶）
   houseGroups.push(g);
   scene.add(g);
   return g;
@@ -1107,6 +1141,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
       const y=heightAt(x,z);
       lm.makeTranslation(x,y+1.8,z); poles.setMatrixAt(i,lm);
       lm.makeTranslation(x,y+3.85,z); globes.setMatrixAt(i,lm);
+      addCollider(x,z,0.5,y,y+4.3); // v14 路灯防穿
     });
     scene.add(poles); scene.add(globes);
   }
@@ -1133,6 +1168,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   tower.add(cap);
   tower.position.set(lx, lh, lz);
   scene.add(tower);
+  addCollider(lx,lz,3.4,lh,lh+23); // v14 灯塔防穿
   // 风车（小山丘上）
   const wx = 158, wz = -130, wh = heightAt(wx,wz);
   const mill = new THREE.Group();
@@ -1160,6 +1196,8 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   mill.position.set(wx, wh, wz);
   mill.rotation.y = 0.7;
   scene.add(mill);
+  addCollider(wx,wz,3.6,wh,wh+14.5); // v14 风车防穿
+  addCollider(wx,wz,5.6,wh+7.5,wh+18.5); // 风车叶片范围
 }
 
 // ---------- 竹海峡谷：上千根竹子实例化 ----------
@@ -1187,6 +1225,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     culms.setMatrixAt(i,m); culms.setColorAt(i,culmCols[i%culmCols.length]);
     m.compose(new THREE.Vector3(t.x,t.h+10.5*sc,t.z),q,new THREE.Vector3(sc,sc,sc));
     bleaves.setMatrixAt(i,m); bleaves.setColorAt(i,leafCols[i%leafCols.length]);
+    addCollider(t.x,t.z,0.55*sc,t.h,t.h+13*sc); // v14 竹子防穿
   });
   // v8: 竹子不投影（数量多，阴影开销大）
   scene.add(culms); scene.add(bleaves);
@@ -1211,6 +1250,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     e.set(Math.random()*3,Math.random()*3,Math.random()*3); q.setFromEuler(e);
     m.compose(new THREE.Vector3(t.x,t.h+sc*0.25,t.z),q,new THREE.Vector3(sc,sc*0.72,sc));
     rocks.setMatrixAt(i,m); rocks.setColorAt(i,cols[i%cols.length]);
+    addCollider(t.x,t.z,sc*0.85,t.h-0.5,t.h+sc*0.95); // v14 岩石防穿
   });
   rocks.receiveShadow=true; scene.add(rocks);
 }
@@ -1223,6 +1263,11 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   arch.position.set(ax,heightAt(ax,az)+1.5,az);
   arch.rotation.y=Math.atan2(430-280,242-148)+Math.PI/2;
   arch.castShadow=true; scene.add(arch);
+  { // v14 石拱门两根门柱防穿，中间拱洞仍可穿过
+    const ry=arch.rotation.y, px=Math.cos(ry)*17, pz=-Math.sin(ry)*17, by=heightAt(ax,az);
+    addCollider(ax+px,az+pz,3.6,by-1,by+17);
+    addCollider(ax-px,az-pz,3.6,by-1,by+17);
+  }
   const spires=new THREE.InstancedMesh(new THREE.ConeGeometry(2.6,15,7),archMat,70);
   const sm=new THREE.Matrix4(),sq=new THREE.Quaternion(),se=new THREE.Euler();
   let placed=0,guard=0;
@@ -1238,6 +1283,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     se.set((Math.random()-0.5)*0.16,Math.random()*3,(Math.random()-0.5)*0.16); sq.setFromEuler(se);
     sm.compose(new THREE.Vector3(x,h+6*sc,z),sq,new THREE.Vector3(sc,sc,sc));
     spires.setMatrixAt(placed++,sm);
+    addCollider(x,z,2.2*sc,h,h+13*sc); // v14 石柱防穿
   }
   spires.count=placed; scene.add(spires);
 }
@@ -1277,6 +1323,7 @@ const floatWaterfalls=[];
       crown.position.set(tx,5.2,tz); g.add(crown);
       const crown2=new THREE.Mesh(new THREE.IcosahedronGeometry(1.5,1),crown.material);
       crown2.position.set(tx+1.4,6.6,tz+0.5); g.add(crown2);
+      addCollider(f.x+tx,f.z+tz,2.2,f.y,f.y+8.2); // v14 浮岛树防穿
     }
     // 垂落的小瀑布（半透明，随时间闪动）
     const fall=new THREE.Mesh(new THREE.PlaneGeometry(3.2,26,1,8),
@@ -1754,9 +1801,9 @@ function initAudio(){
     };
     // v12 哗啦哗啦浪花声三层：中频哗啦主体 + 低频浪涌 + 高频泡沫嘶声，
     // 主循环里按浪的节奏一波波涌起退下，不再是恒定水声
-    const sp=mkNoise("bandpass",780,0.65,0.72); splashGain=sp.gain; splashFilter=sp.filter;
+    const sp=mkNoise("bandpass",520,0.45,0.55); splashGain=sp.gain; splashFilter=sp.filter; // v14 哗啦主体更低沉宽频，不像沙沙
     const sp2=mkNoise("lowpass",420,0.4,0.5);
-    const sp3=mkNoise("bandpass",3200,0.7,1.15); splashHissGain=sp3.gain;
+    const sp3=mkNoise("bandpass",1400,0.5,0.85); splashHissGain=sp3.gain; // v14 泡沫声降到中频，不再是高频沙沙
     // 把第二路低频水声并到 splashGain 控制（用恒定增益转发）
     // v10 草沙沙声：高频细噪声，贴地吹开草时响起
     const gr=mkNoise("bandpass",4300,0.8,1.35); grassGain=gr.gain;
@@ -1968,12 +2015,25 @@ function step(dt){
     pos.z += Math.cos(heading) * speed * dt;
     pos.y += climbVel * dt;
 
-    // 贴地不死：滑行/自动抬升（浮岛顶面也能贴着疾驰）
-    let groundY = Math.max(heightAt(pos.x, pos.z), 0);
+    // v14 防穿模：地形多点采样（中心+前方+两侧，陡坡不扎进山体），
+    // 河湖按水面高度托住（不穿水面），浮岛顶面可贴着疾驰、锥体侧面推出
+    const pfx=Math.sin(heading), pfz=Math.cos(heading);
+    let groundY = Math.max(heightAt(pos.x,pos.z), 0,
+      heightAt(pos.x+pfx*3.2,pos.z+pfz*3.2),
+      heightAt(pos.x+pfz*1.7,pos.z-pfx*1.7),
+      heightAt(pos.x-pfz*1.7,pos.z+pfx*1.7));
+    { const ri2=riverInfo(pos.x,pos.z); if(ri2.d<10) groundY=Math.max(groundY,ri2.level); }
+    if(lakeInfo(pos.x,pos.z)<1) groundY=Math.max(groundY,EAST_LAKE.level);
     for(const f of FLOAT_ISLANDS){
-      if(Math.hypot(pos.x-f.x,pos.z-f.z)<f.r && pos.y>f.y-14) groundY=Math.max(groundY,f.y);
+      const fd=Math.hypot(pos.x-f.x,pos.z-f.z);
+      if(fd<f.r && pos.y>f.y-7) groundY=Math.max(groundY,f.y);
+      else if(fd<f.r+1.3 && pos.y<=f.y-7 && pos.y>f.y-4.5-f.r*1.55){
+        // 浮岛倒锥侧面：按该高度锥体半径把人推出，不穿岛体
+        const coneR=Math.max(0.5, f.r*0.82*(pos.y-(f.y-4.5-f.r*1.55))/(f.r*1.55))+1.3;
+        if(fd<coneR && fd>0.01){ pos.x=f.x+(pos.x-f.x)/fd*coneR; pos.z=f.z+(pos.z-f.z)/fd*coneR; }
+      }
     }
-    const minY = groundY + 2.3;
+    const minY = groundY + 2.6;
     if (pos.y < minY){
       pos.y = minY;
       if (climbVel < 0) climbVel = 0;
@@ -1991,6 +2051,9 @@ function step(dt){
       }
     }
     if (pos.y > 145){ pos.y = 145; if (climbVel>0) climbVel = 0; }
+    // v14 房子/树/竹/岩石等碰撞推出，推完再保底不低于地面
+    resolveCollisions(pos,1.15,true);
+    if (pos.y < minY) pos.y = minY;
 
     // 飞太远：温柔地把方向掰回岛上
     const distC = Math.hypot(pos.x, pos.z);
@@ -2134,20 +2197,24 @@ function step(dt){
                                  +0.16*Math.sin(wavePhase*2.63+1.3));
       const splashBase = (soundOn&&wakeK>0.05) ? Math.min(0.36,wakeK*(0.05+speed*0.0052)) : 0;
       const splashT = splashBase*surge;
-      // v11 沙沙声严格只在贴地草地响：草原地形、非花海/竹海/峡谷/小镇/河湖/雪山/海面，高空不响
+      // v14 沙沙声只在绿色草地区域贴地响：绿草地（非粉紫花海/沙滩/岩石陡坡/竹海/
+      // 峡谷/小镇/河湖/雪山/海面）才响；贴水时绝不响（贴水只有哗啦浪花声）
       const gh = heightAt(pos.x,pos.z);
-      const onGrass = gh>2.2 && gh<30 && (pos.y-gh)<7.5 && skim>0.25
-        && flowerZone(pos.x,pos.z)<0.35 && !bambooZone(pos.x,pos.z)
+      const slopeHere = Math.abs(heightAt(pos.x+3,pos.z)-gh) + Math.abs(heightAt(pos.x,pos.z+3)-gh);
+      const onGrass = wakeK<=0.05 && gh>2.4 && gh<30 && (pos.y-gh)<6.5 && skim>0.25
+        && flowerZone(pos.x,pos.z)<0.42 && slopeHere<2.6 && !bambooZone(pos.x,pos.z)
         && canyonInfo(pos.x,pos.z)>46 && Math.hypot(pos.x-TOWN.x,pos.z-TOWN.z)>72
-        && riverInfo(pos.x,pos.z).d>24 && lakeInfo(pos.x,pos.z)>1.25;
+        && riverInfo(pos.x,pos.z).d>24 && lakeInfo(pos.x,pos.z)>1.25
+        && !SNOW_PEAKS.some(pk=>Math.hypot(pos.x-pk[0],pos.z-pk[1])<110);
       const flutter = 0.72+0.28*Math.sin(elapsed*23)+0.14*Math.sin(elapsed*37.7);
       const grassT = (soundOn&&onGrass) ? Math.min(0.26,skim*(0.02+speed*0.0042))*flutter : 0;
       if (splashGain) splashGain.gain.value += (splashT-splashGain.gain.value)*0.30;
       // 低频浪涌在浪头涌起时最厚，泡沫嘶声在浪花拍碎时最响
       if (splashLowGain) splashLowGain.value += (splashBase*(0.45+0.75*surge)-splashLowGain.value)*0.22;
-      if (splashHissGain) splashHissGain.gain.value += (splashBase*Math.max(0,surge-0.25)*0.85-splashHissGain.gain.value)*0.35;
-      if (splashFilter) splashFilter.frequency.value = 520+speed*14+460*surge*wakeK; // 浪涌起时音色变亮
-      if (grassGain) grassGain.gain.value += (grassT-grassGain.gain.value)*0.22;
+      if (splashHissGain) splashHissGain.gain.value += (splashBase*Math.max(0,surge-0.25)*0.32-splashHissGain.gain.value)*0.35; // v14 泡沫声只做点缀
+      if (splashFilter) splashFilter.frequency.value = 360+speed*6+260*surge*wakeK; // v14 浪涌起时略变亮，整体保持哗啦低沉
+      // v14 离开绿色区域/贴水时沙沙声快速切断，不拖尾到水面上
+      if (grassGain) grassGain.gain.value += (grassT-grassGain.gain.value)*(grassT>0?0.22:0.55);
     }
     updateGroundPetals(dt);
   } else {
@@ -2230,6 +2297,9 @@ function step(dt){
   const camGround = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
   if (behind.y < camGround) behind.y = camGround;
   camPos.lerp(behind, Math.min(1, dt*4.2));
+  // v14 相机防穿模：不钻地、不进房子树里
+  camPos.y = Math.max(camPos.y, Math.max(heightAt(camPos.x,camPos.z),0)+1.7);
+  resolveCollisions(camPos,0.8,false);
   camera.position.copy(camPos);
   const targetFov = playing && speed > 21 ? 62 + Math.min(21,(speed-21)*0.55) + skim*4 : 62;
   if (Math.abs(camera.fov-targetFov) > 0.05){

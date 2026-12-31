@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v35</title>
+<title>花海飞行 v36</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v35</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v36</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,12 +116,12 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v33 · 贴地飞行不弹跳 · 人物相机平稳滑行</div>
+  <div class="ver">v36 · 地面不再变黑 · 贴地摇杆向下可降高 · 抬头不翻转</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
-     请横屏游玩 · 在画面上拖动转动视角，往上拖爬升（抬头无限制、能翻圈）、往下拖下降<br>
+     请横屏游玩 · 在画面上拖动转动视角，往上拖爬升（抬头有上限、不会翻转）、往下拖下降；贴地时摇杆向下可降低高度<br>
      左摇杆左右转向 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
      电脑：拖动鼠标转视角 · A/D 转向 · W/S 抬头低头 · Shift 加速 · F 切换行走</p>
   <button id="startButton">开始飞行 🧹</button>
@@ -130,7 +130,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v34 =================
+/* ================= 花海飞行 v36 =================
+   v36：地面玩着玩着变全黑彻底修复——地形不再用细节贴图 map/bumpMap
+        （贴图一旦失效整片地乘黑），改纯顶点色 Lambert 材质+环境光保底，
+        且地面不再接收阴影（阴影贴图异常时整片压黑）；灰色方块是无贴图
+        的风线 Points（方形点），改柔边圆形贴图+alphaTest，花瓣贴图同理。
+        贴地时摇杆向下可降低高度；向上滑动屏幕抬头有上限、人物不翻转
+        （取消 v29 翻圈）。
    v34：画质太糊修复——找到主因：动态分辨率旧阈值在60Hz屏幕上降档后
         永远升不回（升回要帧时<10.5ms，60Hz一帧就是16.7ms），像素比
         一路降到0.6后整局糊着。改像素比上限1.35→1.8、下限0.6→1.0，
@@ -283,7 +289,8 @@ sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.6;
 scene.add(sun);
 scene.add(sun.target);
-scene.add(new THREE.HemisphereLight(0xc4dcee, 0x66785a, 0.62));
+scene.add(new THREE.HemisphereLight(0xc4dcee, 0x66785a, 0.72));
+scene.add(new THREE.AmbientLight(0xffffff, 0.34)); // v36 环境光保底，地面永不全黑
 const fill = new THREE.DirectionalLight(0xcfe4ff, 0.28);
 fill.position.set(-180, 120, -140);
 scene.add(fill);
@@ -529,19 +536,13 @@ const ISLAND_R = 565; // v10 扩大地图
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
-  const detailC=document.createElement('canvas'); detailC.width=detailC.height=512; // v34 地形细节贴图512更清晰
-  const dg=detailC.getContext('2d'); dg.fillStyle='#f4f6f0'; dg.fillRect(0,0,512,512); // v35 修复：512画布必须全填，旧版只填256导致3/4黑格棋盘
-  for(let i=0;i<16000;i++){ const v=218+Math.floor(Math.random()*34);
-    dg.fillStyle=`rgb(${v-14},${v},${v-18})`;
-    dg.fillRect(Math.random()*512,Math.random()*512,2.2,3.6); }
-  for(let i=0;i<700;i++){ dg.fillStyle='rgba(120,110,80,0.10)';
-    dg.fillRect(Math.random()*512,Math.random()*512,4,2.5); }
-  const detailTex=new THREE.CanvasTexture(detailC);
-  detailTex.wrapS=detailTex.wrapT=THREE.RepeatWrapping; detailTex.repeat.set(72,72); // v35 重复降低，纹理更自然不棋盘
-  detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors:true, map:detailTex,
-    bumpMap:detailTex, bumpScale:0.10, roughness:0.96, metalness:0 })); // v35 凹凸收小，避免格纹
-  ground.receiveShadow = true;
+  // v36 地面变黑彻底修复：不再给地形挂细节贴图 map/bumpMap（贴图失效时
+  // 顶点色会被整片乘黑，玩着玩着地面全黑、之前还出过黑绿棋盘），改纯
+  // 顶点色 Lambert 材质 + 微自发光保底；地面不再接收阴影，避免阴影贴图
+  // 异常把整片地压黑。草地/花海颜色全靠顶点色渐变，长时间运行不黑。
+  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors:true,
+    emissive:0x141c10 }));
+  ground.receiveShadow = false;
   scene.add(ground);
 }
 
@@ -963,7 +964,7 @@ let groundPetals=null;
   shape.bezierCurveTo(-0.48,0.28,-0.46,-0.35,0,-0.62);
   const geo=new THREE.ShapeGeometry(shape,6); geo.rotateX(-Math.PI/2);
   groundPetals=new THREE.InstancedMesh(geo,
-    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.52,depthWrite:false}),GPETAL_N); // v22 花瓣降低饱和度，半透明柔和浅粉
+    new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x5a2a3a,side:THREE.DoubleSide,transparent:true,opacity:0.52,depthWrite:false,alphaTest:0.02}),GPETAL_N); // v22 花瓣降低饱和度，半透明柔和浅粉
   groundPetals.frustumCulled=false;
   const cols=[0xf0a8c0,0xeeb4c9,0xf5c8d8,0xe5a0b8,0xf2bccc,0xeab0c4,0xdf9db2].map(c=>new THREE.Color(c)); // v22 地面樱花瓣降低饱和度：柔和浅粉
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
@@ -983,6 +984,7 @@ let groundPetals=null;
     groundPetals.setColorAt(i,cols[Math.floor(Math.random()*cols.length)]);
   }
   groundPetals.instanceMatrix.needsUpdate=true;
+  if(groundPetals.instanceColor) groundPetals.instanceColor.needsUpdate=true; // v36 实例颜色明确上传，不变灰
   scene.add(groundPetals);
 }
 // v23 花瓣空间网格：吹起时只查玩家附近格子，不再每0.05秒扫4.5万片（卡顿主因之一）
@@ -2121,11 +2123,11 @@ const sakuraTex=(()=>{
   g.bezierCurveTo(10,16,10,44,32,58); g.fill();
   g.strokeStyle='rgba(205,145,168,0.65)'; g.lineWidth=2;
   g.beginPath(); g.moveTo(32,56); g.quadraticCurveTo(30,34,32,18); g.stroke();
-  const t=new THREE.CanvasTexture(c); return t;
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.needsUpdate=true; return t;
 })();
 const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
   size:0.9, map:sakuraTex, vertexColors:true, transparent:true, opacity:0.44, // v22 尾流樱花柔和低饱和，半透明不遮眼
-  depthWrite:false, sizeAttenuation:true, alphaTest:0.02
+  depthWrite:false, sizeAttenuation:true, alphaTest:0.08
 }));
 trail.frustumCulled = false;
 scene.add(trail);
@@ -2149,8 +2151,14 @@ for (let i=0;i<TRAIL_N;i++){ trailPos[i*3+1]=-100; trailLife[i]=0; }
 const WIND_N=110, windPos=new Float32Array(WIND_N*3), windLife=new Float32Array(WIND_N);
 const windGeo=new THREE.BufferGeometry();
 windGeo.setAttribute("position",new THREE.BufferAttribute(windPos,3));
+// v36 风线灰方块修复：PointsMaterial 无贴图就是方形点，改柔边圆形贴图
+const windTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64;
+  const g=c.getContext('2d'); const gr=g.createRadialGradient(32,32,2,32,32,30);
+  gr.addColorStop(0,'rgba(255,255,255,0.95)'); gr.addColorStop(0.5,'rgba(255,255,255,0.45)');
+  gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64);
+  const t=new THREE.CanvasTexture(c); t.needsUpdate=true; return t; })();
 const windLines=new THREE.Points(windGeo,new THREE.PointsMaterial({
-  color:0xffffff,size:0.42,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true}));
+  color:0xffffff,map:windTex,size:0.55,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true,alphaTest:0.02}));
 windLines.frustumCulled=false; scene.add(windLines);
 for(let i=0;i<WIND_N;i++) windPos[i*3+1]=-200;
 
@@ -2441,12 +2449,10 @@ renderer.domElement.addEventListener("pointermove", e=>{
   heading -= dx * 0.0062; // 左右拖 = 转动视角方向
   // 上下拖 = 抬头/低头：往上拖（dy<0）视角上仰→爬升，往下拖视角下俯→下降；
   // 角度保持不回弹，拖回中间平飞。行走时只作看上下，范围收小。
-  // v29 上下拖灵敏度再稍微提高（0.0115→0.0135/像素）；
-  // 飞行时向上转视角没有限制：往上拖可一直抬头翻圈（viewPitch 上不封顶，
-  // 1=上仰80°、约1.13=竖直、2.25=倒飞、4.5=翻回平飞），往下拖仍封顶满下俯不翻圈防晕；
-  // 行走时只作看上下，范围收小。
+  // v36 向上滑动屏幕人物不会翻转：抬头封顶 1（上仰80°），取消 v29 翻圈；
+  // 往下拖封顶满下俯。行走时只作看上下，范围收小。
   if (walkMode) viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0135, -0.55, 0.55);
-  else viewPitch = Math.max(-1, viewPitch - dy*0.0135);
+  else viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0135, -1, 1);
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
 renderer.domElement.addEventListener("pointerup", dragEnd);
@@ -2472,7 +2478,7 @@ const hintEl = document.getElementById("hintHud");
 const toastEl = document.getElementById("toast");
 const regionEl = document.getElementById("regionHud");
 let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDistSmooth=17.5; // v19 HUD节流+相机距离平滑量
-let viewPitch = 0; // v25 手动视角俯仰：正=抬头爬升，负=低头下降；v29 飞行时向上无上限（1=80°，可翻圈），向下封顶 -1
+let viewPitch = 0; // v36 手动视角俯仰：正=抬头爬升（封顶1=80°，不翻转），负=低头下降（封顶-1）
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
 let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
 let landingToWalk = false; // v27 飞行移动中点行走：自动边飞边落地，触地自动切换
@@ -2623,7 +2629,7 @@ function step(dt){
   if (keys["shift"]) boost = true;
   // v25 飞行升降完全跟随手动视角俯仰；电脑 W/S（或空格/C）抬头/低头
   if (playing && !walkMode){
-    if (keys["w"] || keys["arrowup"] || keys[" "]) viewPitch += dt*3.8; // v29 键盘抬头也无限制可翻圈，灵敏度稍提高
+    if (keys["w"] || keys["arrowup"] || keys[" "]) viewPitch = Math.min(1, viewPitch + dt*3.8); // v36 键盘抬头也封顶，不翻转
     if (keys["s"] || keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*3.8);
   }
   // v29 爬升分量按俯仰角 sin 走：抬头到竖直爬升最快，翻过顶后逐渐变平、倒飞时转下降
@@ -2675,13 +2681,20 @@ function step(dt){
     // v22 上升继承当前速度由慢到快；下降先停滞转换再由慢到最快：
     // 上升输入平滑渐强（身体慢慢上仰），下降前约0.45秒输入几乎不动（空中停滞），
     // 停滞过后下俯输入才逐渐爬满。
-    const rawClimb = climb;
+    let rawClimb = climb;
+    // v36 贴地时轮盘（摇杆）向下可降低高度：低空/贴地时摇杆往下推，
+    // 等效低头下降，越推越低（滑行目标高度同步下压，见 glideTargetY）
+    const stickDown = Math.max(0, -input.move);
+    const altApprox = pos.y - Math.max(heightAt(pos.x,pos.z),0);
+    if (!landingToWalk && stickDown > 0.05 && altApprox < 14)
+      rawClimb = Math.min(rawClimb, -stickDown*0.9);
     if (rawClimb > 0.08){ upHoldT += dt; downHoldT = 0; }
     else if (rawClimb < -0.08){ downHoldT += dt; upHoldT = 0; }
     else { upHoldT = 0; downHoldT = 0; }
     const DOWN_STALL = 0.22; // v24 下降停滞再缩短，停一下立刻冲刺
     const climbRampRate = rawClimb > 0.08 ? 8.5
       : (rawClimb < -0.08 ? (downHoldT < DOWN_STALL ? 2.0 : 9.5) : 8.5); // v26 俯仰跟随更快，拖动立刻有反应
+    climb = rawClimb; // v36 摇杆下压一并进入俯仰/速度计算
     smoothClimb += (climb - smoothClimb) * Math.min(1, dt*climbRampRate);
     turn = smoothTurn; climb = smoothClimb;
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
@@ -2818,7 +2831,7 @@ function step(dt){
     if (glideMode){
       groundContact = true;
       const gOmega = 5.2; // 临界阻尼弹簧：跟得上滑行面但不振荡弹跳
-      const glideTargetY = minY + Math.max(0, rawClimb)*7; // v33 轻抬视角先柔和离地，抬多一点退出滑行爬升
+      const glideTargetY = Math.max(hardY+0.35, minY + Math.max(0, rawClimb)*7 - stickDown*2.1); // v36 贴地摇杆向下压低滑行高度；轻抬视角柔和离地
       glideVel += ((glideTargetY-pos.y)*gOmega*gOmega + 2*gOmega*(smoothGroundVel-glideVel)) * dt; // 前馈滑行面升速，上下坡都贴合不滞后弹跳
       pos.y += glideVel * dt;
       climbVel = glideVel; // 俯冲撞地速度被弹簧吸收，不再反复清零重建

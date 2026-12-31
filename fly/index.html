@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v29</title>
+<title>花海飞行 v30</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v29</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v30</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v29 · 向上转视角无限制可翻圈 · 下降最高250千米/时</div>
+  <div class="ver">v30 · 贴地始终向前不撞地减速 · 建模更精细</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v29 =================
+/* ================= 花海飞行 v30 =================
+   v30：贴地飞行时人物始终保持向前状态——越贴地身体俯仰越收敛到接近水平
+        向前（下俯/上仰只剩约2~3°，翻圈俯仰贴地时也先收回向前，离地爬高
+        后再逐渐恢复大俯仰/翻圈），不再低头扎地；不会撞到地而减速——贴地
+        时水平分量不再被俯仰 cos 压慢，俯冲撞地的垂直速度转成前进速度，
+        贴地滑行保留动量（只极缓慢自然衰减），不因碰地/拉平突然掉速；
+        建模精细度提高（房子二层圆窗+腰线+檐口齿饰+双级台阶+侧墙窗框，
+        均为近距离 LOD 细节，不增加远景负担）。
+   v29：
    v29：向上转动视角没有限制——飞行中往上拖可一直抬头、竖直爬升、倒飞翻圈
         再转回平飞（viewPitch 上不封顶，爬升分量按 sin、水平分量按 cos 随
         俯仰角变化，翻过顶后水平方向自然反过来）；往下拖仍封顶在满下俯，
@@ -1331,6 +1339,41 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
       new THREE.MeshStandardMaterial({color:0x8a8a8a,roughness:0.9}));
     slat.position.set(0,(h+0.95*scale)+dy*scale,d/2-0.54*scale); g.add(slat);
   });
+  // v30 建模精细度：二层圆窗+窗框、墙面腰线、檐口齿饰、双级台阶、侧墙窗十字框
+  // （小零件走已有 LOD：150~190 米外自动隐藏，远景不增加负担）
+  const roundWin=new THREE.Mesh(new THREE.CylinderGeometry(0.42*scale,0.42*scale,0.12,18),winMat);
+  roundWin.rotation.x=Math.PI/2; roundWin.position.set(0,h*0.86,d/2+0.06); g.add(roundWin);
+  const roundFrame=new THREE.Mesh(new THREE.TorusGeometry(0.44*scale,0.07*scale,7,20),trimMat);
+  roundFrame.position.set(0,h*0.86,d/2+0.1); g.add(roundFrame);
+  const roundCrossV=new THREE.Mesh(new THREE.BoxGeometry(0.07*scale,0.8*scale,0.06),trimMat);
+  roundCrossV.position.set(0,h*0.86,d/2+0.13); g.add(roundCrossV);
+  const roundCrossH=new THREE.Mesh(new THREE.BoxGeometry(0.8*scale,0.07*scale,0.06),trimMat);
+  roundCrossH.position.set(0,h*0.86,d/2+0.13); g.add(roundCrossH);
+  const waistLine=new THREE.Mesh(new THREE.BoxGeometry(w+0.16,0.16*scale,d+0.16),trimMat);
+  waistLine.position.y=h*0.44; g.add(waistLine);
+  const dentils=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18*scale,0.2*scale,0.16*scale),trimMat,14);
+  { const dm=new THREE.Matrix4();
+    for(let i=0;i<14;i++){
+      dm.makeTranslation(-w/2+(i+0.5)*(w/14),h-0.22*scale,d/2+0.14*scale);
+      dentils.setMatrixAt(i,dm);
+    } }
+  g.add(dentils);
+  [0,1].forEach(i=>{
+    const stair=new THREE.Mesh(new THREE.BoxGeometry((1.9-i*0.35)*scale,0.16*scale,0.55*scale),
+      new THREE.MeshStandardMaterial({color:i?0xd8cbb8:0xcabfae,roughness:1}));
+    stair.position.set(0,(0.08+i*0.16)*scale,d/2+(1.35-i*0.32)*scale);
+    stair.receiveShadow=true; g.add(stair);
+  });
+  [-1,1].forEach(side=>{
+    const swFrame=new THREE.Mesh(new THREE.BoxGeometry(0.1,1.2*scale,1.2*scale),trimMat);
+    swFrame.position.set(side*(w/2+0.04),h*0.62,0); g.add(swFrame);
+    const swCrossV=new THREE.Mesh(new THREE.BoxGeometry(0.14,1.0*scale,0.09*scale),trimMat);
+    swCrossV.position.set(side*(w/2+0.08),h*0.62,0); g.add(swCrossV);
+    const swCrossH=new THREE.Mesh(new THREE.BoxGeometry(0.14,0.09*scale,1.0*scale),trimMat);
+    swCrossH.position.set(side*(w/2+0.08),h*0.62,0); g.add(swCrossH);
+    const swSill=new THREE.Mesh(new THREE.BoxGeometry(0.34*scale,0.14*scale,1.45*scale),trimMat);
+    swSill.position.set(side*(w/2+0.16*scale),h*0.62-0.68*scale,0); g.add(swSill);
+  });
   g.position.set(x, heightAt(x,z)-0.15, z);
   g.rotation.y = rotY;
   // v8: 只有墙和屋顶投影；小零件标记为远处可隐藏的细节
@@ -2334,6 +2377,8 @@ let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
 let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
 let landingToWalk = false; // v27 飞行移动中点行走：自动边飞边落地，触地自动切换
 let smoothGroundY = null; // v26 贴地平滑地面高度（防弹跳）
+let groundGlide = 0;    // v30 贴地滑行动量：撞地/拉平不减速，只极缓慢衰减
+let groundContact = false; // v30 上一帧是否贴地滑行
 let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
 let toastTimer = 0;
 function toast(msg, ms){
@@ -2417,7 +2462,7 @@ function enterWalk(g, inheritSpeed){
   if (broomGroup) broomGroup.visible = false; // 收回扫把
   modeBtn.textContent = "🧹 骑扫把飞行";
   document.getElementById("boostBtn").textContent = "🏃 疾跑";
-  viewPitch = 0; normalizePitchTo(0); climbVel = 0; skim = 0; boostLevel = 0;
+  viewPitch = 0; normalizePitchTo(0); climbVel = 0; skim = 0; boostLevel = 0; groundGlide = 0; groundContact = false;
   // v27 继承飞行前进速度落地：太快先以疾跑速度滑行，摇杆没推就慢慢减速停下
   walkSpeed = Math.max(0, Math.min(11, inheritSpeed || 0));
   speed = walkSpeed;
@@ -2487,7 +2532,7 @@ function step(dt){
     heading -= smoothTurn * 1.9 * dt;
     bank += (0 - bank) * Math.min(1, dt*8);
     smoothClimb += (0 - smoothClimb) * Math.min(1, dt*8);
-    climbVel = 0; skim = 0; upHoldT = 0; downHoldT = 0;
+    climbVel = 0; skim = 0; upHoldT = 0; downHoldT = 0; groundGlide = 0; groundContact = false;
     let move = input.move;
     if (keys["w"] || keys["arrowup"]) move = 1;
     if (keys["s"] || keys["arrowdown"]) move = -1;
@@ -2549,14 +2594,30 @@ function step(dt){
     const MAX_SPEED = 200 / 3.6;        // 平飞/上升总速度上限
     const MAX_DIVE_SPEED = 250 / 3.6;   // v28 下降/俯冲总速度上限
     const diving = !landingToWalk && rawClimb < -0.08 && downHoldT >= DOWN_STALL;
-    const capTotal = (diving || climbVel < -8) ? MAX_DIVE_SPEED : MAX_SPEED;
+    // v30 贴地滑行动量：上一帧贴地时把当前总速度记为滑行动量，
+    // 之后只极缓慢衰减（约2.9km/h每秒）；拉平/松开俯冲也不突然掉速，
+    // 贴地滑行期间总速度上限放宽到滑行动量（最高仍250封顶）
+    if (!landingToWalk && groundContact && skim > 0.35){
+      groundGlide = Math.max(groundGlide, Math.min(MAX_DIVE_SPEED, Math.hypot(speed, climbVel)));
+    }
+    if (groundGlide > 0) groundGlide = Math.max(0, groundGlide - dt*0.8);
+    const glideCap = (skim > 0.35 && groundGlide > MAX_SPEED)
+      ? Math.min(MAX_DIVE_SPEED, groundGlide) : 0;
+    const capTotal = Math.max((diving || climbVel < -8) ? MAX_DIVE_SPEED : MAX_SPEED, glideCap);
     // 水平分量上限：总速度封顶时，垂直越快、水平能用的越少
     const capHoriz = Math.sqrt(Math.max(0, capTotal*capTotal - climbVel*climbVel));
     const diveBoost = Math.max(0, -climbVel - 10) * 0.55; // v24 下降冲刺前冲更早更强（v28 俯冲总速度250封顶）
     let targetSpeed = Math.min(capHoriz,
       (boost ? 52 : 18) + skim*(boost?3.56:12) - climb*3 + diveBoost);
+    // v30 贴地不撞地减速：目标速度不低于滑行动量，碰地滑行保持速度
+    if (!landingToWalk && skim > 0.35 && groundGlide > targetSpeed){
+      targetSpeed = Math.min(capHoriz, groundGlide);
+    }
     if (landingToWalk) targetSpeed = Math.min(targetSpeed, landingAlt > 26 ? 30 : 19); // v27 落地中逐渐减速但保持前进
-    speed += (targetSpeed - speed) * Math.min(1, dt*(boost?6.5:((skim>0.3)?3.8:2.0)));
+    // v30 贴地时减速响应也放慢：速度只朝目标极缓慢回落，不一碰地就刹
+    const speedRate = targetSpeed >= speed ? (boost?6.5:3.8)
+      : (skim > 0.35 && !landingToWalk ? 0.35 : 2.0);
+    speed += (targetSpeed - speed) * Math.min(1, dt*speedRate);
     if (speed > MAX_DIVE_SPEED) speed = MAX_DIVE_SPEED; // 绝对硬上限：水平分量也不超250km/h
     boostLevel += ((boost?1:0) - boostLevel) * Math.min(1, dt*(boost?7:3.2));
     // v22 升降速度曲线：
@@ -2591,13 +2652,17 @@ function step(dt){
       if (speed > capH) speed = capH;
     }
     // v28 上升总速度也不超200km/h：爬升越快水平分量同步收住，合成封顶200
-    if (!landingToWalk && climbVel > 8){
+    if (!landingToWalk && climbVel > 8 && groundGlide <= MAX_SPEED){
       const capH = Math.sqrt(Math.max(0, MAX_SPEED*MAX_SPEED - climbVel*climbVel));
       if (speed > capH) speed = capH;
     }
 
     // v29 水平分量按俯仰角 cos 走：越接近竖直水平越慢，翻过顶后水平方向反过来（翻圈）
-    const horizK = Math.cos(viewPitch*1.396);
+    // v30 贴地时人物始终向前：水平分量随 skim 收敛回 1，低头贴地也不被
+    // cos 压慢（原来满下俯贴地水平只剩约17%，像撞地减速）；离地后恢复翻圈 cos
+    let horizK = Math.cos(viewPitch*1.396);
+    if (viewPitch >= -1 && viewPitch <= 1) horizK += (1 - horizK) * skim;
+    else horizK += (1 - horizK) * skim * 0.85;
     pos.x += Math.sin(heading) * speed * horizK * dt;
     pos.z += Math.cos(heading) * speed * horizK * dt;
     pos.y += climbVel * dt;
@@ -2632,11 +2697,18 @@ function step(dt){
     }
     groundY = smoothGroundY;
     const minY = groundY + 2.6;
+    groundContact = false;
     if (pos.y < minY){
       pos.y = minY;
-      // v26 不再把下降速度清零：清零后每帧重建又撞地，俯仰/高度锯齿抖动；
-      // 只压到小负值，贴着平滑地面滑行
-      if (climbVel < -1.2) climbVel = -1.2;
+      groundContact = !landingToWalk;
+      // v30 不撞地减速：俯冲撞地的垂直速度转成前进速度（能量守恒式，
+      // 85% 转化、总速度250封顶），而不是被地面吃掉；再压小负值贴地滑行
+      if (climbVel < -1.2){
+        const excess = climbVel*climbVel - 1.44;
+        speed = Math.min(MAX_DIVE_SPEED, Math.sqrt(speed*speed + excess*0.85));
+        groundGlide = Math.max(groundGlide, speed);
+        climbVel = -1.2;
+      }
       // 贴地俯冲：花瓣被大量溅起卷成浪
       if (groundY > 2){
         const n = flowerZone(pos.x,pos.z) > 0.4 ? 6 : 3;
@@ -2930,7 +3002,7 @@ function step(dt){
     rider.position.y += Math.abs(Math.cos(walkPhase)) * (0.10 + runK*0.10) * wk;
   }
   if (!walkMode){
-    rider.position.y += Math.sin(elapsed*2.6)*0.16*(1-skim*0.85); // v26 贴地时浮动收小，不上下弹
+    rider.position.y += Math.sin(elapsed*2.6)*0.16*Math.max(0,1-skim*1.15); // v30 贴地浮动归零，始终平稳向前
   }
   // 俯仰跟随升降（v8 幅度80°）：模型前方是 -Z，rotation.x 为正时鼻尖/身体上仰。
   // 向上飞（smoothClimb/climbVel 为正）→ 身体上仰；向下飞 → 身体下俯。
@@ -2942,18 +3014,22 @@ function step(dt){
   // v9 贴地飞行俯仰收敛：越贴地/贴海，身体越接近水平疾驰，不再80°扎地；
   // 高空仍保留80°前倾后仰。贴地时下俯最多约10°、上仰最多约16°。
   const altNow = pos.y - Math.max(heightAt(pos.x,pos.z),0);
-  const lowK = playing ? THREE.MathUtils.clamp((10-altNow)/7.5,0,1) : 0;
+  const lowK = playing ? THREE.MathUtils.clamp((13-altNow)/9,0,1) : 0; // v30 向前姿态过渡带拉宽，离地不突然仰头/扎头
   const lowSmooth = lowK*lowK*(3-2*lowK);
-  const maxUp = MAX_PITCH*(1-lowSmooth) + 0.28*lowSmooth;
-  const maxDown = MAX_PITCH*(1-lowSmooth) + 0.17*lowSmooth;
+  // v30 贴地始终向前：贴地时上仰最多约3°、下俯最多约2°，身体基本水平
+  // 向前疾驰，不低头扎地也不仰头；离地爬高后才逐渐恢复80°/翻圈俯仰
+  const maxUp = MAX_PITCH*(1-lowSmooth) + 0.05*lowSmooth;
+  const maxDown = MAX_PITCH*(1-lowSmooth) + 0.035*lowSmooth;
   let targetPitch;
   if (playing && !walkMode){
     // v29 身体俯仰跟随视角角：viewPitch 在 -1~1 内按贴地收敛后的幅度走；
-    // 超过 1（继续抬头）不再封顶，身体一直上仰、竖直、倒飞翻圈
+    // 超过 1（继续抬头）不再封顶，身体一直上仰、竖直、倒飞翻圈；
+    // v30 翻圈俯仰贴地时也按 lowSmooth 收回向前，离地后再翻过去
+    const flipPitch = maxUp + (viewPitch-1)*MAX_PITCH;
     targetPitch = viewPitch > 1
-      ? maxUp + (viewPitch-1)*MAX_PITCH
+      ? flipPitch*(1-lowSmooth) + 0.04*lowSmooth
       : (viewPitch >= 0 ? viewPitch*maxUp : viewPitch*maxDown)
-        + THREE.MathUtils.clamp(climbVel*0.008, -0.12, 0.12);
+        + THREE.MathUtils.clamp(climbVel*0.008, -0.12, 0.12)*(1-lowSmooth);
   } else {
     targetPitch = -(0.06 + runK*0.14) * wk; // v26 行走微前倾，疾跑倾得更多（负=向前倾）
   }

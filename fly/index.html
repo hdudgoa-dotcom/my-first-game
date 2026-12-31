@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v25</title>
+<title>花海飞行 v26</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v25</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v26</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v25 · 拖动视角飞行 · 可收扫把行走 · 沙沙声调小</div>
+  <div class="ver">v26 · 上下视角更灵敏 · 贴地不弹跳 · 行走摆臂摆腿</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v25 =================
+/* ================= 花海飞行 v26 =================
+   v26：上下拖动视角灵敏度约翻倍（0.0055→0.0115/像素，键盘W/S同步加快），
+        升降俯仰跟随也加快，抬头低头立刻有反应；
+        贴地飞行不再弹跳——地面高度改平滑跟随（升得快、降得慢，陡坡限滞后
+        防穿模），贴地时不再把升降速度清零重建，人物浮动和相机贴地抬升也平滑；
+        行走动作重做：手臂/腿改肩髋关节枢轴（大腿+小腿膝盖弯曲、鞋子手掌
+        跟着摆，疾跑摆幅频率更大，身体起伏左右 sway+前倾），飞行/行走姿态平滑过渡。
    v25：取消上升/下降按钮，改为在画面上手动拖动转动视角——左右拖转向、
         上下拖抬头/低头，飞行方向跟随视角俯仰（往上拖爬升、往下拖下降，
         视角角度保持，拖回中间平飞）；贴草沙沙声调小（上限约0.22→0.07）；
@@ -1707,7 +1713,7 @@ const birds = [];
 // ---------- 主角：骑扫帚的小女巫（简单几何体拼） ----------
 const rider = new THREE.Group();
 let scarf;
-let broomGroup = null; const walkLegs = [], walkArms = []; // v25 行走模式引用
+let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], flightOnlyParts = []; // v26 行走关节枢轴（肩/髋/膝）+飞行专属小件
 {
   const skin = new THREE.MeshStandardMaterial({ color:0xf2c9a4, roughness:0.65 });
   const dressMat = new THREE.MeshStandardMaterial({ color:0x6d55b8, roughness:0.85 });
@@ -1768,28 +1774,43 @@ let broomGroup = null; const walkLegs = [], walkArms = []; // v25 行走模式�
   hatBand.position.set(0.02, 2.82, -0.26);
   hatBand.rotation.x = Math.PI/2 + 0.15;
   rider.add(hatBand);
-  // 手臂扶着扫帚杆
+  // v26 手臂/腿改关节枢轴：枢轴在肩/髋，肢体向下挂在枢轴里，
+  // 摆动时绕关节转（旧版绕肢体自身中心转，幅度小又被裙子挡，看不出走路）。
+  // 大腿+小腿两段，膝盖能弯；手掌、鞋子挂在肢体末端跟着摆。
   [-1,1].forEach(side=>{
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.15, 8), dressMat);
-    arm.position.set(side*0.48, 1.35, -0.55);
-    arm.rotation.z = side*0.55;
-    arm.rotation.x = -0.75;
-    walkArms.push(arm);
-    rider.add(arm);
+    // 手臂：肩枢轴，飞行时向前扶扫帚杆，行走时垂下前后摆
+    const armPivot = new THREE.Group();
+    armPivot.position.set(side*0.44, 1.86, -0.22);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 1.05, 8), dressMat);
+    arm.position.set(0, -0.5, 0);
+    armPivot.add(arm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), skin);
-    hand.position.set(side*0.22, 0.95, -0.95);
-    rider.add(hand);
-    // 腿垂在扫帚两边 + 小鞋子
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 1.0, 8), skin);
-    leg.position.set(side*0.42, 0.35, -0.25);
-    leg.rotation.z = side*0.35;
-    walkLegs.push(leg);
-    rider.add(leg);
+    hand.position.set(0, -1.05, 0);
+    armPivot.add(hand);
+    armPivot.userData.side = side;
+    walkArms.push(armPivot);
+    rider.add(armPivot);
+    // 腿：髋枢轴 + 膝枢轴，飞行垂在扫帚两边，行走迈步
+    const legPivot = new THREE.Group();
+    legPivot.position.set(side*0.27, 0.92, 0.02);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.58, 8), skin);
+    thigh.position.set(0, -0.29, 0);
+    legPivot.add(thigh);
+    const kneePivot = new THREE.Group();
+    kneePivot.position.set(0, -0.58, 0);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.55, 8), skin);
+    shin.position.set(0, -0.27, 0);
+    kneePivot.add(shin);
     const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8),
       new THREE.MeshLambertMaterial({ color:0xe84a5f }));
-    shoe.position.set(side*0.6, -0.12, -0.32);
-    shoe.scale.set(1, 0.7, 1.4);
-    rider.add(shoe);
+    shoe.position.set(0, -0.56, -0.07);
+    shoe.scale.set(1, 0.7, 1.45);
+    kneePivot.add(shoe);
+    legPivot.add(kneePivot);
+    legPivot.userData.side = side;
+    walkLegs.push(legPivot);
+    walkKnees.push(kneePivot);
+    rider.add(legPivot);
   });
   [-1,1].forEach(side=>{
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
@@ -1847,7 +1868,7 @@ let broomGroup = null; const walkLegs = [], walkArms = []; // v25 行走模式�
   [-1,1].forEach(side=>{
     const boot=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.19,0.42,8),
       new THREE.MeshStandardMaterial({color:0x7a3b2e,roughness:0.7}));
-    boot.position.set(side*0.56,0.02,-0.3); boot.rotation.z=side*0.3; rider.add(boot);
+    boot.position.set(side*0.56,0.02,-0.3); boot.rotation.z=side*0.3; rider.add(boot); flightOnlyParts.push(boot); // v26 行走时隐藏
   });
   [1.55,1.95].forEach(dz=>{
     const rope=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.05,6,14),
@@ -1886,7 +1907,7 @@ let broomGroup = null; const walkLegs = [], walkArms = []; // v25 行走模式�
     clip.position.set(sd*0.42,2.62,-0.58); rider.add(clip);
     const cuff=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.06,6,12),
       new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.9}));
-    cuff.position.set(sd*0.3,1.02,-0.88); cuff.rotation.set(0.8,0,sd*0.5); rider.add(cuff);
+    cuff.position.set(sd*0.3,1.02,-0.88); cuff.rotation.set(0.8,0,sd*0.5); rider.add(cuff); flightOnlyParts.push(cuff); // v26 行走时隐藏
   });
   for(let i=0;i<8;i++){
     const pleat=new THREE.Mesh(new THREE.BoxGeometry(0.09,1.05,0.05),
@@ -2247,7 +2268,7 @@ renderer.domElement.addEventListener("pointermove", e=>{
   // 上下拖 = 抬头/低头：往上拖（dy<0）视角上仰→爬升，往下拖视角下俯→下降；
   // 角度保持不回弹，拖回中间平飞。行走时只作看上下，范围收小。
   const vpLim = walkMode ? 0.55 : 1;
-  viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0055, -vpLim, vpLim);
+  viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0115, -vpLim, vpLim); // v26 上下拖灵敏度约翻倍：短拖就能抬头/低头到位
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
 renderer.domElement.addEventListener("pointerup", dragEnd);
@@ -2274,6 +2295,8 @@ const regionEl = document.getElementById("regionHud");
 let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDistSmooth=17.5; // v19 HUD节流+相机距离平滑量
 let viewPitch = 0; // v25 手动视角俯仰：正=抬头爬升，负=低头下降，拖动保持角度
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
+let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
+let smoothGroundY = null; // v26 贴地平滑地面高度（防弹跳）
 let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
 let toastTimer = 0;
 function toast(msg, ms){
@@ -2389,8 +2412,8 @@ function step(dt){
   if (keys["shift"]) boost = true;
   // v25 飞行升降完全跟随手动视角俯仰；电脑 W/S（或空格/C）抬头/低头
   if (playing && !walkMode){
-    if (keys["w"] || keys["arrowup"] || keys[" "]) viewPitch = Math.min(1, viewPitch + dt*1.7);
-    if (keys["s"] || keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*1.7);
+    if (keys["w"] || keys["arrowup"] || keys[" "]) viewPitch = Math.min(1, viewPitch + dt*3.2); // v26 键盘抬头/低头同步加快
+    if (keys["s"] || keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*3.2);
   }
   let climb = walkMode ? 0 : viewPitch;
 
@@ -2422,7 +2445,7 @@ function step(dt){
     resolveCollisions(pos, 0.9, false); // 走路不爬屋顶，撞墙/树干绕开
     const gy = groundYAt(pos.x, pos.z);
     pos.y += ((gy + 0.25) - pos.y) * Math.min(1, dt*14); // 贴合地形起伏
-    walkPhase += Math.abs(walkSpeed) * dt * 1.55;
+    walkPhase += walkSpeed * dt * 1.75; // v26 带符号：后退摆腿反向；疾跑步频更快
     wakeK += (0 - wakeK) * Math.min(1, dt*4);
     wakeUniforms.uWake.value = wakeK;
    } else {
@@ -2436,8 +2459,8 @@ function step(dt){
     else if (rawClimb < -0.08){ downHoldT += dt; upHoldT = 0; }
     else { upHoldT = 0; downHoldT = 0; }
     const DOWN_STALL = 0.22; // v24 下降停滞再缩短，停一下立刻冲刺
-    const climbRampRate = rawClimb > 0.08 ? 5.2
-      : (rawClimb < -0.08 ? (downHoldT < DOWN_STALL ? 1.2 : 6.5) : 6.5); // v24 身体俯仰跟随更快
+    const climbRampRate = rawClimb > 0.08 ? 8.5
+      : (rawClimb < -0.08 ? (downHoldT < DOWN_STALL ? 2.0 : 9.5) : 8.5); // v26 俯仰跟随更快，拖动立刻有反应
     smoothClimb += (climb - smoothClimb) * Math.min(1, dt*climbRampRate);
     turn = smoothTurn; climb = smoothClimb;
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
@@ -2503,10 +2526,23 @@ function step(dt){
         if(fd<coneR && fd>0.01){ pos.x=f.x+(pos.x-f.x)/fd*coneR; pos.z=f.z+(pos.z-f.z)/fd*coneR; }
       }
     }
+    // v26 贴地不弹跳：原始地面取多点采样最大值，地形一起伏就跳变，
+    // 人物被硬贴着上下弹。改平滑跟随——地面升高时跟得快（防扎进坡里，
+    // 滞后最多1.2），地面降低时跟得慢（滑过凹坑不跟着掉下去弹回来）。
+    if (smoothGroundY === null || pos.y - groundY > 14){
+      smoothGroundY = groundY;
+    } else {
+      const gRate = groundY > smoothGroundY ? 11 : 4.2;
+      smoothGroundY += (groundY - smoothGroundY) * Math.min(1, dt*gRate);
+      if (groundY - smoothGroundY > 1.2) smoothGroundY = groundY - 1.2;
+    }
+    groundY = smoothGroundY;
     const minY = groundY + 2.6;
     if (pos.y < minY){
       pos.y = minY;
-      if (climbVel < 0) climbVel = 0;
+      // v26 不再把下降速度清零：清零后每帧重建又撞地，俯仰/高度锯齿抖动；
+      // 只压到小负值，贴着平滑地面滑行
+      if (climbVel < -1.2) climbVel = -1.2;
       // 贴地俯冲：花瓣被大量溅起卷成浪
       if (groundY > 2){
         const n = flowerZone(pos.x,pos.z) > 0.4 ? 6 : 3;
@@ -2767,16 +2803,33 @@ function step(dt){
       windGeo.attributes.position.needsUpdate = true;
     }
   }
-  if (walkMode){
-    // v25 行走姿态：身体直立，走动时上下起伏+腿脚前后摆
-    const wk = Math.min(1, Math.abs(walkSpeed)/6);
-    rider.position.y += Math.abs(Math.sin(walkPhase))*0.14*wk;
-    walkLegs.forEach((leg,i)=>{ leg.rotation.x = Math.sin(walkPhase + i*Math.PI)*0.75*wk; });
-    walkArms.forEach((arm,i)=>{ arm.rotation.x = -0.25 + Math.sin(walkPhase + (1-i)*Math.PI)*0.55*wk; });
-  } else {
-    rider.position.y += Math.sin(elapsed*2.6)*0.16;          // 轻轻浮动
-    walkLegs.forEach(leg=>{ leg.rotation.x = 0; });
-    walkArms.forEach(arm=>{ arm.rotation.x = -0.75; });
+  // v26 行走动画：肩/髋枢轴摆臂迈腿+膝盖弯曲，疾跑摆幅步频更大；
+  // walkBlend 平滑过渡飞行↔行走姿态，不瞬间跳变
+  walkBlend += ((walkMode?1:0) - walkBlend) * Math.min(1, dt*7);
+  flightOnlyParts.forEach(o=>{ o.visible = walkBlend < 0.5; });
+  const runK = THREE.MathUtils.clamp((Math.abs(walkSpeed)-6)/5, 0, 1); // 0=走 1=疾跑
+  const wk = Math.min(1, Math.abs(walkSpeed)/5) * walkBlend;           // 摆动强度
+  const legAmp = 0.72 + runK*0.38, armAmp = 0.62 + runK*0.42;
+  walkLegs.forEach((leg,i)=>{
+    const ph = walkPhase + i*Math.PI;
+    const swing = Math.sin(ph) * legAmp * wk;
+    leg.rotation.x = swing + (1-walkBlend)*0.18;                 // 飞行腿微前伸
+    leg.rotation.z = leg.userData.side * (0.07*wk + 0.38*(1-walkBlend)); // 行走收拢/飞行垂两边
+    // 膝盖：摆腿向前抬起那半程弯曲（脚离地），落地伸直；疾跑弯得更多
+    walkKnees[i].rotation.x = -Math.max(0, Math.cos(ph)) * (0.55 + runK*0.55) * wk
+                              - 0.12*(1-walkBlend);
+  });
+  walkArms.forEach((arm,i)=>{
+    const ph = walkPhase + (1-i)*Math.PI;                        // 与同侧腿反相摆臂
+    arm.rotation.x = Math.sin(ph) * armAmp * wk + (1-walkBlend)*0.95; // 飞行向前扶杆
+    arm.rotation.z = arm.userData.side * (0.16*wk - 0.20*(1-walkBlend)); // 飞行手向内扶杆/行走垂在身侧
+  });
+  if (walkBlend > 0.02){
+    // 身体起伏（每步一次）+ 疾跑时更明显；左右 sway 在下面叠到 rotation.z
+    rider.position.y += Math.abs(Math.cos(walkPhase)) * (0.10 + runK*0.10) * wk;
+  }
+  if (!walkMode){
+    rider.position.y += Math.sin(elapsed*2.6)*0.16*(1-skim*0.85); // v26 贴地时浮动收小，不上下弹
   }
   // 俯仰跟随升降（v8 幅度80°）：模型前方是 -Z，rotation.x 为正时鼻尖/身体上仰。
   // 向上飞（smoothClimb/climbVel 为正）→ 身体上仰；向下飞 → 身体下俯。
@@ -2792,13 +2845,14 @@ function step(dt){
   const lowSmooth = lowK*lowK*(3-2*lowK);
   const maxUp = MAX_PITCH*(1-lowSmooth) + 0.28*lowSmooth;
   const maxDown = MAX_PITCH*(1-lowSmooth) + 0.17*lowSmooth;
-  let targetPitch = (playing && !walkMode) ? (smoothClimb*1.18 + climbVel*0.022) : 0; // v25 行走身体直立
+  let targetPitch = (playing && !walkMode) ? (smoothClimb*1.18 + climbVel*0.022)
+    : -(0.06 + runK*0.14) * wk; // v26 行走微前倾，疾跑倾得更多（负=向前倾）
   targetPitch = THREE.MathUtils.clamp(targetPitch, -maxDown, maxUp);
   pitch += (targetPitch - pitch) * Math.min(1, dt*(5.5+lowSmooth*4));
   rider.rotation.order = "YXZ";   // 先转向，再俯仰，再压弯，三个姿态互不串轴
   rider.rotation.y = heading + Math.PI;
   rider.rotation.x = pitch;
-  rider.rotation.z = bank;
+  rider.rotation.z = bank + Math.sin(walkPhase)*0.07*wk; // v26 行走左右 sway
   if (scarf){
     scarf.rotation.x = walkMode ? Math.sin(elapsed*3)*0.12
       : Math.sin(elapsed*(9+boostLevel*7))*(0.28+boostLevel*0.25) - speed*0.012; // v17 加速围巾飘得更猛
@@ -2821,8 +2875,11 @@ function step(dt){
   const camGround = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
   if (behind.y < camGround) behind.y = camGround;
   camPos.lerp(behind, Math.min(1, dt*(6+speed*0.12))); // v23 高速跟随更快，镜头不被甩远
-  // v14 相机防穿模：不钻地、不进房子树里
-  camPos.y = Math.max(camPos.y, Math.max(heightAt(camPos.x,camPos.z),0)+1.7);
+  // v14 相机防穿模：不钻地、不进房子树里；v26 贴地抬升改平滑跟随，
+  // 地形一起伏相机不再被硬顶上去弹跳（真钻地时才硬抬保底）
+  const camFloor = Math.max(heightAt(camPos.x,camPos.z),0)+1.7;
+  if (camPos.y < camFloor) camPos.y += (camFloor-camPos.y)*Math.min(1,dt*13);
+  camPos.y = Math.max(camPos.y, Math.max(heightAt(camPos.x,camPos.z),0)+0.8);
   resolveCollisions(camPos,0.8,false);
   camera.position.copy(camPos);
   // v23 FOV扩张收小（最高约78，原96）：FOV太大人物显得变小跑远

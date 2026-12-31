@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v52</title>
+<title>🌸 v53</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v52</div>
+  <div class="ver">v53</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ⭐12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -313,7 +313,7 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-const MAX_RATIO = Math.min(devicePixelRatio||1, 1.5); // v46 像素比上限1.5：比1.8少约三成像素治卡顿，固定不动态降档、不糊不屏闪
+const MAX_RATIO = Math.min(devicePixelRatio||1, 1.35); // v53 像素比1.35治掉帧（固定不动态降档） // v46 像素比上限1.5：比1.8少约三成像素治卡顿，固定不动态降档、不糊不屏闪
 renderer.setPixelRatio(MAX_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -335,7 +335,7 @@ camera.position.set(0, 30, 60);
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
-sun.shadow.mapSize.set(768, 768); // v37 阴影768+范围收窄，近处仍锐、开销更低
+sun.shadow.mapSize.set(640, 640); // v53 阴影640治掉帧 // v37 阴影768+范围收窄，近处仍锐、开销更低
 sun.shadow.camera.left = -48; sun.shadow.camera.right = 48;
 sun.shadow.camera.top = 48;  sun.shadow.camera.bottom = -48; // v40 阴影范围再收窄：更锐且阴影绘制更少
 sun.shadow.camera.far = 800;
@@ -1081,7 +1081,7 @@ function scatter(count, test, maxR){
 }
 
 // ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=28000; // v46 地面花瓣28000片，仍铺满、更流畅
+const GPETAL_N=24000; // v53 地面花瓣24000治掉帧 // v46 地面花瓣28000片，仍铺满、更流畅
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
@@ -2414,12 +2414,13 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
 }
 scene.add(rider);
 
-// ---------- v52 灰白小奶狗：更小更瘦+精细建模，始终跟随 ----------
+// ---------- v53 灰白小奶狗：收肚子+贴近现实精细建模，始终跟随 ----------
 const dog = new THREE.Group();
 const dogLegs = [], dogEars = [];
 let dogTail = null, dogHead = null, dogBody = null;
 const dogPos = new THREE.Vector3(174, 42, 216);
 let dogHeading = Math.PI*0.85, dogPhase = 0, dogSpeedSm = 0;
+let dogIdleT = 0, dogBarkT = 1.6, dogBarkAnim = 0; // v53 待机围转+汪汪叫
 {
   const gray = new THREE.MeshStandardMaterial({color:0x8d857c, roughness:0.92});
   const grayL = new THREE.MeshStandardMaterial({color:0xa79c90, roughness:0.95});
@@ -2429,17 +2430,25 @@ let dogHeading = Math.PI*0.85, dogPhase = 0, dogSpeedSm = 0;
   const cream = new THREE.MeshStandardMaterial({color:0xefe6d8, roughness:0.95});
   const black = new THREE.MeshStandardMaterial({color:0x1c1a18, roughness:0.35});
   const pink = new THREE.MeshStandardMaterial({color:0xe8a7b8, roughness:0.75});
+  // v53 程序毛发纹理：细密毛流凹凸，贴近真实小狗毛感（不挂彩色贴图）
+  const furC=document.createElement('canvas'); furC.width=furC.height=128;
+  const fg=furC.getContext('2d'); fg.fillStyle='#808080'; fg.fillRect(0,0,128,128);
+  for(let i=0;i<2600;i++){ const x=Math.random()*128,y=Math.random()*128,l=5+Math.random()*9;
+    fg.strokeStyle=Math.random()<0.5?'rgba(255,255,255,0.35)':'rgba(0,0,0,0.35)'; fg.lineWidth=1;
+    fg.beginPath(); fg.moveTo(x,y); fg.lineTo(x+(Math.random()-0.5)*2,y+l); fg.stroke(); }
+  const furTex=new THREE.CanvasTexture(furC); furTex.wrapS=furTex.wrapT=THREE.RepeatWrapping; furTex.repeat.set(3,2);
+  [gray,grayL,grayD,saddle,white,cream].forEach(m=>{ m.bumpMap=furTex; m.bumpScale=0.6; });
   const sph=(r,mat,w=20,h=16)=>new THREE.Mesh(new THREE.SphereGeometry(r,w,h),mat);
   dogBody = new THREE.Group(); dog.add(dogBody);
   // 瘦长身体：窄胸、收腰、长背，不再圆滚滚（前方 -Z）
-  const body = sph(0.46,gray,28,20); body.scale.set(0.68,0.78,1.42); body.position.set(0,0.60,0.08); dogBody.add(body);
-  const saddleM = sph(0.44,saddle,24,18); saddleM.scale.set(0.62,0.62,1.28); saddleM.position.set(0,0.72,0.14); dogBody.add(saddleM); // 背部深灰鞍毛
-  const chest = sph(0.34,white,22,16); chest.scale.set(0.66,0.92,0.72); chest.position.set(0,0.52,-0.46); dogBody.add(chest); // 白胸收窄
-  const ruff = sph(0.34,cream,22,16); ruff.scale.set(0.82,0.78,0.62); ruff.position.set(0,0.74,-0.50); dogBody.add(ruff); // 脖子鬃毛
-  const belly = sph(0.38,white,20,14); belly.scale.set(0.62,0.58,1.18); belly.position.set(0,0.40,0.04); dogBody.add(belly);
+  const body = sph(0.46,gray,28,20); body.scale.set(0.58,0.66,1.42); body.position.set(0,0.64,0.08); // v53 收肚子：身体更窄更扁 dogBody.add(body);
+  const saddleM = sph(0.44,saddle,24,18); saddleM.scale.set(0.54,0.54,1.28); saddleM.position.set(0,0.76,0.14); dogBody.add(saddleM); // 背部深灰鞍毛
+  const chest = sph(0.34,white,22,16); chest.scale.set(0.54,0.80,0.66); chest.position.set(0,0.56,-0.46); dogBody.add(chest); // 白胸收窄
+  const ruff = sph(0.34,cream,22,16); ruff.scale.set(0.72,0.70,0.58); ruff.position.set(0,0.76,-0.50); dogBody.add(ruff); // 脖子鬃毛
+  const belly = sph(0.38,white,20,14); belly.scale.set(0.46,0.34,1.05); belly.position.set(0,0.50,0.02); // v53 肚子收上去贴身，不再垂胖 dogBody.add(belly);
   [-1,1].forEach(sd=>{ // 后腿大腿/臀部轮廓
-    const haunch=sph(0.24,grayL,18,14); haunch.scale.set(0.55,0.95,1.05); haunch.position.set(sd*0.24,0.52,0.46); dogBody.add(haunch);
-    const shoulder=sph(0.20,grayL,18,14); shoulder.scale.set(0.55,0.9,0.9); shoulder.position.set(sd*0.22,0.56,-0.42); dogBody.add(shoulder);
+    const haunch=sph(0.24,grayL,18,14); haunch.scale.set(0.46,0.88,1.0); haunch.position.set(sd*0.20,0.54,0.46); dogBody.add(haunch);
+    const shoulder=sph(0.20,grayL,18,14); shoulder.scale.set(0.46,0.84,0.86); shoulder.position.set(sd*0.19,0.58,-0.42); dogBody.add(shoulder);
   });
   // 头：更小更精细
   dogHead = new THREE.Group(); dogHead.position.set(0,0.94,-0.70); dogBody.add(dogHead);
@@ -2488,7 +2497,25 @@ let dogHeading = Math.PI*0.85, dogPhase = 0, dogSpeedSm = 0;
   tail.position.y=0.25; tail.rotation.x=0.38; dogTail.add(tail);
   const tailMid=sph(0.065,grayL,12,10); tailMid.position.set(0,0.42,0.08); dogTail.add(tailMid);
   const tailTip = sph(0.075,white,14,12); tailTip.scale.set(0.9,1.25,0.9); tailTip.position.set(0,0.56,0.12); dogTail.add(tailTip);
-  dog.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  // v53 贴近现实细节：脊背毛线、肋部收腰弧、颈侧毛簇、鼻孔/人中、睫毛、爪垫指甲
+  const spine=sph(0.30,grayD,18,12); spine.scale.set(0.34,0.30,2.0); spine.position.set(0,0.88,0.10); dogBody.add(spine);
+  [-1,1].forEach(sd=>{
+    for(let i=0;i<3;i++){ const rib=sph(0.20,grayL,14,10); rib.scale.set(0.22,0.72,0.30);
+      rib.position.set(sd*0.245,0.62,-0.18+i*0.22); rib.rotation.x=0.25; dogBody.add(rib); } // 肋弧
+    const neckTuft=sph(0.16,cream,14,10); neckTuft.scale.set(0.55,0.9,0.7);
+    neckTuft.position.set(sd*0.20,0.66,-0.52); neckTuft.rotation.z=sd*0.35; dogBody.add(neckTuft);
+    const nostril=sph(0.020,black,10,8); nostril.position.set(sd*0.035,-0.095,-0.595); dogHead.add(nostril);
+    for(let i=0;i<3;i++){ const lash=new THREE.Mesh(new THREE.CylinderGeometry(0.004,0.004,0.07,5),grayD);
+      lash.position.set(sd*(0.13+i*0.045),0.155,-0.44); lash.rotation.z=sd*(0.7-i*0.3); lash.rotation.x=-0.5; dogHead.add(lash); }
+  });
+  const philtrum=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.09,6),grayD);
+  philtrum.position.set(0,-0.17,-0.52); philtrum.rotation.x=0.25; dogHead.add(philtrum);
+  dogLegs.forEach(pivot=>{
+    const pad=sph(0.055,pink,12,10); pad.scale.set(1.1,0.45,1.3); pad.position.set(0,-0.525,-0.03); pivot.add(pad); // 粉爪垫
+    [-0.045,0,0.045].forEach(tx=>{ const claw=new THREE.Mesh(new THREE.ConeGeometry(0.011,0.045,7),cream);
+      claw.position.set(tx,-0.50,-0.185); claw.rotation.x=-Math.PI/2.3; pivot.add(claw); }); // 小指甲
+  });
+  dog.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.radius>0.12) o.castShadow=true; }); // v53 只大件投影，治掉帧
   dog.scale.setScalar(0.68); // v52 明显缩小（原1.15），配合瘦身不再胖大
 }
 scene.add(dog);
@@ -2804,6 +2831,26 @@ function chime(notes){
     g.gain.exponentialRampToValueAtTime(0.0001, t+0.65);
     o.connect(g).connect(audioCtx.destination);
     o.start(t); o.stop(t+0.7);
+  });
+}
+// v53 小狗汪汪叫：奶狗短促叫声（基频下滑+泛音+气声），待机围转时叫
+function dogBark(){
+  if (!audioCtx || !soundOn) return;
+  const t0 = audioCtx.currentTime;
+  [0,0.22].forEach((delay,bi)=>{
+    const t=t0+delay;
+    const o=audioCtx.createOscillator(), o2=audioCtx.createOscillator(), g=audioCtx.createGain(), f=audioCtx.createBiquadFilter();
+    o.type="sawtooth"; o2.type="triangle";
+    const base=bi?560:640;
+    o.frequency.setValueAtTime(base,t); o.frequency.exponentialRampToValueAtTime(base*0.52,t+0.13);
+    o2.frequency.setValueAtTime(base*2.02,t); o2.frequency.exponentialRampToValueAtTime(base*1.05,t+0.13);
+    f.type="bandpass"; f.frequency.value=1150; f.Q.value=0.8;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.11,t+0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+    const g2=audioCtx.createGain(); g2.gain.value=0.35;
+    o.connect(f); o2.connect(g2).connect(f); f.connect(g).connect(audioCtx.destination);
+    o.start(t); o2.start(t); o.stop(t+0.2); o2.stop(t+0.2);
   });
 }
 document.getElementById("soundBtn").addEventListener("click", (e)=>{
@@ -3567,21 +3614,36 @@ function step(dt){
   {
     const sideX = Math.cos(heading), sideZ = -Math.sin(heading);
     const backX = -Math.sin(heading), backZ = -Math.cos(heading);
+    // v53 待机：行走停下1秒后小狗围着角色转圈，边转边汪汪叫
+    const dogIdle = playing && walkMode && Math.abs(walkSpeed) < 0.45;
+    dogIdleT = dogIdle ? dogIdleT+dt : 0;
+    const circling = dogIdleT > 1.0;
+    if (circling){
+      dogBarkT -= dt;
+      if (dogBarkT <= 0){ dogBark(); dogBarkAnim = 0.45; dogBarkT = 2.6 + Math.random()*1.9; }
+    } else dogBarkT = Math.min(dogBarkT, 1.6);
+    dogBarkAnim = Math.max(0, dogBarkAnim-dt);
     let tx, ty, tz;
-    if (walkMode){
-      tx = pos.x + sideX*2.6 + backX*1.2;
-      tz = pos.z + sideZ*2.6 + backZ*1.2;
+    if (circling){
+      const ca = elapsed*1.5;
+      tx = pos.x + Math.sin(ca)*2.3; tz = pos.z + Math.cos(ca)*2.3;
+      ty = groundYAt(tx,tz);
+    } else if (walkMode){
+      tx = pos.x + sideX*2.0 + backX*0.9;
+      tz = pos.z + sideZ*2.0 + backZ*0.9;
       ty = groundYAt(tx,tz);
     } else {
-      tx = pos.x + sideX*3.4 + backX*2.2;
-      tz = pos.z + sideZ*3.4 + backZ*2.2;
-      ty = pos.y + 0.4 + Math.sin(elapsed*3.2)*0.35; // 陪飞上下浮动
+      // v53 靠近角色+预判前进量，飞再快也不掉队
+      tx = pos.x + sideX*1.9 + backX*1.0 + Math.sin(heading)*speed*0.10;
+      tz = pos.z + sideZ*1.9 + backZ*1.0 + Math.cos(heading)*speed*0.10;
+      ty = pos.y + 0.15 + Math.sin(elapsed*3.2)*0.25;
     }
     const dx = tx-dogPos.x, dy = ty-dogPos.y, dz = tz-dogPos.z;
     const dist = Math.hypot(dx,dy,dz);
-    if (dist > 90){ dogPos.set(tx,ty,tz); } // 太远直接跟上，不消失
+    if (dist > 32){ dogPos.set(tx,ty,tz); } // 太远直接跟上，不消失
     else {
-      const k = 1 - Math.exp(-dt*(walkMode ? (dist>8?7:4.5) : (dist>14?5.5:3.2)));
+      const rate = circling ? 5.5 : walkMode ? (dist>6?9:6) : (dist>6?13:9); // v53 跟随更紧
+      const k = 1 - Math.exp(-dt*rate);
       dogPos.x += dx*k; dogPos.y += dy*k; dogPos.z += dz*k;
     }
     if (walkMode){ const gy = groundYAt(dogPos.x,dogPos.z); if (dogPos.y < gy) dogPos.y = gy; }
@@ -3605,7 +3667,7 @@ function step(dt){
       ear.rotation.x = walkMode?0:0.5; // 飞行耳朵向后飘
     });
     dogHead.rotation.y = Math.sin(elapsed*1.7)*0.18; // 东张西望
-    dogHead.rotation.x = walkMode ? Math.sin(dogPhase*2)*0.05 : -0.12;
+    dogHead.rotation.x = (walkMode ? Math.sin(dogPhase*2)*0.05 : -0.12) - dogBarkAnim*0.55; // v53 叫时仰头
     dogBody.position.y = walkMode ? Math.abs(Math.sin(dogPhase))*0.09 : Math.sin(elapsed*3.2)*0.08;
     dogBody.rotation.x = walkMode ? Math.sin(dogPhase*2)*0.04 : pitch*0.55; // 飞行跟随俯仰
     dogBody.rotation.z = walkMode ? 0 : bank*0.6;

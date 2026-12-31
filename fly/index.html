@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v60</title>
+<title>🌸 v61</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -58,11 +58,27 @@
     font-size:34px;font-weight:800;color:#7a2458;background:linear-gradient(180deg,#fff,#ffd7ec);
     border-radius:999px;padding:18px 58px;box-shadow:0 14px 36px rgba(120,40,90,.45)}
   #startButton:active{transform:translate(-50%,-50%) scale(.96)}
-  #fullscreenBtn{position:fixed;z-index:40;right:26px;bottom:calc(180px + env(safe-area-inset-bottom));
+  #fullscreenBtn{position:fixed;z-index:40;right:calc(26px + env(safe-area-inset-right));top:calc(68px + env(safe-area-inset-top));bottom:auto;
     pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);
     color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;}
   #fullscreenBtn{font-weight:800}
   #fullscreenBtn:active{background:rgba(255,255,255,.55)}
+
+  #settingsBtn{position:fixed;z-index:41;right:calc(26px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));
+    pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);color:#fff;
+    border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer}
+  #settingsBtn:active{background:rgba(255,255,255,.55)}
+  #uiPanel{position:fixed;z-index:70;left:50%;top:50%;transform:translate(-50%,-50%);display:none;
+    background:rgba(60,35,90,.88);border:2px solid rgba(255,255,255,.5);border-radius:22px;
+    padding:18px 22px;pointer-events:auto;text-align:center;box-shadow:0 14px 40px rgba(40,10,70,.5)}
+  #uiPanel.show{display:block}
+  #uiPanel .row{display:flex;align-items:center;gap:12px;margin:12px 0;font-size:24px}
+  #uiPanel input[type=range]{width:180px;height:28px;accent-color:#ff8fc7}
+  #uiPanel .pbtn{pointer-events:auto;border:2px solid rgba(255,255,255,.65);background:rgba(255,150,200,.55);
+    color:#fff;border-radius:999px;font-size:22px;padding:8px 20px;margin:6px 4px 0;cursor:pointer}
+  #uiPanel .pbtn.on{background:rgba(255,110,180,.95)}
+  body.uiEdit #stick,body.uiEdit #buttons,body.uiEdit #fullscreenBtn{outline:3px dashed #ffd93d;outline-offset:4px}
+  @media (max-height:500px){#settingsBtn{width:42px;height:42px;font-size:17px;right:calc(22px + env(safe-area-inset-right))}}
   .hidden{display:none!important}
   /* 横屏提示：竖屏时显示，不挡点击 */
   #rotateTip{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
@@ -81,7 +97,7 @@
     .flyBtn{font-size:15px;padding:11px 18px;min-width:96px}
     #speedHud{right:calc(140px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
     #speedNum{font-size:28px}
-    #fullscreenBtn{bottom:calc(152px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
+    #fullscreenBtn{top:calc(60px + env(safe-area-inset-top));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
     #treasureHud{font-size:18px;padding:5px 12px 6px}
     #hintHud{top:calc(50px + env(safe-area-inset-top));font-size:13px}
     #startScreen h1{font-size:36px}
@@ -108,6 +124,16 @@
   <button class="flyBtn" id="boostBtn">💨</button>
 </div>
 <button id="fullscreenBtn">⛶</button>
+<button id="settingsBtn">⚙️</button>
+<div id="uiPanel">
+  <div style="font-size:26px">⚙️🖐️</div>
+  <div class="row"><span>🕹️</span><input type="range" id="uiStickSize" min="70" max="140" value="100"></div>
+  <div class="row"><span>🔘</span><input type="range" id="uiBtnSize" min="70" max="140" value="100"></div>
+  <div class="row"><span>⛶</span><input type="range" id="uiFsSize" min="70" max="140" value="100"></div>
+  <button class="pbtn" id="uiDragBtn">✋↔️</button>
+  <button class="pbtn" id="uiResetBtn">↩️</button>
+  <button class="pbtn" id="uiCloseBtn">✔️</button>
+</div>
 
 <div id="startScreen">
   <h1>🌸</h1>
@@ -115,10 +141,80 @@
   <button id="startButton">▶️🧹</button>
 </div>
 
+
+<script>
+(function(){
+  var KEY='flyUiV61';
+  var els={stick:document.getElementById('stick'),buttons:document.getElementById('buttons'),fullscreen:document.getElementById('fullscreenBtn')};
+  var sliders={stick:document.getElementById('uiStickSize'),buttons:document.getElementById('uiBtnSize'),fullscreen:document.getElementById('uiFsSize')};
+  var state={};
+  try{state=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){state={}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  function apply(){
+    Object.keys(els).forEach(function(k){
+      var el=els[k],st=state[k]||{};
+      var sc=(st.s||100)/100;
+      el.style.transform='scale('+sc+')';
+      el.style.transformOrigin=(k==='stick'?'bottom left':(k==='buttons'?'bottom right':'top right'));
+      if(typeof st.x==='number'&&typeof st.y==='number'){
+        el.style.left=st.x+'px';el.style.top=st.y+'px';el.style.right='auto';el.style.bottom='auto';
+      }
+      if(sliders[k])sliders[k].value=st.s||100;
+    });
+  }
+  apply();
+  var panel=document.getElementById('uiPanel');
+  document.getElementById('settingsBtn').addEventListener('click',function(){panel.classList.toggle('show')});
+  document.getElementById('uiCloseBtn').addEventListener('click',function(){panel.classList.remove('show');setEdit(false)});
+  Object.keys(sliders).forEach(function(k){
+    sliders[k].addEventListener('input',function(){
+      state[k]=state[k]||{};state[k].s=+sliders[k].value;apply();save();
+    });
+  });
+  var dragBtn=document.getElementById('uiDragBtn');
+  function setEdit(on){
+    document.body.classList.toggle('uiEdit',on);
+    dragBtn.classList.toggle('on',on);
+    if(on)panel.classList.remove('show');
+  }
+  dragBtn.addEventListener('click',function(){setEdit(!document.body.classList.contains('uiEdit'))});
+  document.getElementById('uiResetBtn').addEventListener('click',function(){
+    state={};try{localStorage.removeItem(KEY)}catch(e){}
+    Object.keys(els).forEach(function(k){els[k].style.left='';els[k].style.top='';els[k].style.right='';els[k].style.bottom='';els[k].style.transform=''});
+    apply();
+  });
+  Object.keys(els).forEach(function(k){
+    var el=els[k],drag=null;
+    el.addEventListener('pointerdown',function(e){
+      if(!document.body.classList.contains('uiEdit'))return;
+      e.preventDefault();e.stopPropagation();
+      var r=el.getBoundingClientRect();
+      drag={dx:e.clientX-r.left,dy:e.clientY-r.top};
+      try{el.setPointerCapture(e.pointerId)}catch(err){}
+    },true);
+    el.addEventListener('pointermove',function(e){
+      if(!drag)return;
+      e.preventDefault();e.stopPropagation();
+      var x=Math.max(0,Math.min(innerWidth-40,e.clientX-drag.dx));
+      var y=Math.max(0,Math.min(innerHeight-40,e.clientY-drag.dy));
+      state[k]=state[k]||{};state[k].x=Math.round(x);state[k].y=Math.round(y);
+      apply();
+    },true);
+    function end(e){if(drag){drag=null;save();e.preventDefault();e.stopPropagation()}}
+    el.addEventListener('pointerup',end,true);
+    el.addEventListener('pointercancel',end,true);
+    el.addEventListener('click',function(e){
+      if(document.body.classList.contains('uiEdit')){e.preventDefault();e.stopPropagation()}
+    },true);
+  });
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v60 =================
+/* ================= 花海飞行 v61 =================
+   v61：全屏键移到右上（齿轮下方）不再与互动键重叠；新增⚙️自定义UI：
+        滑杆调摇杆/按钮/全屏键大小、✋拖动模式拖位置、localStorage保存、↩️恢复默认，UI无汉字。不动开始按钮逻辑。
    v60：小狗脸和肚子再瘦点（脸颊/口鼻收窄、眼耳内收；身体/白肚皮/胸部收窄上提，白肚皮保留）。不动开始按钮逻辑。
    v59：山顶增加秋千（油菜花田后高山丘顶+西北高山顶，面朝花田/海景）；
         加大秋千幅度（封顶约56°→72°、泵荡更强、阻尼更小）；

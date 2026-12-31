@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v51</title>
+<title>🌸 v52</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v51</div>
+<div class="hud" id="titleHud">🌸 v52</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v51</div>
+  <div class="ver">v52</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ⭐12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -2414,69 +2414,82 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
 }
 scene.add(rider);
 
-// ---------- v51 灰白小奶狗：始终跟随（额头白线/白胸白爪/垂耳/尾巴白尖） ----------
+// ---------- v52 灰白小奶狗：更小更瘦+精细建模，始终跟随 ----------
 const dog = new THREE.Group();
 const dogLegs = [], dogEars = [];
 let dogTail = null, dogHead = null, dogBody = null;
 const dogPos = new THREE.Vector3(174, 42, 216);
 let dogHeading = Math.PI*0.85, dogPhase = 0, dogSpeedSm = 0;
 {
-  const gray = new THREE.MeshStandardMaterial({color:0x8d857c, roughness:0.95});   // 灰棕毛
-  const grayD = new THREE.MeshStandardMaterial({color:0x5f5850, roughness:0.95});  // 深灰耳/眼圈
-  const white = new THREE.MeshStandardMaterial({color:0xf7f3ec, roughness:0.95});  // 白胸/白爪/白线
-  const black = new THREE.MeshStandardMaterial({color:0x1c1a18, roughness:0.45});
+  const gray = new THREE.MeshStandardMaterial({color:0x8d857c, roughness:0.92});
+  const grayL = new THREE.MeshStandardMaterial({color:0xa79c90, roughness:0.95});
+  const grayD = new THREE.MeshStandardMaterial({color:0x5f5850, roughness:0.95});
+  const saddle = new THREE.MeshStandardMaterial({color:0x6e655b, roughness:0.95});
+  const white = new THREE.MeshStandardMaterial({color:0xf7f3ec, roughness:0.95});
+  const cream = new THREE.MeshStandardMaterial({color:0xefe6d8, roughness:0.95});
+  const black = new THREE.MeshStandardMaterial({color:0x1c1a18, roughness:0.35});
+  const pink = new THREE.MeshStandardMaterial({color:0xe8a7b8, roughness:0.75});
+  const sph=(r,mat,w=20,h=16)=>new THREE.Mesh(new THREE.SphereGeometry(r,w,h),mat);
   dogBody = new THREE.Group(); dog.add(dogBody);
-  // 圆滚滚身体（模型前方 -Z，与主角一致）
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.52,24,18), gray);
-  body.scale.set(0.92,0.88,1.25); body.position.set(0,0.62,0.05); dogBody.add(body);
-  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.42,20,16), white); // 白胸
-  chest.scale.set(0.82,0.95,0.75); chest.position.set(0,0.55,-0.42); dogBody.add(chest);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.44,20,16), white);
-  belly.scale.set(0.85,0.7,1.1); belly.position.set(0,0.42,0.02); dogBody.add(belly);
-  // 头
-  dogHead = new THREE.Group(); dogHead.position.set(0,0.98,-0.62); dogBody.add(dogHead);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.44,26,20), gray);
-  head.scale.set(1,0.94,0.95); dogHead.add(head);
-  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.26,20,16), white); // 白口鼻
-  muzzle.scale.set(0.95,0.78,0.9); muzzle.position.set(0,-0.13,-0.34); dogHead.add(muzzle);
-  const blaze = new THREE.Mesh(new THREE.SphereGeometry(0.20,16,12), white); // 额头白线
-  blaze.scale.set(0.38,1.55,0.55); blaze.position.set(0,0.16,-0.36); blaze.rotation.x=0.35; dogHead.add(blaze);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.085,14,12), black);
-  nose.scale.set(1.15,0.85,0.8); nose.position.set(0,-0.08,-0.58); dogHead.add(nose);
-  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.07,12,10),
-    new THREE.MeshStandardMaterial({color:0xf2a0b5,roughness:0.7}));
-  tongue.scale.set(0.9,0.45,1.1); tongue.position.set(0,-0.27,-0.50); dogHead.add(tongue);
+  // 瘦长身体：窄胸、收腰、长背，不再圆滚滚（前方 -Z）
+  const body = sph(0.46,gray,28,20); body.scale.set(0.68,0.78,1.42); body.position.set(0,0.60,0.08); dogBody.add(body);
+  const saddleM = sph(0.44,saddle,24,18); saddleM.scale.set(0.62,0.62,1.28); saddleM.position.set(0,0.72,0.14); dogBody.add(saddleM); // 背部深灰鞍毛
+  const chest = sph(0.34,white,22,16); chest.scale.set(0.66,0.92,0.72); chest.position.set(0,0.52,-0.46); dogBody.add(chest); // 白胸收窄
+  const ruff = sph(0.34,cream,22,16); ruff.scale.set(0.82,0.78,0.62); ruff.position.set(0,0.74,-0.50); dogBody.add(ruff); // 脖子鬃毛
+  const belly = sph(0.38,white,20,14); belly.scale.set(0.62,0.58,1.18); belly.position.set(0,0.40,0.04); dogBody.add(belly);
+  [-1,1].forEach(sd=>{ // 后腿大腿/臀部轮廓
+    const haunch=sph(0.24,grayL,18,14); haunch.scale.set(0.55,0.95,1.05); haunch.position.set(sd*0.24,0.52,0.46); dogBody.add(haunch);
+    const shoulder=sph(0.20,grayL,18,14); shoulder.scale.set(0.55,0.9,0.9); shoulder.position.set(sd*0.22,0.56,-0.42); dogBody.add(shoulder);
+  });
+  // 头：更小更精细
+  dogHead = new THREE.Group(); dogHead.position.set(0,0.94,-0.70); dogBody.add(dogHead);
+  const head = sph(0.38,gray,30,22); head.scale.set(0.88,0.92,0.92); dogHead.add(head);
+  const forehead=sph(0.34,grayL,24,18); forehead.scale.set(0.82,0.72,0.8); forehead.position.set(0,0.13,-0.08); dogHead.add(forehead);
+  [-1,1].forEach(sd=>{ const cheek=sph(0.19,cream,18,14); cheek.scale.set(0.72,0.85,0.9); cheek.position.set(sd*0.22,-0.13,-0.16); dogHead.add(cheek); });
+  const muzzle = sph(0.22,white,22,16); muzzle.scale.set(0.82,0.70,0.95); muzzle.position.set(0,-0.14,-0.32); dogHead.add(muzzle);
+  const chin=sph(0.13,white,16,12); chin.scale.set(0.9,0.6,0.9); chin.position.set(0,-0.27,-0.30); dogHead.add(chin);
+  const blaze = sph(0.17,white,18,14); blaze.scale.set(0.30,1.45,0.5); blaze.position.set(0,0.15,-0.34); blaze.rotation.x=0.32; dogHead.add(blaze); // 额头白线更细
+  const nose = sph(0.075,black,16,12); nose.scale.set(1.2,0.82,0.78); nose.position.set(0,-0.09,-0.54); dogHead.add(nose);
+  const noseShine=sph(0.022,new THREE.MeshBasicMaterial({color:0xffffff}),8,8); noseShine.position.set(-0.03,-0.05,-0.60); dogHead.add(noseShine);
+  const mouth=new THREE.Mesh(new THREE.TorusGeometry(0.07,0.008,6,16,Math.PI),grayD); mouth.position.set(0,-0.22,-0.50); mouth.rotation.z=Math.PI; dogHead.add(mouth);
+  const tongue = sph(0.06,pink,14,10); tongue.scale.set(0.85,0.38,1.15); tongue.position.set(0.03,-0.28,-0.46); tongue.rotation.x=0.25; dogHead.add(tongue);
   [-1,1].forEach(sd=>{
-    const patch = new THREE.Mesh(new THREE.SphereGeometry(0.17,16,12), grayD); // 深色眼圈
-    patch.scale.set(1,1.05,0.55); patch.position.set(sd*0.20,0.08,-0.34); dogHead.add(patch);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075,14,12), black);
-    eye.position.set(sd*0.20,0.09,-0.46); dogHead.add(eye);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.025,8,8),
-      new THREE.MeshBasicMaterial({color:0xffffff}));
-    shine.position.set(sd*0.20+0.03,0.14,-0.52); dogHead.add(shine);
-    const earPivot = new THREE.Group(); earPivot.position.set(sd*0.34,0.34,0.02); dogHead.add(earPivot);
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.24,18,14), grayD); // 垂耳
-    ear.scale.set(0.55,1.15,0.85); ear.position.set(sd*0.08,-0.22,0); earPivot.add(ear);
+    const patch = sph(0.145,grayD,18,14); patch.scale.set(0.92,1.02,0.5); patch.position.set(sd*0.175,0.07,-0.31); dogHead.add(patch);
+    const brow=sph(0.07,cream,12,10); brow.scale.set(1.15,0.45,0.5); brow.position.set(sd*0.175,0.22,-0.33); dogHead.add(brow); // 眉上浅毛
+    const eye = sph(0.068,black,16,12); eye.position.set(sd*0.175,0.08,-0.425); dogHead.add(eye);
+    const iris=sph(0.04,new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:0.3}),12,10); iris.position.set(sd*0.175,0.08,-0.475); dogHead.add(iris);
+    const shine = sph(0.023,new THREE.MeshBasicMaterial({color:0xffffff}),8,8); shine.position.set(sd*0.175+0.025,0.125,-0.50); dogHead.add(shine);
+    const shine2 = sph(0.011,new THREE.MeshBasicMaterial({color:0xffffff}),8,8); shine2.position.set(sd*0.175-0.02,0.045,-0.50); dogHead.add(shine2);
+    // 胡须
+    for(let i=0;i<3;i++){ const w=new THREE.Mesh(new THREE.CylinderGeometry(0.0035,0.0035,0.30,5),white);
+      w.position.set(sd*0.24,-0.14-i*0.035,-0.42); w.rotation.z=sd*(Math.PI/2-0.18+i*0.14); w.rotation.y=sd*0.35; dogHead.add(w); }
+    const earPivot = new THREE.Group(); earPivot.position.set(sd*0.29,0.30,0.02); dogHead.add(earPivot);
+    const ear = sph(0.21,grayD,20,16); ear.scale.set(0.42,1.05,0.72); ear.position.set(sd*0.07,-0.20,0); earPivot.add(ear); // 垂耳更薄
+    const inner=sph(0.16,pink,16,12); inner.scale.set(0.30,0.82,0.55); inner.position.set(sd*0.045,-0.20,-0.055); earPivot.add(inner); // 粉内耳
+    const earTuft=sph(0.10,grayL,12,10); earTuft.scale.set(0.5,0.9,0.6); earTuft.position.set(sd*0.07,-0.40,0.02); earPivot.add(earTuft);
     earPivot.userData.side = sd; dogEars.push(earPivot);
   });
-  // 四条小短腿（白爪），枢轴在肩/髋方便小跑摆动
-  [[-0.30,-0.38],[0.30,-0.38],[-0.32,0.42],[0.32,0.42]].forEach((lp,i)=>{
-    const pivot = new THREE.Group(); pivot.position.set(lp[0],0.48,lp[1]); dogBody.add(pivot);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.10,0.42,12), i<2?gray:gray);
-    leg.position.y=-0.20; pivot.add(leg);
-    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.13,14,12), white); // 白爪
-    paw.scale.set(1,0.72,1.25); paw.position.set(0,-0.42,-0.04); pivot.add(paw);
-    pivot.userData.phase = (i===0||i===3)?0:Math.PI; // 对角小跑
+  // 四条细长小腿：灰上段+白袜+白爪+趾线
+  [[-0.21,-0.44],[0.21,-0.44],[-0.23,0.48],[0.23,0.48]].forEach((lp,i)=>{
+    const pivot = new THREE.Group(); pivot.position.set(lp[0],0.50,lp[1]); dogBody.add(pivot);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.062,0.34,14), gray);
+    leg.position.y=-0.16; pivot.add(leg);
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.064,0.060,0.20,14), white); // 白袜
+    sock.position.y=-0.36; pivot.add(sock);
+    const paw = sph(0.105,white,16,12); paw.scale.set(0.92,0.62,1.3); paw.position.set(0,-0.47,-0.045); pivot.add(paw);
+    [-0.04,0,0.04].forEach(tx=>{ const toe=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.07,6),grayD);
+      toe.position.set(tx,-0.50,-0.155); toe.rotation.x=Math.PI/2.4; pivot.add(toe); }); // 趾缝
+    pivot.userData.phase = (i===0||i===3)?0:Math.PI;
     dogLegs.push(pivot);
   });
-  // 竖起的尾巴，白尖
-  dogTail = new THREE.Group(); dogTail.position.set(0,0.78,0.62); dogBody.add(dogTail);
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.11,0.62,12), gray);
-  tail.position.y=0.28; tail.rotation.x=0.35; dogTail.add(tail);
-  const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.10,12,10), white);
-  tailTip.position.set(0,0.58,0.11); dogTail.add(tailTip);
+  // 细长尾巴：分段+白尖
+  dogTail = new THREE.Group(); dogTail.position.set(0,0.74,0.68); dogBody.add(dogTail);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.075,0.55,14), gray);
+  tail.position.y=0.25; tail.rotation.x=0.38; dogTail.add(tail);
+  const tailMid=sph(0.065,grayL,12,10); tailMid.position.set(0,0.42,0.08); dogTail.add(tailMid);
+  const tailTip = sph(0.075,white,14,12); tailTip.scale.set(0.9,1.25,0.9); tailTip.position.set(0,0.56,0.12); dogTail.add(tailTip);
   dog.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
-  dog.scale.setScalar(1.15);
+  dog.scale.setScalar(0.68); // v52 明显缩小（原1.15），配合瘦身不再胖大
 }
 scene.add(dog);
 

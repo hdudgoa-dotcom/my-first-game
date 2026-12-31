@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v4</title>
+<title>花海飞行 v5</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;
     touch-action:none;user-select:none;-webkit-user-select:none}
   #game{position:fixed;inset:0}
-  canvas{display:block;filter:saturate(1.22) contrast(1.06) brightness(1.02)}
+  canvas{display:block;filter:saturate(1.13) contrast(1.09) brightness(1.0)}
   .hud{position:fixed;z-index:10;pointer-events:none;text-shadow:0 2px 8px rgba(60,30,90,.45)}
   #treasureHud{top:calc(12px + env(safe-area-inset-top));left:14px;font-size:24px;font-weight:800;
     background:rgba(255,255,255,.28);backdrop-filter:blur(6px);border-radius:999px;padding:7px 16px 8px}
@@ -18,6 +18,10 @@
     background:rgba(255,255,255,.22);backdrop-filter:blur(6px);border-radius:999px;padding:8px 14px}
   #hintHud{top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
     font-size:14px;font-weight:600;white-space:nowrap;opacity:.95}
+  #regionHud{top:calc(88px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    font-size:13px;font-weight:700;white-space:nowrap;letter-spacing:2px;opacity:0;transition:opacity .6s;
+    background:rgba(35,55,60,.32);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:5px 16px}
+  #regionHud.show{opacity:.96}
   #speedHud{right:16px;bottom:calc(212px + env(safe-area-inset-bottom));text-align:right}
   #speedNum{font-size:38px;font-weight:800;line-height:1}
   #speedUnit{font-size:13px;font-weight:700;opacity:.9}
@@ -91,8 +95,9 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v4</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v5</div>
 <div class="hud" id="hintHud"></div>
+<div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
 <div class="hud" id="toast"></div>
 
@@ -106,9 +111,10 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v4 · 横屏版 · 没有终点的飞行</div>
+  <div class="ver">v5 · 横屏写实版 · 花海 / 草原 / 竹海 / 浮空岛</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
-     贴着花海低空飞，会卷起花瓣哦<br>
+     穿过粉紫花海、翡翠草原、竹海与镜湖河谷<br>
+     贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
      请横屏游玩 · 左摇杆转向 · 右边按钮升降加速<br>
      电脑：A/D 转向 · W/S 升降 · Shift 加速</p>
@@ -118,8 +124,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v4 =================
-   v4：改横屏（竖屏提示横过来、开始尝试全屏锁定横屏）；尾流花瓣大幅减少、更小更淡不遮眼，贴地溅花瓣保留但收敛。
+/* ================= 花海飞行 v5 =================
+   v5：分区地图（粉紫花海/翡翠草原/竹海/镜湖河谷/云端浮岛）、河流湖泊、浮空岛云层；
+       水体着色器（透明渐变/波浪/太阳反光/岸边泡沫）、写实光影材质。保留 v4 横屏与淡尾流。
    骑扫帚在海岛上自由飞行，没有终点、不会输。
    整个岛都是代码算出来的：地形、花海、房子、树、云。 */
 
@@ -131,29 +138,30 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.08;
 renderer.physicallyCorrectLights = false;
 document.getElementById("game").appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd9f6);
-scene.fog = new THREE.Fog(0xc4e8f8, 360, 1250);
+scene.fog = new THREE.Fog(0xd7e8ee, 300, 1150);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 2600);
 camera.position.set(0, 30, 60);
 
-const sun = new THREE.DirectionalLight(0xfff1d6, 2.0);
+const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -150; sun.shadow.camera.right = 150;
 sun.shadow.camera.top = 150;  sun.shadow.camera.bottom = -150;
 sun.shadow.camera.far = 800;
-sun.shadow.bias = -0.0006;
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.6;
 scene.add(sun);
 scene.add(sun.target);
-scene.add(new THREE.HemisphereLight(0xcfeaff, 0x7d9e5f, 0.9));
-const fill = new THREE.DirectionalLight(0xffd9ec, 0.35);
+scene.add(new THREE.HemisphereLight(0xbfd9e8, 0x5d7350, 0.72));
+const fill = new THREE.DirectionalLight(0xcfe4ff, 0.28);
 fill.position.set(-180, 120, -140);
 scene.add(fill);
 // 天空渐变穹顶 + 太阳光晕
@@ -163,7 +171,7 @@ scene.add(fill);
     side: THREE.BackSide, depthWrite:false, fog:false,
     uniforms:{},
     vertexShader:"varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
-    fragmentShader:"varying vec3 vP; void main(){ float h=normalize(vP).y; vec3 top=vec3(0.30,0.62,0.95); vec3 mid=vec3(0.62,0.85,0.98); vec3 low=vec3(1.0,0.92,0.86); vec3 c=h>0.25?mix(mid,top,smoothstep(0.25,0.85,h)):mix(low,mid,smoothstep(-0.08,0.25,h)); gl_FragColor=vec4(c,1.0); }"
+    fragmentShader:"varying vec3 vP; void main(){ vec3 d=normalize(vP); float h=d.y; vec3 top=vec3(0.22,0.50,0.86); vec3 mid=vec3(0.55,0.78,0.94); vec3 low=vec3(0.96,0.90,0.82); vec3 c=h>0.25?mix(mid,top,smoothstep(0.25,0.85,h)):mix(low,mid,smoothstep(-0.08,0.25,h)); vec3 sd=normalize(vec3(0.55,0.72,0.30)); float s=max(dot(d,sd),0.0); c+=vec3(1.0,0.82,0.55)*pow(s,220.0)*1.6+vec3(1.0,0.75,0.45)*pow(s,8.0)*0.16; gl_FragColor=vec4(c,1.0); }"
   });
   scene.add(new THREE.Mesh(skyGeo, skyMat));
 }
@@ -171,6 +179,46 @@ scene.add(fill);
 // ---------- 程序化地形：一个函数算出全岛高度 ----------
 // 小镇中心（地势会被压平，方便放房子）
 const TOWN = { x: 92, z: 72 };
+// 镜湖河谷：从雪山瀑布湖一路蜿蜒入海（x,z,水面高度）
+const RIVER = [[-108,-80,37.2],[-72,-38,27.5],[-98,18,23.5],[-58,78,20.5],[-86,138,16.5],[-38,205,11.5],[-12,278,4.5],[2,352,0.35]];
+const EAST_LAKE = { x:188, z:38, rx:40, rz:25, level:8.6 };
+const BAMBOO = { x:-178, z:58, r:96 };
+function riverInfo(x,z){
+  let best=1e9, level=0;
+  for(let i=0;i<RIVER.length-1;i++){
+    const ax=RIVER[i][0], az=RIVER[i][1], bx=RIVER[i+1][0], bz=RIVER[i+1][1];
+    const dx=bx-ax, dz=bz-az, len2=dx*dx+dz*dz;
+    let t=len2?((x-ax)*dx+(z-az)*dz)/len2:0; t=Math.max(0,Math.min(1,t));
+    const px=ax+dx*t, pz=az+dz*t, d=Math.hypot(x-px,z-pz);
+    if(d<best){ best=d; level=RIVER[i][2]+(RIVER[i+1][2]-RIVER[i][2])*t; }
+  }
+  return { d:best, level };
+}
+function lakeInfo(x,z){
+  const dx=(x-EAST_LAKE.x)/EAST_LAKE.rx, dz=(z-EAST_LAKE.z)/EAST_LAKE.rz;
+  return Math.sqrt(dx*dx+dz*dz); // <1 在湖内
+}
+function bambooZone(x,z){
+  const d=Math.hypot(x-BAMBOO.x,z-BAMBOO.z);
+  const wobble=14*Math.sin(Math.atan2(z-BAMBOO.z,x-BAMBOO.x)*3+1.2);
+  return d < BAMBOO.r+wobble;
+}
+const FLOAT_ISLANDS = [
+  {x:-125,z:-195,y:94,r:34},{x:45,z:-238,y:106,r:42},{x:225,z:-118,y:90,r:32},
+  {x:272,z:98,y:100,r:38},{x:-262,z:158,y:92,r:36},{x:-42,z:262,y:110,r:44},{x:128,z:242,y:86,r:30}
+];
+function regionAt(x,y,z){
+  for(const f of FLOAT_ISLANDS) if(Math.hypot(x-f.x,z-f.z)<f.r+16 && y>f.y-22) return "☁️ 云端浮岛";
+  if(y>72) return "☁️ 云海之上";
+  if(Math.hypot(x-TOWN.x,z-TOWN.z)<72) return "🏡 海滨小镇";
+  if(Math.hypot(x+165,z+132)<105) return "🏔️ 雪山瀑布";
+  if(riverInfo(x,z).d<30 || lakeInfo(x,z)<1.25) return "💧 镜湖河谷";
+  if(bambooZone(x,z)) return "🎋 竹海峡谷";
+  if(flowerZone(x,z)>0.55 && heightAt(x,z)>2) return "🌸 粉紫花海";
+  const g=heightAt(x,z);
+  if(g<1.6) return "🌊 星光海岸";
+  return "🌿 翡翠草原";
+}
 function heightAt(x, z){
   const r = Math.sqrt(x*x + z*z);
   // 岛体：中间高、边缘沉进海里
@@ -196,6 +244,22 @@ function heightAt(x, z){
     const k = Math.max(0, (td-42)/38);          // 42 内全平，80 外恢复
     h = flat*(1-k*k) + h*(k*k);
   }
+  // 雕刻河谷：河床低于水面，岸边平滑抬升
+  const ri = riverInfo(x,z);
+  if (ri.d < 30){
+    const bed = ri.level - 1.5;
+    const k = Math.max(0, Math.min(1, (ri.d-8)/22));
+    const carved = bed + Math.max(0,h-bed)*k*k*(3-2*k);
+    h = Math.min(h, carved + (ri.d<8?0:0));
+    if (ri.d < 8) h = Math.min(h, bed + ri.d*0.06);
+  }
+  // 东边草原湖
+  const ld = lakeInfo(x,z);
+  if (ld < 1.45){
+    const bed = EAST_LAKE.level - 1.7;
+    const k = Math.max(0, Math.min(1, (ld-0.82)/0.63));
+    h = Math.min(h, bed + Math.max(0,h-bed)*k*k*(3-2*k));
+  }
   return h;
 }
 // 花海区域判定：用正弦波拼出粉紫色花田
@@ -214,12 +278,12 @@ const ISLAND_R = 430;
   const colors = new Float32Array(pos.count*3);
   const cSand  = new THREE.Color(0xf4e0ae);
   const cWet   = new THREE.Color(0xd9bd84);
-  const cGrass = new THREE.Color(0x74c75c);
-  const cGrass2= new THREE.Color(0x3f9e4c);
-  const cMeadow= new THREE.Color(0xa8d86a);
-  const cPink  = new THREE.Color(0xf49ac8);
+  const cGrass = new THREE.Color(0x5da653);
+  const cGrass2= new THREE.Color(0x2f7d3e);
+  const cMeadow= new THREE.Color(0x8fbf62);
+  const cPink  = new THREE.Color(0xe58bb8);
   const cPink2 = new THREE.Color(0xffc2dd);
-  const cPurple= new THREE.Color(0xa87fe0);
+  const cPurple= new THREE.Color(0x9378c8);
   const cRock  = new THREE.Color(0x8d7f88);
   const cRock2 = new THREE.Color(0xb8a8a0);
   const cSnow  = new THREE.Color(0xffffff);
@@ -251,7 +315,12 @@ const ISLAND_R = 430;
         tmp.lerp(flowerC, k*0.92);
       }
       if (slope > 2.6) tmp.lerp(cRock, Math.min(0.55,(slope-2.6)/2.2));
+      if (bambooZone(x,z)) tmp.lerp(new THREE.Color(0x2e6b3a), 0.55); // 竹海地面更深绿
     }
+    // 河岸湿土与湖岸
+    const ri2 = riverInfo(x,z);
+    if (ri2.d < 13 && h < ri2.level+1.6) tmp.lerp(new THREE.Color(0x8a7a5c), 0.65);
+    if (lakeInfo(x,z) < 1.12 && h < EAST_LAKE.level+1.4) tmp.lerp(new THREE.Color(0xa08a62), 0.6);
     const jitter = 0.94 + detail*0.07 + Math.random()*0.045;
     colors[i*3]   = tmp.r*jitter;
     colors[i*3+1] = tmp.g*jitter;
@@ -259,27 +328,146 @@ const ISLAND_R = 430;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:1, metalness:0 }));
+  const detailC=document.createElement('canvas'); detailC.width=detailC.height=256;
+  const dg=detailC.getContext('2d'); dg.fillStyle='#f2f2f2'; dg.fillRect(0,0,256,256);
+  for(let i=0;i<9000;i++){ const v=205+Math.floor(Math.random()*50);
+    dg.fillStyle=`rgb(${v-18},${v},${v-24})`;
+    dg.fillRect(Math.random()*256,Math.random()*256,1.6,2.6); }
+  for(let i=0;i<500;i++){ dg.fillStyle='rgba(90,80,60,0.16)';
+    dg.fillRect(Math.random()*256,Math.random()*256,3,2); }
+  const detailTex=new THREE.CanvasTexture(detailC);
+  detailTex.wrapS=detailTex.wrapT=THREE.RepeatWrapping; detailTex.repeat.set(90,90);
+  detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=8;
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors:true, map:detailTex,
+    bumpMap:detailTex, bumpScale:0.35, roughness:0.96, metalness:0 }));
   ground.receiveShadow = true;
   scene.add(ground);
 }
 
-// ---------- 海水 ----------
-const sea = new THREE.Mesh(
-  new THREE.CircleGeometry(1400, 64),
-  new THREE.MeshPhongMaterial({ color:0x1f9fd0, transparent:true, opacity:0.86,
-    shininess:180, specular:0xbfeaff })
-);
-sea.rotation.x = -Math.PI/2;
-sea.position.y = 0;
+// ---------- 水体：透明渐变 + 波浪 + 太阳反光 + 岸边泡沫 ----------
+const waterUniformsList = [];
+function makeWaterMaterial(opts){
+  const o = Object.assign({ shallow:0x7fd4d8, deep:0x146b96, alpha:0.82, flow:0, edgeFoam:0 }, opts||{});
+  const uniforms = {
+    uTime:{value:0},
+    uShallow:{value:new THREE.Color(o.shallow)},
+    uDeep:{value:new THREE.Color(o.deep)},
+    uAlpha:{value:o.alpha}, uFlow:{value:o.flow}, uEdgeFoam:{value:o.edgeFoam},
+    uSunDir:{value:new THREE.Vector3(0.55,0.72,0.30).normalize()}
+  };
+  waterUniformsList.push(uniforms);
+  return new THREE.ShaderMaterial({
+    uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    vertexShader:`
+      uniform float uTime; varying vec3 vW; varying vec2 vUv;
+      void main(){
+        vUv=uv;
+        vec4 wp=modelMatrix*vec4(position,1.0);
+        float w=sin(wp.x*0.11+uTime*1.5)*0.16+cos(wp.z*0.13-uTime*1.2)*0.14
+               +sin((wp.x+wp.z)*0.045+uTime*0.7)*0.20;
+        wp.y+=w;
+        vW=wp.xyz;
+        gl_Position=projectionMatrix*viewMatrix*wp;
+      }`,
+    fragmentShader:`
+      uniform float uTime,uAlpha,uFlow,uEdgeFoam;
+      uniform vec3 uShallow,uDeep,uSunDir;
+      varying vec3 vW; varying vec2 vUv;
+      float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+      void main(){
+        vec2 p=vW.xz;
+        float r=length(p);
+        // 浅滩到深水：离岸越远越深（河湖用 uv 边缘）
+        float depth=smoothstep(255.0,430.0,r+noise(p*0.012)*55.0);
+        if(uEdgeFoam>0.5) depth=0.25+0.75*sin(vUv.x*3.14159);
+        vec3 col=mix(uShallow,uDeep,depth);
+        // 多层波纹法线
+        float e=0.55;
+        vec2 flow=vec2(uTime*0.55,-uTime*0.35)+vec2(0.0,-uTime*uFlow*2.2);
+        float n0=noise(p*0.16+flow)+0.6*noise(p*0.42-flow*1.4)+0.3*noise(p*1.1+flow*2.0);
+        float nx=noise((p+vec2(e,0.0))*0.16+flow)+0.6*noise((p+vec2(e,0.0))*0.42-flow*1.4);
+        float nz=noise((p+vec2(0.0,e))*0.16+flow)+0.6*noise((p+vec2(0.0,e))*0.42-flow*1.4);
+        vec3 N=normalize(vec3((n0-nx)*1.15,1.0,(n0-nz)*1.15));
+        vec3 V=normalize(cameraPosition-vW);
+        float fres=pow(1.0-max(dot(N,V),0.0),3.0);
+        col=mix(col,vec3(0.78,0.90,0.97),fres*0.55);          // 天空反射
+        vec3 H=normalize(V+uSunDir);
+        float spec=pow(max(dot(N,H),0.0),180.0);
+        float glitter=pow(noise(p*1.7+flow*3.0),6.0)*1.4;
+        col+=vec3(1.0,0.86,0.62)*(spec*1.5+glitter*spec*2.2); // 太阳反光
+        col+=vec3(0.05,0.08,0.08)*n0;                          // 波浪层次
+        // 岸边泡沫：海边按半径噪声带，河湖按 uv 边缘
+        float foam=0.0;
+        if(uEdgeFoam>0.5){
+          float edge=min(vUv.x,1.0-vUv.x);
+          foam=smoothstep(0.16,0.0,edge)*(0.45+0.55*noise(vec2(vUv.y*90.0-uTime*2.4,vUv.x*8.0)));
+        }else{
+          float band=sin(r*0.55-uTime*1.8+noise(p*0.03)*7.0);
+          foam=smoothstep(0.72,0.98,band)*smoothstep(390.0,300.0,r)*smoothstep(215.0,275.0,r);
+        }
+        col=mix(col,vec3(1.0),clamp(foam,0.0,1.0)*0.75);
+        float alpha=uAlpha*(0.62+0.38*depth)+fres*0.18+foam*0.25;
+        float dist=length(cameraPosition-vW);
+        col=mix(col,vec3(0.84,0.91,0.93),smoothstep(300.0,1150.0,dist)*0.75); // 雾
+        gl_FragColor=vec4(col,clamp(alpha,0.0,0.96));
+      }`
+  });
+}
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,110,110), makeWaterMaterial({alpha:0.88}));
+sea.rotation.x=-Math.PI/2; sea.position.y=0; sea.renderOrder=2;
 scene.add(sea);
-const seaFoam = new THREE.Mesh(
-  new THREE.RingGeometry(300, 332, 80),
-  new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.35, side:THREE.DoubleSide })
-);
-seaFoam.rotation.x = -Math.PI/2;
-seaFoam.position.y = 0.25;
-scene.add(seaFoam);
+// 沿真实海岸线（高度≈0 的等高线）铺一圈泡沫带
+const seaFoam = (()=>{
+  const pts=[];
+  for(let i=0;i<160;i++){
+    const a=i/160*Math.PI*2; let shore=340;
+    for(let r=150;r<430;r+=4){ if(heightAt(Math.cos(a)*r,Math.sin(a)*r)<0.25){ shore=r; break; } }
+    pts.push({a,shore});
+  }
+  const verts=[], idx=[];
+  pts.forEach((pt,i)=>{
+    const c=Math.cos(pt.a), sn=Math.sin(pt.a);
+    verts.push(c*(pt.shore-7),0.22,sn*(pt.shore-7), c*(pt.shore+5),0.22,sn*(pt.shore+5));
+    const a=i*2,b=((i+1)%160)*2;
+    idx.push(a,b,a+1,b,b+1,a+1);
+  });
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(verts),3));
+  g.setIndex(idx);
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.38,side:THREE.DoubleSide,depthWrite:false}));
+  m.renderOrder=3; scene.add(m); return m;
+})();
+// 河流水面缎带 + 东湖 + 瀑布湖（共用波浪反光着色器）
+function riverRibbon(){
+  const curve=new THREE.CatmullRomCurve3(RIVER.map(p=>new THREE.Vector3(p[0],p[2],p[1])));
+  const N=170, verts=[], uvs=[], idx=[];
+  for(let i=0;i<=N;i++){
+    const t=i/N, pt=curve.getPoint(t), tan=curve.getTangent(t);
+    const side=new THREE.Vector3(-tan.z,0,tan.x).normalize();
+    const w=8.5+Math.sin(t*20)*1.2+t*4;
+    const l=pt.clone().addScaledVector(side,-w), r=pt.clone().addScaledVector(side,w);
+    verts.push(l.x,l.y,l.z, r.x,r.y,r.z);
+    uvs.push(0,t, 1,t);
+    if(i<N){ const a=i*2; idx.push(a,a+2,a+1,a+1,a+2,a+3); }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(verts),3));
+  g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(uvs),2));
+  g.setIndex(idx);
+  const m=new THREE.Mesh(g,makeWaterMaterial({shallow:0x8fe0dc,deep:0x1d7fa8,alpha:0.84,flow:1,edgeFoam:1}));
+  m.renderOrder=3; scene.add(m); return m;
+}
+riverRibbon();
+{
+  const eastLake=new THREE.Mesh(new THREE.CircleGeometry(1,48),
+    makeWaterMaterial({shallow:0x93e2da,deep:0x2079a4,alpha:0.85,edgeFoam:1}));
+  eastLake.rotation.x=-Math.PI/2;
+  eastLake.scale.set(EAST_LAKE.rx,EAST_LAKE.rz,1);
+  eastLake.position.set(EAST_LAKE.x,EAST_LAKE.level,EAST_LAKE.z);
+  eastLake.renderOrder=3; scene.add(eastLake);
+}
 
 // ---------- 瀑布：从西北高山流到山脚小湖 ----------
 const waterfallParts = [];
@@ -297,12 +485,11 @@ const waterfallParts = [];
   scene.add(fall);
   waterfallParts.push(fall);
   // 山脚小湖
-  const lake = new THREE.Mesh(
-    new THREE.CircleGeometry(20, 32),
-    new THREE.MeshLambertMaterial({ color:0x54c4e8, transparent:true, opacity:0.9 })
-  );
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(21, 40),
+    makeWaterMaterial({shallow:0x9fe6e2,deep:0x1d7fa8,alpha:0.86,edgeFoam:1}));
   lake.rotation.x = -Math.PI/2;
-  lake.position.set(bottom.x, bottom.y+0.3, bottom.z);
+  lake.position.set(bottom.x, RIVER[0][2], bottom.z);
+  lake.renderOrder = 3;
   scene.add(lake);
   // 水花
   const foam = new THREE.Mesh(
@@ -310,7 +497,7 @@ const waterfallParts = [];
     new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.7 })
   );
   foam.rotation.x = -Math.PI/2;
-  foam.position.set(bottom.x, bottom.y+0.55, bottom.z);
+  foam.position.set(bottom.x, RIVER[0][2]+0.35, bottom.z);
   scene.add(foam);
   waterfallParts.push(foam);
 }
@@ -332,17 +519,18 @@ function scatter(count, test){
   const treePts = scatter(280, (x,z,h)=>{
     if (h < 2.4 || h > 40) return false;
     if (Math.hypot(x-TOWN.x, z-TOWN.z) < 56) return false;   // 小镇里少种树
+    if (bambooZone(x,z) || riverInfo(x,z).d < 18 || lakeInfo(x,z) < 1.15) return false;
     return flowerZone(x,z) < 0.75;                            // 花海里留空
   });
   const trunkGeo = new THREE.CylinderGeometry(0.3, 0.6, 3.6, 7);
-  const trunkMat = new THREE.MeshLambertMaterial({ color:0x8a5a3b });
+  const trunkMat = new THREE.MeshStandardMaterial({ color:0x7a5638, roughness:1 });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePts.length);
   const leafGeo = new THREE.IcosahedronGeometry(2.5, 2);
-  const leafMat = new THREE.MeshLambertMaterial({ color:0xffffff });
+  const leafMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.92, flatShading:true });
   const leaves = new THREE.InstancedMesh(leafGeo, leafMat, treePts.length);
   const leaves2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.7, 2), leafMat, treePts.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-  const leafColors = [0x3f9e4d,0x57b84e,0x2e8b57,0xf2a7c3,0xf7c8d8].map(c=>new THREE.Color(c));
+  const leafColors = [0x2f7d3e,0x478c46,0x256b45,0xe3a0b8,0xecc3cf].map(c=>new THREE.Color(c));
   treePts.forEach((t,i)=>{
     const scale = 0.8 + Math.random()*0.9;
     p.set(t.x, t.h+1.6*scale, t.z); s.set(scale,scale,scale); q.identity();
@@ -363,7 +551,7 @@ function scatter(count, test){
 
 // ---------- 花朵和草丛（贴地飞时最有感觉） ----------
 {
-  const flowerPts = scatter(2700, (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42);
+  const flowerPts = scatter(2700, (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42 && riverInfo(x,z).d>12);
   const geo = new THREE.IcosahedronGeometry(0.46, 1);
   const stemGeo = new THREE.CylinderGeometry(0.045, 0.06, 0.9, 5);
   const stems = new THREE.InstancedMesh(stemGeo,
@@ -385,12 +573,12 @@ function scatter(count, test){
   scene.add(flowers); scene.add(stems);
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
-  const grassPts = scatter(15000, (x,z,h)=> h>2.0 && h<38);
+  const grassPts = scatter(15000, (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02);
   const bladeGeo = new THREE.ConeGeometry(0.085, 1.55, 4, 3);
   bladeGeo.translate(0, 0.72, 0);
   const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)} };
   window.__grassUniforms = grassUniforms;
-  const gMat = new THREE.MeshLambertMaterial({ color:0xffffff, side:THREE.DoubleSide });
+  const gMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.95, side:THREE.DoubleSide });
   gMat.onBeforeCompile = sh=>{
     sh.uniforms.uTime = grassUniforms.uTime;
     sh.uniforms.uPlayer = grassUniforms.uPlayer;
@@ -413,7 +601,7 @@ function scatter(count, test){
        #endif`);
   };
   const grass = new THREE.InstancedMesh(bladeGeo, gMat, grassPts.length);
-  const gCols = [0x57b84e,0x74cc5e,0x3f9e4d,0x9ed86a,0x2e8b57,0xb5e07a].map(c=>new THREE.Color(c));
+  const gCols = [0x4c9448,0x65a854,0x357a3c,0x86b95e,0x2c6b42,0x9cc46e].map(c=>new THREE.Color(c));
   const gm = new THREE.Matrix4(), gq = new THREE.Quaternion(), ge = new THREE.Euler();
   grassPts.forEach((t,i)=>{
     const sc = 0.75+Math.random()*1.25;
@@ -500,7 +688,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     new THREE.MeshStandardMaterial({ color:0xcabfae, roughness:1 }));
   stepStone.position.set(0, 0.1, d/2+0.65*scale);
   g.add(stepStone);
-  const winMat = new THREE.MeshBasicMaterial({ color:0xfff3b0 });
+  const winMat = new THREE.MeshStandardMaterial({ color:0x9fc6d8, metalness:0.55, roughness:0.18, emissive:0x2c3e46 });
   [-w/4, w/4].forEach(wx=>{
     const frame = new THREE.Mesh(new THREE.BoxGeometry(1.24*scale, 1.24*scale, 0.1),
       new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.8 }));
@@ -559,8 +747,8 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   return g;
 }
 {
-  const wallCols = [0xfff4e0,0xffd9e8,0xd6ecff,0xfff0b8,0xd9f5d0,0xffe3c8];
-  const roofCols = [0xe86a7a,0x5a8fd6,0xf2994a,0x9b6dd6,0x4db6a0];
+  const wallCols = [0xf3ead8,0xe8d8ce,0xd8e2e4,0xefe3c2,0xdde5d2,0xe9dcc8];
+  const roofCols = [0xa85448,0x5d6d7a,0xb8734a,0x6d5d7a,0x4d7a6e];
   for (let i=0;i<28;i++){
     const a = (i/28)*Math.PI*2 + Math.random()*0.22;
     const r = 17 + (i%4)*12 + Math.random()*5;
@@ -623,10 +811,117 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   scene.add(mill);
 }
 
+// ---------- 竹海峡谷：上千根竹子实例化 ----------
+{
+  const pts=[]; let guard=0;
+  while(pts.length<850 && guard++<30000){
+    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*BAMBOO.r;
+    const x=BAMBOO.x+Math.cos(a)*r, z=BAMBOO.z+Math.sin(a)*r, h=heightAt(x,z);
+    if(h<2.2||h>34||!bambooZone(x,z)||riverInfo(x,z).d<13) continue;
+    pts.push({x,z,h});
+  }
+  const culmGeo=new THREE.CylinderGeometry(0.16,0.24,13,6); culmGeo.translate(0,6.5,0);
+  const culms=new THREE.InstancedMesh(culmGeo,
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.75}),pts.length);
+  const leafGeo=new THREE.ConeGeometry(1.15,4.6,6); leafGeo.translate(0,2.1,0);
+  const bleaves=new THREE.InstancedMesh(leafGeo,
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,flatShading:true}),pts.length);
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  const culmCols=[0x6fae5a,0x8fbf6a,0x4d8f4e,0xa8c478].map(c=>new THREE.Color(c));
+  const leafCols=[0x2e7d46,0x478c4a,0x5da653].map(c=>new THREE.Color(c));
+  pts.forEach((t,i)=>{
+    const sc=0.75+Math.random()*0.75;
+    e.set((Math.random()-0.5)*0.09,Math.random()*Math.PI,(Math.random()-0.5)*0.09); q.setFromEuler(e);
+    m.compose(new THREE.Vector3(t.x,t.h-0.2,t.z),q,new THREE.Vector3(sc,sc,sc));
+    culms.setMatrixAt(i,m); culms.setColorAt(i,culmCols[i%culmCols.length]);
+    m.compose(new THREE.Vector3(t.x,t.h+10.5*sc,t.z),q,new THREE.Vector3(sc,sc,sc));
+    bleaves.setMatrixAt(i,m); bleaves.setColorAt(i,leafCols[i%leafCols.length]);
+  });
+  culms.castShadow=true; bleaves.castShadow=true;
+  scene.add(culms); scene.add(bleaves);
+}
+
+// ---------- 岩石：河岸/海岸/竹海点缀 ----------
+{
+  const pts=[]; let guard=0;
+  while(pts.length<260 && guard++<20000){
+    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*330;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r,h=heightAt(x,z);
+    const nearWater=riverInfo(x,z).d<20||lakeInfo(x,z)<1.3||h<2.6;
+    if(!nearWater||h<-1||h>42||Math.hypot(x-TOWN.x,z-TOWN.z)<52) continue;
+    pts.push({x,z,h});
+  }
+  const rocks=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),pts.length);
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  const cols=[0x8d8a84,0x767a76,0x9a948a,0x6b726e].map(c=>new THREE.Color(c));
+  pts.forEach((t,i)=>{
+    const sc=0.5+Math.random()*1.9;
+    e.set(Math.random()*3,Math.random()*3,Math.random()*3); q.setFromEuler(e);
+    m.compose(new THREE.Vector3(t.x,t.h+sc*0.25,t.z),q,new THREE.Vector3(sc,sc*0.72,sc));
+    rocks.setMatrixAt(i,m); rocks.setColorAt(i,cols[i%cols.length]);
+  });
+  rocks.castShadow=true; rocks.receiveShadow=true; scene.add(rocks);
+}
+
+// ---------- 云端浮岛：草顶、倒锥岩体、小树、垂落瀑布 ----------
+const floatWaterfalls=[];
+{
+  const rockMat=new THREE.MeshStandardMaterial({color:0x7d7a76,roughness:1,flatShading:true});
+  const topMat=new THREE.MeshStandardMaterial({color:0x5da653,roughness:0.96});
+  const trunkMat2=new THREE.MeshStandardMaterial({color:0x7a5638,roughness:1});
+  const leafMat2=new THREE.MeshStandardMaterial({color:0x357a3c,roughness:0.95,flatShading:true});
+  const pinkMat=new THREE.MeshStandardMaterial({color:0xe3a0b8,roughness:0.95,flatShading:true});
+  FLOAT_ISLANDS.forEach((f,fi)=>{
+    const g=new THREE.Group();
+    const top=new THREE.Mesh(new THREE.CylinderGeometry(f.r,f.r*0.82,4.5,22),topMat);
+    top.position.y=-2.2; top.receiveShadow=true; g.add(top);
+    const under=new THREE.Mesh(new THREE.ConeGeometry(f.r*0.82,f.r*1.55,18,3),rockMat);
+    under.rotation.x=Math.PI; under.position.y=-4.5-f.r*0.72; g.add(under);
+    for(let i=0;i<7;i++){
+      const a=Math.random()*Math.PI*2, rr=Math.random()*f.r*0.72;
+      const tx=Math.cos(a)*rr,tz=Math.sin(a)*rr;
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.5,3.4,7),trunkMat2);
+      trunk.position.set(tx,1.7,tz); g.add(trunk);
+      const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.4+Math.random()*1.2,1),
+        Math.random()<0.3?pinkMat:leafMat2);
+      crown.position.set(tx,5.2,tz); crown.castShadow=true; g.add(crown);
+    }
+    // 垂落的小瀑布（半透明，随时间闪动）
+    const fall=new THREE.Mesh(new THREE.PlaneGeometry(3.2,26,1,8),
+      new THREE.MeshBasicMaterial({color:0xbfeaff,transparent:true,opacity:0.42,side:THREE.DoubleSide,depthWrite:false}));
+    fall.position.set(f.r*0.55,-15,f.r*0.3); fall.rotation.y=fi;
+    g.add(fall); floatWaterfalls.push(fall);
+    g.position.set(f.x,f.y,f.z);
+    scene.add(g);
+  });
+  // 远处海面小岛剪影，增加纵深
+  [[-620,-420,90],[560,-520,120],[680,300,80],[-560,480,105],[80,-760,130]].forEach(([x,z,r])=>{
+    const isl=new THREE.Mesh(new THREE.ConeGeometry(r,r*0.42,20),
+      new THREE.MeshStandardMaterial({color:0x5d7d68,roughness:1,flatShading:true}));
+    isl.position.set(x,r*0.12,z); scene.add(isl);
+  });
+}
+
 // ---------- 云 ----------
 const clouds = [];
 {
-  const cloudMat = new THREE.MeshLambertMaterial({ color:0xffffff, transparent:true, opacity:0.88 });
+  // 云海层：贴地疾驰拉起后穿云而过，浮岛藏在云层上方
+  const puffGeo=new THREE.SphereGeometry(1,10,8);
+  const puffMat=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.72,roughness:1,depthWrite:false});
+  const puffs=new THREE.InstancedMesh(puffGeo,puffMat,150);
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion();
+  for(let i=0;i<150;i++){
+    const a=Math.random()*Math.PI*2, r=90+Math.random()*520;
+    const sx=16+Math.random()*30;
+    m.compose(new THREE.Vector3(Math.cos(a)*r,64+Math.random()*16,Math.sin(a)*r),q,
+      new THREE.Vector3(sx,sx*0.22,sx*0.62));
+    puffs.setMatrixAt(i,m);
+  }
+  puffs.renderOrder=4; scene.add(puffs);
+}
+{
+  const cloudMat = new THREE.MeshStandardMaterial({ color:0xffffff, transparent:true, opacity:0.86, roughness:1 });
   for (let i=0;i<38;i++){
     const cloud = new THREE.Group();
     const puffs = 3 + Math.floor(Math.random()*3);
@@ -975,6 +1270,8 @@ const countEl = document.getElementById("treasureCount");
 const speedEl = document.getElementById("speedNum");
 const hintEl = document.getElementById("hintHud");
 const toastEl = document.getElementById("toast");
+const regionEl = document.getElementById("regionHud");
+let curRegion="", regionTimer=0, skim=0;
 let toastTimer = 0;
 function toast(msg, ms){
   toastEl.textContent = msg;
@@ -1022,8 +1319,12 @@ function step(dt){
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
     heading -= turn * (2.45 - Math.min(0.45, speed*0.007)) * dt;
     bank += ((-turn*0.85) - bank) * Math.min(1, dt*9);
-    // 速度：巡航 18，加速 36，爬升略慢、俯冲略快
-    const targetSpeed = (boost ? 36 : 18) - climb*2.8;
+    // 地面疾驰：贴地/贴水低空时气流托举，速度与视野一起拉满
+    const altBefore = pos.y - Math.max(heightAt(pos.x,pos.z),0);
+    const skimTarget = altBefore < 6.5 ? Math.min(1,(6.5-altBefore)/4.5) : 0;
+    skim += (skimTarget-skim)*Math.min(1,dt*3.2);
+    // 速度：巡航 18，加速 36，贴地疾驰再 +7，爬升略慢、俯冲略快
+    const targetSpeed = (boost ? 36 : 18) + skim*7 - climb*2.8;
     speed += (targetSpeed - speed) * Math.min(1, dt*2.1);
     // 升降
     const targetClimb = climb * 17.5;
@@ -1033,8 +1334,11 @@ function step(dt){
     pos.z += Math.cos(heading) * speed * dt;
     pos.y += climbVel * dt;
 
-    // 贴地不死：滑行/自动抬升
-    const groundY = Math.max(heightAt(pos.x, pos.z), 0);
+    // 贴地不死：滑行/自动抬升（浮岛顶面也能贴着疾驰）
+    let groundY = Math.max(heightAt(pos.x, pos.z), 0);
+    for(const f of FLOAT_ISLANDS){
+      if(Math.hypot(pos.x-f.x,pos.z-f.z)<f.r && pos.y>f.y-14) groundY=Math.max(groundY,f.y);
+    }
     const minY = groundY + 2.3;
     if (pos.y < minY){
       pos.y = minY;
@@ -1107,6 +1411,14 @@ function step(dt){
         }
       }
     });
+    // 区域名提示：进入新区域时浮现
+    const reg = regionAt(pos.x,pos.y,pos.z);
+    if(reg!==curRegion){
+      curRegion=reg; regionEl.textContent="— "+reg+" —";
+      regionEl.classList.add("show");
+      clearTimeout(regionTimer);
+      regionTimer=setTimeout(()=>regionEl.classList.remove("show"),3400);
+    }
     hintEl.textContent = gotCount >= 12
       ? "🎉 宝藏集齐！继续自由飞吧"
       : `⭐ 最近的星星还有 ${Math.round(nearest)} 米`;
@@ -1148,7 +1460,7 @@ function step(dt){
   if (behind.y < camGround) behind.y = camGround;
   camPos.lerp(behind, Math.min(1, dt*4.2));
   camera.position.copy(camPos);
-  const targetFov = playing && speed > 26 ? 62 + Math.min(9,(speed-26)*0.9) : 62;
+  const targetFov = playing && speed > 26 ? 62 + Math.min(11,(speed-26)*0.9) + skim*3 : 62;
   if (Math.abs(camera.fov-targetFov) > 0.05){
     camera.fov += (targetFov-camera.fov)*Math.min(1,dt*3.5);
     camera.updateProjectionMatrix();
@@ -1158,9 +1470,9 @@ function step(dt){
   camera.lookAt(pos.x + Math.sin(heading)*16, pos.y + 1.6, pos.z + Math.cos(heading)*16);
 
   // 环境动画
-  sea.position.y = Math.sin(elapsed*0.7)*0.22;
-  seaFoam.material.opacity = 0.25 + Math.sin(elapsed*1.4)*0.12;
-  seaFoam.scale.setScalar(1 + Math.sin(elapsed*0.9)*0.02);
+  waterUniformsList.forEach(u=>{ u.uTime.value=elapsed; });
+  seaFoam.material.opacity = 0.30 + Math.sin(elapsed*1.4)*0.13;
+  floatWaterfalls.forEach((f,i)=>{ f.material.opacity=0.34+Math.sin(elapsed*2.6+i*1.7)*0.12; });
   waterfallParts.forEach((p,i)=>{
     if (i===0) p.material.opacity = 0.62 + Math.sin(elapsed*6)*0.14;
     else p.scale.setScalar(1 + Math.sin(elapsed*3.2)*0.18);

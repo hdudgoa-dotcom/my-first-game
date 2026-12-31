@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v61</title>
+<title>🌸 v62</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -64,6 +64,10 @@
   #fullscreenBtn{font-weight:800}
   #fullscreenBtn:active{background:rgba(255,255,255,.55)}
 
+  #dayBtn{position:fixed;z-index:40;right:calc(26px + env(safe-area-inset-right));top:calc(124px + env(safe-area-inset-top));
+    pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);
+    color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer}
+  #dayBtn:active{background:rgba(255,255,255,.55)}
   #settingsBtn{position:fixed;z-index:41;right:calc(26px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));
     pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);color:#fff;
     border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer}
@@ -98,6 +102,7 @@
     #speedHud{right:calc(140px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
     #speedNum{font-size:28px}
     #fullscreenBtn{top:calc(60px + env(safe-area-inset-top));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
+    #dayBtn{top:calc(108px + env(safe-area-inset-top));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
     #treasureHud{font-size:18px;padding:5px 12px 6px}
     #hintHud{top:calc(50px + env(safe-area-inset-top));font-size:13px}
     #startScreen h1{font-size:36px}
@@ -124,6 +129,7 @@
   <button class="flyBtn" id="boostBtn">💨</button>
 </div>
 <button id="fullscreenBtn">⛶</button>
+<button id="dayBtn">☀️</button>
 <button id="settingsBtn">⚙️</button>
 <div id="uiPanel">
   <div style="font-size:26px">⚙️🖐️</div>
@@ -137,7 +143,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶 🪑 🖐️🐶</p>
+  <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶 🪑 🖐️🐶 ☀️🌇🌙 🦋</p>
   <button id="startButton">▶️🧹</button>
 </div>
 
@@ -212,7 +218,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v61 =================
+/* ================= 花海飞行 v62 =================
+   v62：日落/夜晚模式（☀️键切换白天→日落→夜晚，夜晚不黑：星星月亮、湖面月光倒影）；
+        每个浮岛都有秋千；新增多座风车；新增蝴蝶群。不动开始按钮逻辑，UI无汉字。
    v61：全屏键移到右上（齿轮下方）不再与互动键重叠；新增⚙️自定义UI：
         滑杆调摇杆/按钮/全屏键大小、✋拖动模式拖位置、localStorage保存、↩️恢复默认，UI无汉字。不动开始按钮逻辑。
    v60：小狗脸和肚子再瘦点（脸颊/口鼻收窄、眼耳内收；身体/白肚皮/胸部收窄上提，白肚皮保留）。不动开始按钮逻辑。
@@ -447,8 +455,8 @@ sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.6;
 scene.add(sun);
 scene.add(sun.target);
-scene.add(new THREE.HemisphereLight(0xc4dcee, 0x66785a, 0.72));
-scene.add(new THREE.AmbientLight(0xffffff, 0.34)); // v36 环境光保底，地面永不全黑
+const hemiLight = new THREE.HemisphereLight(0xc4dcee, 0x66785a, 0.72); scene.add(hemiLight);
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.34); scene.add(ambientLight); // v36 环境光保底，地面永不全黑
 const fill = new THREE.DirectionalLight(0xcfe4ff, 0.28);
 fill.position.set(-180, 120, -140);
 scene.add(fill);
@@ -457,13 +465,38 @@ scene.add(fill);
   const skyGeo = new THREE.SphereGeometry(2000, 24, 14);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite:false, fog:false,
-    uniforms:{},
+    uniforms:{
+      uTop:{value:new THREE.Color(0x4085d6)}, uMid:{value:new THREE.Color(0x9ecff0)},
+      uLow:{value:new THREE.Color(0xf0ebdb)}, uSunDir:{value:new THREE.Vector3(0.55,0.72,0.30).normalize()},
+      uSunCol:{value:new THREE.Color(1.0,0.82,0.55)}, uNight:{value:0},
+      uMoonDir:{value:new THREE.Vector3(-0.45,0.68,-0.35).normalize()}
+    },
     vertexShader:"varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
-    fragmentShader:"varying vec3 vP; void main(){ vec3 d=normalize(vP); float h=d.y; vec3 top=vec3(0.25,0.52,0.84); vec3 mid=vec3(0.62,0.81,0.94); vec3 low=vec3(0.94,0.92,0.86); vec3 c=h>0.25?mix(mid,top,smoothstep(0.25,0.85,h)):mix(low,mid,smoothstep(-0.08,0.25,h)); vec3 sd=normalize(vec3(0.55,0.72,0.30)); float s=max(dot(d,sd),0.0); c+=vec3(1.0,0.82,0.55)*pow(s,220.0)*1.6+vec3(1.0,0.75,0.45)*pow(s,8.0)*0.16; gl_FragColor=vec4(c,1.0); }"
+    fragmentShader:[
+      "varying vec3 vP;",
+      "uniform vec3 uTop,uMid,uLow,uSunCol; uniform vec3 uSunDir,uMoonDir; uniform float uNight;",
+      "float hash13(vec3 p){ p=fract(p*0.3183099+vec3(0.1,0.17,0.13)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }",
+      "void main(){ vec3 d=normalize(vP); float h=d.y;",
+      " vec3 c=h>0.25?mix(uMid,uTop,smoothstep(0.25,0.85,h)):mix(uLow,uMid,smoothstep(-0.08,0.25,h));",
+      " float s=max(dot(d,normalize(uSunDir)),0.0);",
+      " c+=uSunCol*(pow(s,220.0)*1.6+pow(s,8.0)*0.20);",
+      " float md=max(dot(d,normalize(uMoonDir)),0.0);",
+      " float moon=smoothstep(0.99935,0.99965,md);",
+      " float moonShade=smoothstep(0.9990,0.9996,max(dot(d,normalize(uMoonDir+vec3(0.018,0.010,0.0))),0.0));",
+      " c+=vec3(0.75,0.82,1.0)*pow(md,60.0)*0.22*uNight;",
+      " c=mix(c,vec3(0.96,0.97,1.0),moon*uNight);",
+      " c=mix(c,vec3(0.62,0.68,0.85),moonShade*moon*uNight*0.55);",
+      " vec3 cell=floor(d*110.0); float star=step(0.9975,hash13(cell));",
+      " float tw=0.65+0.35*sin(hash13(cell+7.0)*40.0);",
+      " c+=vec3(0.9,0.93,1.0)*star*tw*uNight*smoothstep(0.02,0.25,h)*(1.0-moon);",
+      " gl_FragColor=vec4(c,1.0); }"
+    ].join("\n")
   });
-  scene.add(new THREE.Mesh(skyGeo, skyMat));
+  window.__skyMat = skyMat; scene.add(new THREE.Mesh(skyGeo, skyMat));
 }
 
+const skyUniforms = window.__skyMat.uniforms;
+const cloudMats = [];
 // ---------- 程序化地形：一个函数算出全岛高度 ----------
 // 小镇中心（地势会被压平，方便放房子）
 const TOWN = { x: 92, z: 72 };
@@ -856,6 +889,8 @@ function makeWaterMaterial(opts){
     uDeep:{value:new THREE.Color(o.deep)},
     uAlpha:{value:o.alpha}, uFlow:{value:o.flow}, uEdgeFoam:{value:o.edgeFoam}, uSurge:{value:o.surge},
     uSunDir:{value:new THREE.Vector3(0.55,0.72,0.30).normalize()},
+    uNight:{value:0}, uReflectCol:{value:new THREE.Color(1.0,0.86,0.62)},
+    uFogCol:{value:new THREE.Color(0.84,0.91,0.93)},
     uWakePlayer:wakeUniforms.uWakePlayer,
     uWakeHeading:wakeUniforms.uWakeHeading,
     uWake:wakeUniforms.uWake
@@ -898,7 +933,7 @@ function makeWaterMaterial(opts){
       }`,
     fragmentShader:`
       uniform float uTime,uAlpha,uFlow,uEdgeFoam,uSurge;
-      uniform vec3 uShallow,uDeep,uSunDir;
+      uniform vec3 uShallow,uDeep,uSunDir,uReflectCol,uFogCol; uniform float uNight;
       varying vec3 vW; varying vec2 vUv; varying float vGroove; varying float vWakeFoam; varying float vCrest;
       float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
@@ -926,7 +961,11 @@ function makeWaterMaterial(opts){
         vec3 H=normalize(V+uSunDir);
         float spec=pow(max(dot(N,H),0.0),180.0);
         float glitter=pow(fract(n0*2.7),6.0)*1.4; // v40 复用已有噪声，不再单独采样
-        col+=vec3(1.0,0.86,0.62)*(spec*1.5+glitter*spec*2.2); // 太阳反光
+        col+=uReflectCol*(spec*1.5+glitter*spec*2.2); // 太阳/月亮反光
+        // v62 湖面倒影：夜晚月光在波纹上拉出闪烁光带，日落时是橙金倒影
+        float spec2=pow(max(dot(N,H),0.0),60.0);
+        col+=uReflectCol*spec2*(0.25+uNight*0.85)*(0.55+glitter);
+        col=mix(col,col*vec3(0.55,0.68,1.05)+vec3(0.015,0.025,0.06),uNight*0.55);
         col+=vec3(0.05,0.08,0.08)*n0;                          // 波浪层次
         col*=1.0+vCrest*0.10;                                  // 浪峰提亮、浪谷压暗
         col=mix(col,uShallow*1.12,smoothstep(0.55,1.05,vCrest)*0.28*uSurge); // 浪峰透光青绿
@@ -950,7 +989,7 @@ function makeWaterMaterial(opts){
         col=mix(col,vec3(1.0),clamp(wakeFoam,0.0,1.0)*0.9);
         float alpha=uAlpha*(0.62+0.38*depth)+fres*0.18+foam*0.25+crestFoam*0.18+clamp(vWakeFoam,0.0,1.0)*0.3;
         float dist=length(cameraPosition-vW);
-        col=mix(col,vec3(0.84,0.91,0.93),smoothstep(300.0,1150.0,dist)*0.75); // 雾
+        col=mix(col,uFogCol,smoothstep(300.0,1150.0,dist)*0.75); // 雾（随昼夜变色）
         gl_FragColor=vec4(col,clamp(alpha,0.0,0.96));
       }`
   });
@@ -1938,6 +1977,48 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   scene.add(mill);
   addCollider(wx,wz,3.6,wh,wh+14.5); // v14 风车防穿
   addCollider(wx,wz,5.6,wh+7.5,wh+18.5); // 风车叶片范围
+  // v62 新增风车：油菜花田边/草原/竹海边/南岸，各色屋顶，叶片一起转
+  const extraMills=[[-285,408,0.4,0xe86a7a,1.0],[262,-218,1.9,0x5b8fd6,1.15],[-330,28,2.7,0xf2a541,0.9],[78,338,-0.6,0x7ac74f,1.05],[360,88,1.2,0xb07fd4,0.95]];
+  for(const [mx,mz,myaw,roofCol,msc] of extraMills){
+    const mh=heightAt(mx,mz); if(mh<1.2) continue;
+    const g2=new THREE.Group();
+    const b2=new THREE.Mesh(new THREE.CylinderGeometry(2.2,3.2,11,10),
+      new THREE.MeshLambertMaterial({color:0xfff4e0}));
+    b2.position.y=5.5; b2.castShadow=true; g2.add(b2);
+    const r2=new THREE.Mesh(new THREE.ConeGeometry(3.0,3.2,10),
+      new THREE.MeshLambertMaterial({color:roofCol}));
+    r2.position.y=12.6; g2.add(r2);
+    const bl2=new THREE.Group();
+    for(let i=0;i<4;i++){
+      const holder=new THREE.Group();
+      const blade=new THREE.Mesh(new THREE.BoxGeometry(1.1,7.5,0.15),
+        new THREE.MeshLambertMaterial({color:0xffffff}));
+      blade.position.y=3.75; holder.add(blade);
+      for(let bi=0;bi<4;bi++){
+        const slat=new THREE.Mesh(new THREE.BoxGeometry(1.25,0.16,0.2),
+          new THREE.MeshStandardMaterial({color:0xd8cbb8,roughness:0.9}));
+        slat.position.y=1.6+bi*1.65; holder.add(slat);
+      }
+      holder.rotation.z=i*Math.PI/2; bl2.add(holder);
+    }
+    const hub2=new THREE.Mesh(new THREE.SphereGeometry(0.62,12,10),
+      new THREE.MeshStandardMaterial({color:0xa85448,roughness:0.65}));
+    bl2.add(hub2); bl2.position.set(0,10.6,2.9); g2.add(bl2);
+    windmillBlades.push(bl2);
+    const d2=new THREE.Mesh(new THREE.BoxGeometry(1.25,2.4,0.22),
+      new THREE.MeshStandardMaterial({color:0x7a4a2b,roughness:0.9}));
+    d2.position.set(0,1.2,3.05); g2.add(d2);
+    const w2=new THREE.Mesh(new THREE.BoxGeometry(0.95,1.1,0.2),
+      new THREE.MeshStandardMaterial({color:0xfff2c0,emissive:0xffc978,emissiveIntensity:0.7,roughness:0.4}));
+    w2.position.set(-1.05,6.2,2.55); w2.rotation.y=-0.4; g2.add(w2);
+    const base2=new THREE.Mesh(new THREE.CylinderGeometry(3.9,4.5,1.0,12),
+      new THREE.MeshStandardMaterial({color:0xb8a89a,roughness:1,flatShading:true}));
+    base2.position.y=0.35; g2.add(base2);
+    g2.position.set(mx,mh,mz); g2.rotation.y=myaw; g2.scale.setScalar(msc);
+    scene.add(g2);
+    addCollider(mx,mz,3.6*msc,mh,mh+14.5*msc);
+    addCollider(mx,mz,5.6*msc,mh+7.5*msc,mh+18.5*msc);
+  }
 }
 
 // ---------- 竹海峡谷：上千根竹子实例化 ----------
@@ -2148,7 +2229,7 @@ const clouds = [];
 {
   // 云海层：贴地疾驰拉起后穿云而过，浮岛藏在云层上方
   const puffGeo=new THREE.SphereGeometry(1,14,10); // v49 云团圆润不棱角（实例化仍省）
-  const puffMat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xbbbbbb,transparent:true,opacity:0.52,depthWrite:false}); // v40 Lambert更省，云仍白蓬松
+  const puffMat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xbbbbbb,transparent:true,opacity:0.52,depthWrite:false}); cloudMats.push(puffMat); // v40 Lambert更省，云仍白蓬松
   const puffs=new THREE.InstancedMesh(puffGeo,puffMat,210);
   const m=new THREE.Matrix4(),q=new THREE.Quaternion();
   for(let i=0;i<210;i++){
@@ -2161,7 +2242,7 @@ const clouds = [];
   puffs.renderOrder=4; scene.add(puffs);
 }
 {
-  const cloudMat = new THREE.MeshLambertMaterial({ color:0xffffff, emissive:0xbbbbbb, transparent:true, opacity:0.62, depthWrite:false }); // v40 Lambert更省
+  const cloudMat = new THREE.MeshLambertMaterial({ color:0xffffff, emissive:0xbbbbbb, transparent:true, opacity:0.62, depthWrite:false }); cloudMats.push(cloudMat); // v40 Lambert更省
   for (let i=0;i<26;i++){
     const cloud = new THREE.Group();
     const puffs = 5 + Math.floor(Math.random()*4);
@@ -2755,8 +2836,8 @@ let swingSit = null; // 正在坐的秋千，null=没坐
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), b.clone().sub(a).normalize());
     m.castShadow=true; parent.add(m); return m;
   };
-  const makeSwing = (x,z,yaw)=>{
-    const gy = Math.max(heightAt(x,z), 0.4);
+  const makeSwing = (x,z,yaw,baseY)=>{
+    const gy = (baseY!==undefined ? baseY : Math.max(heightAt(x,z), 0.4));
     const g = new THREE.Group();
     g.position.set(x,gy,z); g.rotation.y=yaw;
     const mat = new THREE.Mesh(new THREE.CircleGeometry(3.1,28), matM);
@@ -2818,6 +2899,12 @@ let swingSit = null; // 正在坐的秋千，null=没坐
   makeSwing(-36, 172, 2.4);  // 花海边
   makeSwing(-215, 298, 0.15); // v59 山顶：油菜花田后高山丘顶，面朝南边花田+沙滩海
   makeSwing(-165, -132, 2.6); // v59 山顶：西北高山顶（瀑布源头旁），俯瞰全岛
+  // v62 每个浮岛都有秋千：放在岛边面朝外，坐着看云海（9座浮岛各一架）
+  FLOAT_ISLANDS.forEach((f,fi)=>{
+    const a=fi*2.4+0.9;
+    const sx=f.x+Math.cos(a)*f.r*0.58, sz=f.z+Math.sin(a)*f.r*0.58;
+    makeSwing(sx, sz, Math.atan2(Math.cos(a),Math.sin(a)), f.y);
+  });
 }
 // 秋千座椅世界坐标（angle=0 时座面约离地0.95）
 function swingSeatPos(sw){
@@ -2825,6 +2912,85 @@ function swingSeatPos(sw){
   const ly=sw.y+3.5-2.62*Math.cos(sw.angle);
   return { x: sw.x+lz*Math.sin(sw.yaw), y: ly, z: sw.z+lz*Math.cos(sw.yaw) };
 }
+// ---------- v62 蝴蝶群：花海/油菜花田/湖边/草原翩翩飞 ----------
+const butterflies=[];
+{
+  const wingCols=[0xff8fc7,0xffb84d,0x8fd4ff,0xb79cff,0xfff3f8,0xffd93d,0x7ae0c3];
+  const wingShape=new THREE.Shape();
+  wingShape.moveTo(0,0);
+  wingShape.bezierCurveTo(0.55,0.42,0.95,0.30,0.88,-0.05);
+  wingShape.bezierCurveTo(0.82,-0.38,0.35,-0.42,0,-0.18);
+  wingShape.closePath();
+  const wingGeo=new THREE.ShapeGeometry(wingShape,8);
+  const bodyGeo=new THREE.CapsuleGeometry(0.055,0.42,3,8);
+  const bodyMat=new THREE.MeshLambertMaterial({color:0x4a3550});
+  const centers=[[-36,172],[-215,455],[188,38],[66,44],[-178,58],[92,72],[-80,250],[240,160]];
+  for(let i=0;i<42;i++){
+    const c=centers[i%centers.length];
+    const cx=c[0]+(Math.random()-0.5)*70, cz=c[1]+(Math.random()-0.5)*70;
+    const gy=Math.max(heightAt(cx,cz),1);
+    const g=new THREE.Group();
+    const body=new THREE.Mesh(bodyGeo,bodyMat);
+    body.rotation.x=Math.PI/2; g.add(body);
+    const wm=new THREE.MeshLambertMaterial({color:wingCols[i%wingCols.length],
+      side:THREE.DoubleSide,transparent:true,opacity:0.92,emissive:wingCols[i%wingCols.length],emissiveIntensity:0.18});
+    const wl=new THREE.Group(), wr=new THREE.Group();
+    const ml=new THREE.Mesh(wingGeo,wm); ml.rotation.x=-Math.PI/2; wl.add(ml);
+    const mr=new THREE.Mesh(wingGeo,wm); mr.rotation.x=-Math.PI/2; mr.scale.x=-1; wr.add(mr);
+    g.add(wl); g.add(wr);
+    const sc=0.75+Math.random()*0.7; g.scale.setScalar(sc);
+    scene.add(g);
+    butterflies.push({g,wl,wr,cx,cz,gy,r:4+Math.random()*13,
+      sp:0.25+Math.random()*0.45,ph:Math.random()*Math.PI*2,
+      h:1.2+Math.random()*2.6,flap:9+Math.random()*5});
+  }
+}
+// ---------- v62 日落/夜晚模式：☀️→🌇→🌙 切换，平滑过渡 ----------
+let dayMode=0;        // 0白天 1日落 2夜晚
+let dayT=0;           // 当前过渡值 0..2
+const sunDirVec=new THREE.Vector3(0.55,0.72,0.30).normalize();
+const DAY_KEYS=[
+  {bg:0x9fd9f6,fog:0xdcebf0,top:0x4085d6,mid:0x9ecff0,low:0xf0ebdb,
+   sunCol:0xffe8c4,sunI:2.35,hemiI:0.72,ambI:0.34,fillI:0.28,exp:1.16,
+   dir:[0.55,0.72,0.30],night:0,reflect:[1.0,0.86,0.62],cloud:0xffffff,cloudE:0xbbbbbb},
+  {bg:0xf2a56b,fog:0xe8b48f,top:0x47529e,mid:0xed856f,low:0xffb86b,
+   sunCol:0xff8f4d,sunI:1.55,hemiI:0.50,ambI:0.32,fillI:0.20,exp:1.10,
+   dir:[-0.82,0.17,0.28],night:0.30,reflect:[1.0,0.55,0.25],cloud:0xffd9c4,cloudE:0xcc8866},
+  {bg:0x24335c,fog:0x2f4069,top:0x0d1738,mid:0x1d2c57,low:0x3d4a78,
+   sunCol:0xbcd3ff,sunI:0.95,hemiI:0.52,ambI:0.44,fillI:0.38,exp:1.08,
+   dir:[-0.45,0.68,-0.35],night:1,reflect:[0.75,0.85,1.0],cloud:0x8fa3cc,cloudE:0x44557a}
+];
+const _cA=new THREE.Color(),_cB=new THREE.Color();
+function lerpCol(target,hexA,hexB,k){ _cA.setHex(hexA); _cB.setHex(hexB); target.copy(_cA).lerp(_cB,k); }
+function applyDayNight(t){
+  const i=Math.min(1,Math.floor(t)), k=Math.max(0,Math.min(1,t-i));
+  const A=DAY_KEYS[i], B=DAY_KEYS[i+1];
+  const L=(a,b)=>a+(b-a)*k;
+  lerpCol(scene.background,A.bg,B.bg,k);
+  lerpCol(scene.fog.color,A.fog,B.fog,k);
+  lerpCol(skyUniforms.uTop.value,A.top,B.top,k);
+  lerpCol(skyUniforms.uMid.value,A.mid,B.mid,k);
+  lerpCol(skyUniforms.uLow.value,A.low,B.low,k);
+  lerpCol(sun.color,A.sunCol,B.sunCol,k);
+  sun.intensity=L(A.sunI,B.sunI);
+  hemiLight.intensity=L(A.hemiI,B.hemiI);
+  ambientLight.intensity=L(A.ambI,B.ambI); // 夜晚环境光反而保底更足，不黑
+  fill.intensity=L(A.fillI,B.fillI);
+  renderer.toneMappingExposure=L(A.exp,B.exp);
+  sunDirVec.set(L(A.dir[0],B.dir[0]),L(A.dir[1],B.dir[1]),L(A.dir[2],B.dir[2])).normalize();
+  skyUniforms.uSunDir.value.copy(sunDirVec);
+  skyUniforms.uSunCol.value.setRGB(L(A.reflect[0],B.reflect[0]),L(A.reflect[1],B.reflect[1]),L(A.reflect[2],B.reflect[2]));
+  const night=L(A.night,B.night);
+  skyUniforms.uNight.value=night;
+  for(const u of waterUniformsList){
+    u.uSunDir.value.copy(sunDirVec);
+    u.uNight.value=night;
+    u.uReflectCol.value.copy(skyUniforms.uSunCol.value);
+    u.uFogCol.value.copy(scene.fog.color);
+  }
+  for(const m of cloudMats){ lerpCol(m.color,A.cloud,B.cloud,k); lerpCol(m.emissive,A.cloudE,B.cloudE,k); }
+}
+applyDayNight(0);
 // ---------- v56 抚摸小狗爱心粒子池 ----------
 const petHearts=[];
 let petT=0; // 抚摸动画剩余时间
@@ -3361,6 +3527,16 @@ fullscreenBtn.addEventListener("click", e=>{
 });
 document.addEventListener("fullscreenchange", syncFullscreenBtn);
 document.addEventListener("webkitfullscreenchange", syncFullscreenBtn);
+// v62 昼夜切换键：☀️白天→🌇日落→🌙夜晚（星星月亮+湖面倒影，夜晚不黑）
+const dayBtn=document.getElementById("dayBtn");
+function cycleDay(){
+  dayMode=(dayMode+1)%3;
+  dayBtn.textContent=["☀️","🌇","🌙"][dayMode];
+  toast(["☀️🌸","🌇🧡","🌙⭐"][dayMode],2000);
+  chime([659,880]);
+}
+dayBtn.addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); cycleDay(); });
+addEventListener("keydown",e=>{ if(e.key.toLowerCase()==="n") cycleDay(); });
 
 document.getElementById("startButton").addEventListener("click", ()=>{
   enterFullscreen(); // 横屏：尝试全屏并锁定横屏（不支持的浏览器自动忽略，竖屏有提示）
@@ -3448,7 +3624,7 @@ const swingBtn = document.getElementById("swingBtn");
 function nearestSwing(){
   let best=null, bd=1e9;
   for(const sw of swings){
-    const d=Math.hypot(pos.x-sw.x, pos.z-sw.z);
+    const d=Math.hypot(pos.x-sw.x, pos.z-sw.z) + Math.abs(pos.y-sw.y)*0.6;
     if(d<bd){ bd=d; best=sw; }
   }
   return {sw:best, d:bd};
@@ -4400,7 +4576,7 @@ function step(dt){
   }
   // v19 太阳/阴影目标吸附到2单位网格：连续跟随会让阴影纹理游动闪烁
   const snapX=Math.round(pos.x/4)*4, snapZ=Math.round(pos.z/4)*4; // v34 吸附网格4单位，阴影游动闪烁更少
-  sun.position.set(snapX+170, pos.y+230, snapZ+95);
+  sun.position.set(snapX+sunDirVec.x*320, pos.y+Math.max(28,sunDirVec.y*320), snapZ+sunDirVec.z*320); // v62 太阳/月亮方向随昼夜
   sun.target.position.set(snapX, pos.y, snapZ);
   // v50 注视点锁人物中心：上下移动视角时人物始终保持在屏幕正中间，
   // 不再看向人物前方导致人物偏离中心。视角变化靠相机环绕实现。
@@ -4458,6 +4634,22 @@ function step(dt){
     m.position.z+=m.userData.vz*dt;
     m.rotation.y+=dt*2.4;
     m.material.opacity=Math.min(1,m.userData.life*1.6);
+  });
+  // v62 昼夜平滑过渡（约2.5秒渐变，不闪切）
+  if(Math.abs(dayT-dayMode)>0.001){
+    dayT+=Math.max(-dt*0.45,Math.min(dt*0.45,dayMode-dayT));
+    applyDayNight(dayT);
+  }
+  // v62 蝴蝶：绕花丛盘旋、翅膀扇动、上下起伏（夜晚也看得见，带微光）
+  butterflies.forEach(b=>{
+    const a=b.ph+elapsed*b.sp;
+    const px=b.cx+Math.cos(a)*b.r, pz=b.cz+Math.sin(a*1.3)*b.r*0.8;
+    const py=Math.max(heightAt(px,pz),0.6)+b.h+Math.sin(elapsed*1.7+b.ph*3)*0.55;
+    b.g.position.set(px,py,pz);
+    b.g.rotation.y=-a+Math.PI/2;
+    b.g.rotation.z=Math.sin(elapsed*2.1+b.ph)*0.18;
+    const flap=Math.sin(elapsed*b.flap+b.ph*5)*0.95;
+    b.wl.rotation.z=flap; b.wr.rotation.z=-flap;
   });
   clouds.forEach((c,i)=>{
     c.position.x += dt*(1.1 + (i%4)*0.35);

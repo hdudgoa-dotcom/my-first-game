@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v1</title>
+<title>花海飞行 v2</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;
     touch-action:none;user-select:none;-webkit-user-select:none}
   #game{position:fixed;inset:0}
-  canvas{display:block}
+  canvas{display:block;filter:saturate(1.22) contrast(1.06) brightness(1.02)}
   .hud{position:fixed;z-index:10;pointer-events:none;text-shadow:0 2px 8px rgba(60,30,90,.45)}
   #treasureHud{top:calc(12px + env(safe-area-inset-top));left:14px;font-size:24px;font-weight:800;
     background:rgba(255,255,255,.28);backdrop-filter:blur(6px);border-radius:999px;padding:7px 16px 8px}
@@ -18,7 +18,7 @@
     background:rgba(255,255,255,.22);backdrop-filter:blur(6px);border-radius:999px;padding:8px 14px}
   #hintHud{top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
     font-size:14px;font-weight:600;white-space:nowrap;opacity:.95}
-  #speedHud{right:16px;bottom:calc(118px + env(safe-area-inset-bottom));text-align:right}
+  #speedHud{right:16px;bottom:calc(212px + env(safe-area-inset-bottom));text-align:right}
   #speedNum{font-size:38px;font-weight:800;line-height:1}
   #speedUnit{font-size:13px;font-weight:700;opacity:.9}
   #toast{top:22%;left:50%;transform:translate(-50%,-50%) scale(.9);font-size:26px;font-weight:800;
@@ -65,7 +65,7 @@
 <div id="game"></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v1</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v2</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
 <div class="hud" id="toast"></div>
@@ -80,7 +80,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v1 · 没有终点的飞行</div>
+  <div class="ver">v2 · 没有终点的飞行 · 大岛版</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      贴着花海低空飞，会卷起花瓣哦<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
@@ -92,7 +92,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v1 =================
+/* ================= 花海飞行 v2 =================
+   v2：画质/建模/质感提升、草地山花更真实、尾流减少半透明、地图扩大、操作更跟手。
    骑扫帚在海岛上自由飞行，没有终点、不会输。
    整个岛都是代码算出来的：地形、花海、房子、树、云。 */
 
@@ -104,72 +105,98 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.18;
+renderer.physicallyCorrectLights = false;
 document.getElementById("game").appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd9f6);
-scene.fog = new THREE.Fog(0xc4e8f8, 260, 780);
+scene.fog = new THREE.Fog(0xc4e8f8, 360, 1250);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 1600);
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 2600);
 camera.position.set(0, 30, 60);
 
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.0);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -260; sun.shadow.camera.right = 260;
-sun.shadow.camera.top = 260;  sun.shadow.camera.bottom = -260;
-sun.shadow.camera.far = 700;
+sun.shadow.camera.left = -150; sun.shadow.camera.right = 150;
+sun.shadow.camera.top = 150;  sun.shadow.camera.bottom = -150;
+sun.shadow.camera.far = 800;
+sun.shadow.bias = -0.0006;
 scene.add(sun);
-scene.add(new THREE.HemisphereLight(0xcfeaff, 0x8fae6b, 0.85));
+scene.add(sun.target);
+scene.add(new THREE.HemisphereLight(0xcfeaff, 0x7d9e5f, 0.9));
+const fill = new THREE.DirectionalLight(0xffd9ec, 0.35);
+fill.position.set(-180, 120, -140);
+scene.add(fill);
+// 天空渐变穹顶 + 太阳光晕
+{
+  const skyGeo = new THREE.SphereGeometry(1500, 24, 14);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite:false, fog:false,
+    uniforms:{},
+    vertexShader:"varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+    fragmentShader:"varying vec3 vP; void main(){ float h=normalize(vP).y; vec3 top=vec3(0.30,0.62,0.95); vec3 mid=vec3(0.62,0.85,0.98); vec3 low=vec3(1.0,0.92,0.86); vec3 c=h>0.25?mix(mid,top,smoothstep(0.25,0.85,h)):mix(low,mid,smoothstep(-0.08,0.25,h)); gl_FragColor=vec4(c,1.0); }"
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+}
 
 // ---------- 程序化地形：一个函数算出全岛高度 ----------
 // 小镇中心（地势会被压平，方便放房子）
-const TOWN = { x: 66, z: 52 };
+const TOWN = { x: 92, z: 72 };
 function heightAt(x, z){
   const r = Math.sqrt(x*x + z*z);
   // 岛体：中间高、边缘沉进海里
-  let h = 26 * Math.exp(-(r*r)/(2*135*135)) - 7;
+  let h = 33 * Math.exp(-(r*r)/(2*190*190)) - 7;
   // 起伏的草坡
-  h += 5.5*Math.sin(x*0.021+1.7)*Math.cos(z*0.019-0.6);
-  h += 3.2*Math.sin(x*0.045-0.4)*Math.sin(z*0.04+2.1);
-  h += 1.4*Math.sin(x*0.11)*Math.cos(z*0.1);
+  h += 6.5*Math.sin(x*0.016+1.7)*Math.cos(z*0.015-0.6);
+  h += 3.8*Math.sin(x*0.036-0.4)*Math.sin(z*0.033+2.1);
+  h += 1.7*Math.sin(x*0.085)*Math.cos(z*0.08);
+  h += 0.7*Math.sin(x*0.21+1.3)*Math.sin(z*0.19);
   // 西北一座高山（瀑布从这里流下来）
-  const mx = x+118, mz = z+96;
-  h += 34 * Math.exp(-(mx*mx+mz*mz)/(2*46*46));
+  const mx = x+165, mz = z+132;
+  h += 44 * Math.exp(-(mx*mx+mz*mz)/(2*62*62));
   // 东南一座小山丘
-  const hx = x-118, hz = z-104;
-  h += 13 * Math.exp(-(hx*hx+hz*hz)/(2*52*52));
+  const hx = x-165, hz = z-145;
+  h += 17 * Math.exp(-(hx*hx+hz*hz)/(2*70*70));
+  const hx2 = x+40, hz2 = z-205;
+  h += 14 * Math.exp(-(hx2*hx2+hz2*hz2)/(2*58*58));
   // 小镇压平
   const tx = x-TOWN.x, tz = z-TOWN.z;
   const td = Math.sqrt(tx*tx+tz*tz);
-  const flat = 6.5;
-  if (td < 58){
-    const k = Math.max(0, (td-30)/28);          // 30 内全平，58 外恢复
+  const flat = 7.5;
+  if (td < 80){
+    const k = Math.max(0, (td-42)/38);          // 42 内全平，80 外恢复
     h = flat*(1-k*k) + h*(k*k);
   }
   return h;
 }
 // 花海区域判定：用正弦波拼出粉紫色花田
 function flowerZone(x, z){
-  const n = Math.sin(x*0.016+2.0)*Math.cos(z*0.014-1.2)
-          + 0.6*Math.sin((x+z)*0.008+0.5);
+  const n = Math.sin(x*0.012+2.0)*Math.cos(z*0.011-1.2)
+          + 0.6*Math.sin((x+z)*0.006+0.5)
+          + 0.35*Math.sin(x*0.03-1.0)*Math.sin(z*0.027+2.0);
   return n; // > 0.55 算花海
 }
 
-const ISLAND_R = 300;
+const ISLAND_R = 430;
 {
-  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 150, 150);
+  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 220, 220);
   geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count*3);
-  const cSand  = new THREE.Color(0xf2ddab);
-  const cGrass = new THREE.Color(0x6fbf5a);
-  const cGrass2= new THREE.Color(0x4da84e);
+  const cSand  = new THREE.Color(0xf4e0ae);
+  const cWet   = new THREE.Color(0xd9bd84);
+  const cGrass = new THREE.Color(0x74c75c);
+  const cGrass2= new THREE.Color(0x3f9e4c);
+  const cMeadow= new THREE.Color(0xa8d86a);
   const cPink  = new THREE.Color(0xf49ac8);
-  const cPurple= new THREE.Color(0xb794e8);
-  const cRock  = new THREE.Color(0x9a8f96);
+  const cPink2 = new THREE.Color(0xffc2dd);
+  const cPurple= new THREE.Color(0xa87fe0);
+  const cRock  = new THREE.Color(0x8d7f88);
+  const cRock2 = new THREE.Color(0xb8a8a0);
+  const cSnow  = new THREE.Color(0xffffff);
   const cSeaBed= new THREE.Color(0xe6d29a);
   const tmp = new THREE.Color();
   for (let i=0;i<pos.count;i++){
@@ -178,43 +205,50 @@ const ISLAND_R = 300;
     pos.setY(i,h);
     // 坡度（用旁边一点的高度差估算）
     const slope = Math.abs(heightAt(x+3,z)-h) + Math.abs(heightAt(x,z+3)-h);
-    if (h < 0.4) tmp.copy(cSeaBed);
-    else if (h < 2.0) tmp.copy(cSand);
-    else if (slope > 3.4 || h > 34) tmp.copy(cRock);
-    else {
+    const detail = 0.5 + 0.5*Math.sin(x*0.55)*Math.sin(z*0.5+1.7); // 细碎纹理
+    if (h < 0.35) tmp.copy(cSeaBed).lerp(cWet, Math.max(0,Math.min(1,(h+2)/2.35)));
+    else if (h < 1.1) tmp.copy(cWet).lerp(cSand, (h-0.35)/0.75);
+    else if (h < 2.4) tmp.copy(cSand).lerp(cMeadow, (h-1.1)/1.3*0.55);
+    else if (h > 52) tmp.copy(cRock2).lerp(cSnow, Math.min(1,(h-52)/14));
+    else if (slope > 3.6 || h > 42){
+      tmp.copy(cRock).lerp(cRock2, detail*0.7);
+      if (slope <= 5.2 && h <= 46) tmp.lerp(cGrass2, 0.35); // 陡坡边缘带草
+    } else {
       const f = flowerZone(x,z);
-      if (f > 0.55){
-        // 花海：粉和紫混着来
-        const mixv = 0.5 + 0.5*Math.sin(x*0.09)*Math.cos(z*0.08);
-        tmp.copy(cPink).lerp(cPurple, mixv);
-      } else {
-        const mixv = 0.5 + 0.5*Math.sin(x*0.05+3)*Math.sin(z*0.045);
-        tmp.copy(cGrass).lerp(cGrass2, mixv);
+      const grassMix = 0.5 + 0.5*Math.sin(x*0.04+3)*Math.sin(z*0.036);
+      tmp.copy(cGrass).lerp(cGrass2, grassMix).lerp(cMeadow, detail*0.28);
+      if (f > 0.42){
+        // 花海边缘渐变，不再是一刀切色块
+        const k = Math.min(1, (f-0.42)/0.38);
+        const mixv = 0.5 + 0.5*Math.sin(x*0.07)*Math.cos(z*0.06);
+        const flowerC = cPink.clone().lerp(cPurple, mixv).lerp(cPink2, detail*0.45);
+        tmp.lerp(flowerC, k*0.92);
       }
+      if (slope > 2.6) tmp.lerp(cRock, Math.min(0.55,(slope-2.6)/2.2));
     }
-    // 轻微随机明暗，让地面不那么平
-    const jitter = 0.96 + Math.random()*0.08;
+    const jitter = 0.94 + detail*0.07 + Math.random()*0.045;
     colors[i*3]   = tmp.r*jitter;
     colors[i*3+1] = tmp.g*jitter;
     colors[i*3+2] = tmp.b*jitter;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors:true }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:1, metalness:0 }));
   ground.receiveShadow = true;
   scene.add(ground);
 }
 
 // ---------- 海水 ----------
 const sea = new THREE.Mesh(
-  new THREE.CircleGeometry(900, 48),
-  new THREE.MeshLambertMaterial({ color:0x2fa8d8, transparent:true, opacity:0.82 })
+  new THREE.CircleGeometry(1400, 64),
+  new THREE.MeshPhongMaterial({ color:0x1f9fd0, transparent:true, opacity:0.86,
+    shininess:180, specular:0xbfeaff })
 );
 sea.rotation.x = -Math.PI/2;
 sea.position.y = 0;
 scene.add(sea);
 const seaFoam = new THREE.Mesh(
-  new THREE.RingGeometry(196, 214, 64),
+  new THREE.RingGeometry(300, 332, 80),
   new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.35, side:THREE.DoubleSide })
 );
 seaFoam.rotation.x = -Math.PI/2;
@@ -224,11 +258,11 @@ scene.add(seaFoam);
 // ---------- 瀑布：从西北高山流到山脚小湖 ----------
 const waterfallParts = [];
 {
-  const top = new THREE.Vector3(-104, heightAt(-104,-82), -82);
-  const bottom = new THREE.Vector3(-78, Math.max(heightAt(-78,-58),0.4), -58);
+  const top = new THREE.Vector3(-146, heightAt(-146,-114), -114);
+  const bottom = new THREE.Vector3(-108, Math.max(heightAt(-108,-80),0.4), -80);
   const len = top.distanceTo(bottom);
   const fall = new THREE.Mesh(
-    new THREE.PlaneGeometry(7, len, 1, 12),
+    new THREE.PlaneGeometry(9.5, len, 1, 16),
     new THREE.MeshBasicMaterial({ color:0xbfeaff, transparent:true, opacity:0.75, side:THREE.DoubleSide })
   );
   fall.position.copy(top).lerp(bottom, 0.5);
@@ -238,7 +272,7 @@ const waterfallParts = [];
   waterfallParts.push(fall);
   // 山脚小湖
   const lake = new THREE.Mesh(
-    new THREE.CircleGeometry(15, 28),
+    new THREE.CircleGeometry(20, 32),
     new THREE.MeshLambertMaterial({ color:0x54c4e8, transparent:true, opacity:0.9 })
   );
   lake.rotation.x = -Math.PI/2;
@@ -261,7 +295,7 @@ function scatter(count, test){
   let guard = 0;
   while (pts.length < count && guard++ < count*40){
     const a = Math.random()*Math.PI*2;
-    const r = Math.sqrt(Math.random())*215;
+    const r = Math.sqrt(Math.random())*315;
     const x = Math.cos(a)*r, z = Math.sin(a)*r;
     const h = heightAt(x,z);
     if (test(x,z,h)) pts.push({x,z,h});
@@ -269,55 +303,66 @@ function scatter(count, test){
   return pts;
 }
 {
-  const treePts = scatter(150, (x,z,h)=>{
-    if (h < 2.4 || h > 30) return false;
-    if (Math.hypot(x-TOWN.x, z-TOWN.z) < 42) return false;   // 小镇里少种树
+  const treePts = scatter(280, (x,z,h)=>{
+    if (h < 2.4 || h > 40) return false;
+    if (Math.hypot(x-TOWN.x, z-TOWN.z) < 56) return false;   // 小镇里少种树
     return flowerZone(x,z) < 0.75;                            // 花海里留空
   });
-  const trunkGeo = new THREE.CylinderGeometry(0.35, 0.55, 3.2, 6);
+  const trunkGeo = new THREE.CylinderGeometry(0.3, 0.6, 3.6, 7);
   const trunkMat = new THREE.MeshLambertMaterial({ color:0x8a5a3b });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePts.length);
-  const leafGeo = new THREE.SphereGeometry(2.4, 10, 8);
+  const leafGeo = new THREE.IcosahedronGeometry(2.5, 1);
   const leafMat = new THREE.MeshLambertMaterial({ color:0xffffff });
   const leaves = new THREE.InstancedMesh(leafGeo, leafMat, treePts.length);
+  const leaves2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.7, 1), leafMat, treePts.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const leafColors = [0x3f9e4d,0x57b84e,0x2e8b57,0xf2a7c3,0xf7c8d8].map(c=>new THREE.Color(c));
   treePts.forEach((t,i)=>{
     const scale = 0.8 + Math.random()*0.9;
     p.set(t.x, t.h+1.6*scale, t.z); s.set(scale,scale,scale); q.identity();
     m.compose(p,q,s); trunks.setMatrixAt(i,m);
-    p.set(t.x, t.h+(3.2+1.8)*scale, t.z);
+    p.set(t.x, t.h+(3.6+1.9)*scale, t.z);
     m.compose(p,q,s); leaves.setMatrixAt(i,m);
+    p.set(t.x+1.1*scale, t.h+(3.6+3.1)*scale, t.z+0.5*scale);
+    m.compose(p,q,s); leaves2.setMatrixAt(i,m);
     // 大部分绿树，少数粉色樱花树
-    leaves.setColorAt(i, Math.random()<0.18 ? leafColors[3+(Math.random()<0.5?0:1)]
-                                             : leafColors[Math.floor(Math.random()*3)]);
+    const lc = Math.random()<0.18 ? leafColors[3+(Math.random()<0.5?0:1)]
+                                  : leafColors[Math.floor(Math.random()*3)];
+    leaves.setColorAt(i, lc);
+    leaves2.setColorAt(i, lc.clone().offsetHSL(0, 0, 0.05));
   });
-  trunks.castShadow = true; leaves.castShadow = true;
-  scene.add(trunks); scene.add(leaves);
+  trunks.castShadow = true; leaves.castShadow = true; leaves2.castShadow = true;
+  scene.add(trunks); scene.add(leaves); scene.add(leaves2);
 }
 
 // ---------- 花朵和草丛（贴地飞时最有感觉） ----------
 {
-  const flowerPts = scatter(900, (x,z,h)=> h>2.2 && h<26 && flowerZone(x,z)>0.5);
-  const geo = new THREE.SphereGeometry(0.42, 7, 6);
+  const flowerPts = scatter(1900, (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42);
+  const geo = new THREE.IcosahedronGeometry(0.46, 0);
+  const stemGeo = new THREE.CylinderGeometry(0.045, 0.06, 0.9, 5);
+  const stems = new THREE.InstancedMesh(stemGeo,
+    new THREE.MeshLambertMaterial({ color:0x3f8f46 }), flowerPts.length);
   const mat = new THREE.MeshLambertMaterial({ color:0xffffff });
   const flowers = new THREE.InstancedMesh(geo, mat, flowerPts.length);
   const m = new THREE.Matrix4();
   const cols = [0xff8fc7,0xffc2dd,0xc39bff,0xffffff,0xffe066,0xff6fa5].map(c=>new THREE.Color(c));
   flowerPts.forEach((t,i)=>{
     const sc = 0.7+Math.random()*0.9;
-    m.makeScale(sc,sc*0.8,sc);
-    m.setPosition(t.x, t.h+0.45, t.z);
+    m.makeScale(sc,sc*0.75,sc);
+    m.setPosition(t.x, t.h+0.95*sc, t.z);
     flowers.setMatrixAt(i,m);
+    m.makeScale(1,sc,1);
+    m.setPosition(t.x, t.h+0.45*sc, t.z);
+    stems.setMatrixAt(i,m);
     flowers.setColorAt(i, cols[Math.floor(Math.random()*cols.length)]);
   });
-  scene.add(flowers);
+  scene.add(flowers); scene.add(stems);
 
-  const grassPts = scatter(600, (x,z,h)=> h>2.2 && h<28 && flowerZone(x,z)<=0.55);
-  const gGeo = new THREE.ConeGeometry(0.55, 1.5, 5);
+  const grassPts = scatter(1500, (x,z,h)=> h>2.2 && h<36 && flowerZone(x,z)<=0.6);
+  const gGeo = new THREE.ConeGeometry(0.62, 1.8, 6);
   const gMat = new THREE.MeshLambertMaterial({ color:0xffffff });
   const grass = new THREE.InstancedMesh(gGeo, gMat, grassPts.length);
-  const gCols = [0x57b84e,0x74cc5e,0x3f9e4d].map(c=>new THREE.Color(c));
+  const gCols = [0x57b84e,0x74cc5e,0x3f9e4d,0x9ed86a,0x2e8b57].map(c=>new THREE.Color(c));
   grassPts.forEach((t,i)=>{
     const sc = 0.7+Math.random()*1.1;
     m.makeScale(sc,sc,sc);
@@ -333,8 +378,12 @@ const windmillBlades = [];
 function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   const g = new THREE.Group();
   const w = 6*scale, d = 5*scale, h = 4.2*scale;
+  const foundation = new THREE.Mesh(new THREE.BoxGeometry(w+0.5,0.7,d+0.5),
+    new THREE.MeshStandardMaterial({ color:0xb8a89a, roughness:1 }));
+  foundation.position.y = 0.2; foundation.receiveShadow = true;
+  g.add(foundation);
   const walls = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
-    new THREE.MeshLambertMaterial({ color:wallColor }));
+    new THREE.MeshStandardMaterial({ color:wallColor, roughness:0.85 }));
   walls.position.y = h/2; walls.castShadow = true; walls.receiveShadow = true;
   g.add(walls);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2+0.6, 2.6*scale, 4),
@@ -344,15 +393,44 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   roof.scale.set(1, 1, d/w);
   roof.castShadow = true;
   g.add(roof);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.8*scale,1.7*scale,0.8*scale),
+    new THREE.MeshStandardMaterial({ color:0xb06a5a, roughness:1 }));
+  chimney.position.set(w*0.28, h+1.9*scale, 0);
+  chimney.castShadow = true;
+  g.add(chimney);
+  const eave = new THREE.Mesh(new THREE.BoxGeometry(w+0.7,0.22*scale,d+0.7),
+    new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.9 }));
+  eave.position.y = h-0.05;
+  g.add(eave);
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.1*scale, 2.1*scale, 0.15),
     new THREE.MeshLambertMaterial({ color:0x7a4a2b }));
   door.position.set(0, 1.05*scale, d/2+0.08);
   g.add(door);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.11*scale,8,8),
+    new THREE.MeshStandardMaterial({ color:0xffd94d, metalness:0.7, roughness:0.3 }));
+  knob.position.set(0.36*scale, 1.05*scale, d/2+0.2);
+  g.add(knob);
+  const stepStone = new THREE.Mesh(new THREE.BoxGeometry(1.7*scale,0.22,1.0*scale),
+    new THREE.MeshStandardMaterial({ color:0xcabfae, roughness:1 }));
+  stepStone.position.set(0, 0.1, d/2+0.65*scale);
+  g.add(stepStone);
   const winMat = new THREE.MeshBasicMaterial({ color:0xfff3b0 });
   [-w/4, w/4].forEach(wx=>{
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.24*scale, 1.24*scale, 0.1),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.8 }));
+    frame.position.set(wx, h*0.62, d/2+0.05);
+    g.add(frame);
     const win = new THREE.Mesh(new THREE.BoxGeometry(1.0*scale, 1.0*scale, 0.12), winMat);
-    win.position.set(wx, h*0.62, d/2+0.07);
+    win.position.set(wx, h*0.62, d/2+0.08);
     g.add(win);
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.09*scale, 1.0*scale, 0.14),
+      frame.material);
+    crossV.position.set(wx, h*0.62, d/2+0.09);
+    g.add(crossV);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.0*scale, 0.09*scale, 0.14),
+      frame.material);
+    crossH.position.set(wx, h*0.62, d/2+0.09);
+    g.add(crossH);
   });
   g.position.set(x, heightAt(x,z)-0.15, z);
   g.rotation.y = rotY;
@@ -362,21 +440,21 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
 {
   const wallCols = [0xfff4e0,0xffd9e8,0xd6ecff,0xfff0b8,0xd9f5d0,0xffe3c8];
   const roofCols = [0xe86a7a,0x5a8fd6,0xf2994a,0x9b6dd6,0x4db6a0];
-  for (let i=0;i<18;i++){
-    const a = (i/18)*Math.PI*2 + Math.random()*0.25;
-    const r = 14 + (i%3)*11 + Math.random()*4;
+  for (let i=0;i<28;i++){
+    const a = (i/28)*Math.PI*2 + Math.random()*0.22;
+    const r = 17 + (i%4)*12 + Math.random()*5;
     const x = TOWN.x + Math.cos(a)*r;
     const z = TOWN.z + Math.sin(a)*r;
     makeHouse(x, z, -a+Math.PI/2 + (Math.random()-0.5)*0.4,
       wallCols[i%wallCols.length], roofCols[i%roofCols.length], 0.85+Math.random()*0.5);
   }
   // 镇外散落几间小屋
-  [[-40,88],[24,-96],[-128,30],[128,-38],[-16,-140]].forEach(([x,z],i)=>{
+  [[-56,124],[34,-136],[-180,42],[180,-54],[-24,-198],[196,128],[-210,-60],[70,205]].forEach(([x,z],i)=>{
     makeHouse(x, z, Math.random()*Math.PI*2, wallCols[i%wallCols.length],
       roofCols[(i+2)%roofCols.length], 0.9);
   });
   // 灯塔（海边）
-  const lx = 168, lz = 96, lh = Math.max(heightAt(lx,lz), 0.5);
+  const lx = 238, lz = 136, lh = Math.max(heightAt(lx,lz), 0.5);
   const tower = new THREE.Group();
   for (let i=0;i<4;i++){
     const seg = new THREE.Mesh(new THREE.CylinderGeometry(2.6-i*0.35, 2.95-i*0.35, 4.5, 12),
@@ -396,7 +474,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   tower.position.set(lx, lh, lz);
   scene.add(tower);
   // 风车（小山丘上）
-  const wx = 112, wz = -92, wh = heightAt(wx,wz);
+  const wx = 158, wz = -130, wh = heightAt(wx,wz);
   const mill = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.2, 11, 10),
     new THREE.MeshLambertMaterial({ color:0xfff4e0 }));
@@ -428,7 +506,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
 const clouds = [];
 {
   const cloudMat = new THREE.MeshLambertMaterial({ color:0xffffff, transparent:true, opacity:0.88 });
-  for (let i=0;i<26;i++){
+  for (let i=0;i<38;i++){
     const cloud = new THREE.Group();
     const puffs = 3 + Math.floor(Math.random()*3);
     for (let j=0;j<puffs;j++){
@@ -437,8 +515,8 @@ const clouds = [];
       s.scale.y = 0.55;
       cloud.add(s);
     }
-    const a = Math.random()*Math.PI*2, r = 60+Math.random()*320;
-    cloud.position.set(Math.cos(a)*r, 62+Math.random()*38, Math.sin(a)*r);
+    const a = Math.random()*Math.PI*2, r = 70+Math.random()*460;
+    cloud.position.set(Math.cos(a)*r, 78+Math.random()*48, Math.sin(a)*r);
     scene.add(cloud);
     clouds.push(cloud);
   }
@@ -448,7 +526,7 @@ const clouds = [];
 const birds = [];
 {
   const birdMat = new THREE.MeshBasicMaterial({ color:0x44506b, side:THREE.DoubleSide });
-  for (let i=0;i<9;i++){
+  for (let i=0;i<13;i++){
     const bird = new THREE.Group();
     [-1,1].forEach(side=>{
       const wing = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.7), birdMat);
@@ -552,6 +630,26 @@ let scarf;
     shoe.scale.set(1, 0.7, 1.4);
     rider.add(shoe);
   });
+  [-1,1].forEach(side=>{
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
+      new THREE.MeshBasicMaterial({ color:0x33222b }));
+    eye.position.set(side*0.16, 2.36, -0.8);
+    rider.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.1,8,8),
+      new THREE.MeshBasicMaterial({ color:0xffa8c5 }));
+    cheek.position.set(side*0.3, 2.2, -0.72);
+    cheek.scale.set(1,0.7,0.5);
+    rider.add(cheek);
+  });
+  const hatStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.17,0),
+    new THREE.MeshBasicMaterial({ color:0xffd94d }));
+  hatStar.position.set(0.02, 2.86, -0.78);
+  rider.add(hatStar);
+  const dressTrim = new THREE.Mesh(new THREE.TorusGeometry(0.84,0.07,8,20),
+    new THREE.MeshLambertMaterial({ color:0xffc2dd }));
+  dressTrim.position.set(0, 0.06, 0.15);
+  dressTrim.rotation.x = Math.PI/2;
+  rider.add(dressTrim);
   // 飘动的围巾
   scarf = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 1.7),
     new THREE.MeshLambertMaterial({ color:0xff8fc7, side:THREE.DoubleSide }));
@@ -562,7 +660,7 @@ let scarf;
 scene.add(rider);
 
 // ---------- 飞行尾流：花瓣粒子 ----------
-const TRAIL_N = 700;
+const TRAIL_N = 420;
 const trailPos = new Float32Array(TRAIL_N*3);
 const trailCol = new Float32Array(TRAIL_N*3);
 const trailVel = new Float32Array(TRAIL_N*3);
@@ -572,7 +670,7 @@ const trailGeo = new THREE.BufferGeometry();
 trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos,3));
 trailGeo.setAttribute("color", new THREE.BufferAttribute(trailCol,3));
 const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
-  size:1.15, vertexColors:true, transparent:true, opacity:0.9,
+  size:0.82, vertexColors:true, transparent:true, opacity:0.42,
   depthWrite:false, sizeAttenuation:true
 }));
 trail.frustumCulled = false;
@@ -588,24 +686,24 @@ function spawnPetal(x,y,z, spread, up){
   trailVel[i*3+2]=(Math.random()-0.5)*2.4;
   const c = petalCols[Math.floor(Math.random()*petalCols.length)];
   trailCol[i*3]=c.r; trailCol[i*3+1]=c.g; trailCol[i*3+2]=c.b;
-  trailLife[i]=1.6+Math.random()*1.2;
+  trailLife[i]=1.05+Math.random()*0.8;
 }
 for (let i=0;i<TRAIL_N;i++){ trailPos[i*3+1]=-100; trailLife[i]=0; }
 
 // ---------- 12 颗星星宝藏 ----------
 const TREASURE_SPOTS = [
-  [TOWN.x, TOWN.z, 16],        // 小镇上空
-  [-104, -82, 14],             // 瀑布山顶
-  [-78, -58, 9],               // 瀑布小湖边
-  [168, 96, 24],               // 灯塔顶
-  [112, -92, 17],              // 风车旁
-  [0, 0, 22],                  // 岛中心高空
-  [-150, 70, 10],              // 西边海崖
-  [60, 150, 11],               // 南边花海
-  [-60, 140, 12],              // 西南花海
-  [150, -20, 12],              // 东边海岸
-  [-30, -150, 13],             // 北边草坡
-  [30, -60, 26]                // 高空一颗，考验爬升
+  [TOWN.x, TOWN.z, 18],        // 小镇上空
+  [-146, -114, 16],            // 瀑布山顶
+  [-108, -80, 10],             // 瀑布小湖边
+  [238, 136, 26],              // 灯塔顶
+  [158, -130, 19],             // 风车旁
+  [0, 0, 26],                  // 岛中心高空
+  [-215, 98, 11],              // 西边海崖
+  [84, 212, 12],               // 南边花海
+  [-84, 198, 13],              // 西南花海
+  [212, -28, 13],              // 东边海岸
+  [-42, -212, 14],             // 北边草坡
+  [42, -84, 32]                // 高空一颗，考验爬升
 ];
 const treasures = [];
 {
@@ -691,8 +789,9 @@ function stickMove(e){
   const d = Math.hypot(dx,dy);
   if (d > max){ dx *= max/d; dy *= max/d; }
   knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-  input.turn = dx/max;                 // 左右 = 转向
-  input.climb = -dy/max * 0.85;        // 上推 = 爬升，下拉 = 下降
+  const curve = v=>{ const a=Math.abs(v); return a<0.07?0:Math.sign(v)*Math.pow((a-0.07)/0.93,1.25); };
+  input.turn = curve(dx/max);          // 左右 = 转向（死区+曲线，微调更稳）
+  input.climb = curve(-dy/max) * 0.95; // 上推 = 爬升，下拉 = 下降
 }
 stick.addEventListener("pointerdown", e=>{
   stickId = e.pointerId;
@@ -733,8 +832,8 @@ renderer.domElement.addEventListener("pointermove", e=>{
   if (e.pointerId !== dragId || !playing) return;
   const dx = e.clientX - dragX, dy = e.clientY - dragY;
   dragX = e.clientX; dragY = e.clientY;
-  heading -= dx * 0.005;
-  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.045, -13, 13);
+  heading -= dx * 0.0042;
+  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.055, -14, 14);
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
 renderer.domElement.addEventListener("pointerup", dragEnd);
@@ -748,8 +847,9 @@ let climbVel = 0;                             // 上升速度
 let bank = 0;                                 // 倾斜角
 let elapsed = 0;
 let gotCount = 0;
-const pos = new THREE.Vector3(120, 34, 150);  // 出生点：东南海上，朝岛飞
-const camPos = new THREE.Vector3(150, 42, 190);
+let smoothTurn = 0, smoothClimb = 0, trailAcc = 0;
+const pos = new THREE.Vector3(170, 42, 212);  // 出生点：东南海上，朝岛飞
+const camPos = new THREE.Vector3(212, 52, 268);
 const countEl = document.getElementById("treasureCount");
 const speedEl = document.getElementById("speedNum");
 const hintEl = document.getElementById("hintHud");
@@ -767,7 +867,7 @@ document.getElementById("startButton").addEventListener("click", ()=>{
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   document.getElementById("startScreen").classList.add("hidden");
   playing = true;
-  speed = 17;
+  speed = 18;
   toast("🧹 起飞啦！去找星星宝藏吧", 2600);
   chime([659, 880, 1046]);
 });
@@ -787,15 +887,19 @@ function step(dt){
   if (btn.down) climb = -1;
 
   if (playing){
-    // 转向 + 压弯倾斜
-    heading -= turn * 1.35 * dt;
-    bank += ((-turn*0.65) - bank) * Math.min(1, dt*5);
-    // 速度：巡航 17，加速 33，爬升略慢、俯冲略快
-    const targetSpeed = (boost ? 33 : 17) - climb*2.5;
-    speed += (targetSpeed - speed) * Math.min(1, dt*1.6);
+    // 输入平滑：不抖、跟手
+    smoothTurn += (turn - smoothTurn) * Math.min(1, dt*9);
+    smoothClimb += (climb - smoothClimb) * Math.min(1, dt*9);
+    turn = smoothTurn; climb = smoothClimb;
+    // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
+    heading -= turn * (1.62 - Math.min(0.35, speed*0.006)) * dt;
+    bank += ((-turn*0.72) - bank) * Math.min(1, dt*6.5);
+    // 速度：巡航 18，加速 36，爬升略慢、俯冲略快
+    const targetSpeed = (boost ? 36 : 18) - climb*2.8;
+    speed += (targetSpeed - speed) * Math.min(1, dt*2.1);
     // 升降
-    const targetClimb = climb * 11;
-    climbVel += (targetClimb - climbVel) * Math.min(1, dt*3.2);
+    const targetClimb = climb * 12.5;
+    climbVel += (targetClimb - climbVel) * Math.min(1, dt*4.4);
 
     pos.x += Math.sin(heading) * speed * dt;
     pos.z += Math.cos(heading) * speed * dt;
@@ -809,15 +913,15 @@ function step(dt){
       if (climbVel < 0) climbVel = 0;
       // 贴着花海飞，卷起一大片花瓣
       if (flowerZone(pos.x,pos.z) > 0.45 && groundY > 2){
-        for (let i=0;i<3;i++)
+        for (let i=0;i<2;i++)
           spawnPetal(pos.x, pos.y-1.2, pos.z, 5, 2.6);
       }
     }
-    if (pos.y > 115){ pos.y = 115; if (climbVel>0) climbVel = 0; }
+    if (pos.y > 145){ pos.y = 145; if (climbVel>0) climbVel = 0; }
 
     // 飞太远：温柔地把方向掰回岛上
     const distC = Math.hypot(pos.x, pos.z);
-    if (distC > 430){
+    if (distC > 620){
       const toCenter = Math.atan2(-pos.x, -pos.z);
       let diff = toCenter - heading;
       while (diff > Math.PI) diff -= Math.PI*2;
@@ -829,16 +933,18 @@ function step(dt){
       }
     }
 
-    // 尾流花瓣（加速时更多）
-    const spawnN = boost ? 4 : 2;
+    // 尾流花瓣：减少数量，半透明轻盈（加速时稍多）
+    trailAcc += dt * (boost ? 34 : 20);
+    const spawnN = Math.floor(trailAcc);
+    trailAcc -= spawnN;
     for (let i=0;i<spawnN;i++){
       const back = 2.6;
       spawnPetal(pos.x - Math.sin(heading)*back, pos.y+0.2,
                  pos.z - Math.cos(heading)*back, 1.1, 0.4);
     }
     // 贴近花海低空飞：额外卷花瓣
-    if (groundY > 2 && pos.y - groundY < 6 && flowerZone(pos.x,pos.z) > 0.45){
-      for (let i=0;i<2;i++) spawnPetal(pos.x, groundY+0.8, pos.z, 6, 2.2);
+    if (groundY > 2 && pos.y - groundY < 6 && flowerZone(pos.x,pos.z) > 0.45 && Math.random()<0.55){
+      spawnPetal(pos.x, groundY+0.8, pos.z, 6, 2.2);
     }
 
     // 收集宝藏
@@ -852,7 +958,7 @@ function step(dt){
         t.visible = false;
         gotCount++;
         countEl.textContent = gotCount;
-        for (let i=0;i<36;i++) spawnPetal(t.position.x, t.position.y, t.position.z, 3, 2.5);
+        for (let i=0;i<22;i++) spawnPetal(t.position.x, t.position.y, t.position.z, 3, 2.5);
         if (gotCount >= 12){
           toast("🎉 12 颗星星全找到啦！你是最棒的飞行员！", 5200);
           chime([523,659,784,1046,1318,1568]);
@@ -870,8 +976,8 @@ function step(dt){
       windGain.gain.value += ((0.015 + speed*0.0016) - windGain.gain.value) * 0.08;
   } else {
     // 没开始时：慢慢绕岛展示
-    const a = elapsed*0.05;
-    pos.set(Math.cos(a)*150, 38+Math.sin(elapsed*0.4)*4, Math.sin(a)*150);
+    const a = elapsed*0.04;
+    pos.set(Math.cos(a)*215, 50+Math.sin(elapsed*0.4)*5, Math.sin(a)*215);
     heading = -a;
     speedEl.textContent = 0;
   }
@@ -897,8 +1003,15 @@ function step(dt){
   );
   const camGround = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
   if (behind.y < camGround) behind.y = camGround;
-  camPos.lerp(behind, Math.min(1, dt*3.4));
+  camPos.lerp(behind, Math.min(1, dt*4.2));
   camera.position.copy(camPos);
+  const targetFov = playing && speed > 26 ? 62 + Math.min(9,(speed-26)*0.9) : 62;
+  if (Math.abs(camera.fov-targetFov) > 0.05){
+    camera.fov += (targetFov-camera.fov)*Math.min(1,dt*3.5);
+    camera.updateProjectionMatrix();
+  }
+  sun.position.set(pos.x+170, pos.y+230, pos.z+95);
+  sun.target.position.copy(pos);
   camera.lookAt(pos.x + Math.sin(heading)*16, pos.y + 1.6, pos.z + Math.cos(heading)*16);
 
   // 环境动画
@@ -912,7 +1025,7 @@ function step(dt){
   windmillBlades.forEach(b=>{ b.rotation.z += dt*0.9; });
   clouds.forEach((c,i)=>{
     c.position.x += dt*(1.1 + (i%4)*0.35);
-    if (c.position.x > 420) c.position.x = -420;
+    if (c.position.x > 620) c.position.x = -620;
   });
   birds.forEach(b=>{
     const u = b.userData;
@@ -951,6 +1064,7 @@ function step(dt){
 
 // 主循环：固定 60 次/秒逻辑更新，渲染跟屏幕走
 let last = performance.now(), acc = 0;
+let dynRatio = Math.min(devicePixelRatio, 2), frameAvg = 16, dynTimer = 0;
 const STEP = 1/60;
 function loop(now){
   requestAnimationFrame(loop);
@@ -960,6 +1074,15 @@ function loop(now){
   acc += frame;
   while (acc >= STEP){ step(STEP); acc -= STEP; }
   renderer.render(scene, camera);
+  // 动态分辨率：掉帧自动降、流畅再升回，画质和帧率兼顾
+  frameAvg = frameAvg*0.95 + Math.min(frame*1000,50)*0.05;
+  dynTimer += frame;
+  if (dynTimer > 1.2){
+    dynTimer = 0;
+    const maxR = Math.min(devicePixelRatio, 2);
+    if (frameAvg > 21 && dynRatio > 1){ dynRatio = Math.max(1, dynRatio-0.25); renderer.setPixelRatio(dynRatio); }
+    else if (frameAvg < 13.5 && dynRatio < maxR){ dynRatio = Math.min(maxR, dynRatio+0.25); renderer.setPixelRatio(dynRatio); }
+  }
 }
 requestAnimationFrame(loop);
 

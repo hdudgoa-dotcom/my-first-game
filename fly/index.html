@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v9</title>
+<title>花海飞行 v10</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -95,7 +95,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v9</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v10</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -111,9 +111,9 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v9 · 横屏疾驰版 · 贴地平飞 · 海面沟壑 · 草浪版 · 花海 / 草原 / 竹海 / 浮空岛</div>
+  <div class="ver">v10 · 大峡谷雪山版 · 动画水花 · 草沙沙声 · 地面花瓣可吹开</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
-     穿过粉紫花海、翡翠草原、竹海与镜湖河谷<br>
+     穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
      请横屏游玩 · 左摇杆转向 · 右边按钮升降加速<br>
@@ -124,7 +124,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v9 =================
+/* ================= 花海飞行 v10 =================
+   v10：贴海水花改几何水滴+泡沫环动画并加哗啦声、贴地吹草加沙沙声、地图扩大、
+        新增大峡谷与雪山群峰、建模细节质感提升、地面大量花瓣可被气流吹开卷起。
    v9：贴地俯仰收敛接近水平、贴海沟壑+两侧水花、风吹草浪更明显、贴地气流强力分草。
    v8：人物前倾/后仰最大80°、治卡顿（动态分辨率/LOD/减阴影与绘制）、画面更真实、建模细节质感。
    v7：向上飞身体上仰、向下飞身体下俯，俯仰平滑跟随升降。
@@ -149,9 +151,9 @@ document.getElementById("game").appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd9f6);
-scene.fog = new THREE.Fog(0xdcebf0, 260, 1050);
+scene.fog = new THREE.Fog(0xdcebf0, 320, 1450);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 2600);
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 3400);
 camera.position.set(0, 30, 60);
 
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
@@ -171,7 +173,7 @@ fill.position.set(-180, 120, -140);
 scene.add(fill);
 // 天空渐变穹顶 + 太阳光晕
 {
-  const skyGeo = new THREE.SphereGeometry(1500, 24, 14);
+  const skyGeo = new THREE.SphereGeometry(2000, 24, 14);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite:false, fog:false,
     uniforms:{},
@@ -188,6 +190,20 @@ const TOWN = { x: 92, z: 72 };
 const RIVER = [[-108,-80,37.2],[-72,-38,27.5],[-98,18,23.5],[-58,78,20.5],[-86,138,16.5],[-38,205,11.5],[-12,278,4.5],[2,352,0.35]];
 const EAST_LAKE = { x:188, z:38, rx:40, rz:25, level:8.6 };
 const BAMBOO = { x:-178, z:58, r:96 };
+// v10 大峡谷：东南高原上一条蜿蜒深切的峡谷（可贴着谷底疾驰）
+const CANYON = [[205,105],[280,148],[355,200],[430,242],[480,282]];
+function canyonInfo(x,z){
+  let best=1e9;
+  for(let i=0;i<CANYON.length-1;i++){
+    const ax=CANYON[i][0],az=CANYON[i][1],bx=CANYON[i+1][0],bz=CANYON[i+1][1];
+    const dx=bx-ax,dz=bz-az,len2=dx*dx+dz*dz;
+    let t=len2?((x-ax)*dx+(z-az)*dz)/len2:0; t=Math.max(0,Math.min(1,t));
+    best=Math.min(best,Math.hypot(x-(ax+dx*t),z-(az+dz*t)));
+  }
+  return best;
+}
+// v10 雪山群峰：四座新雪山环绕外岛（x,z,高度,半径）
+const SNOW_PEAKS = [[300,-300,62,80],[-345,-250,58,84],[450,-55,54,72],[-435,190,48,74]];
 function riverInfo(x,z){
   let best=1e9, level=0;
   for(let i=0;i<RIVER.length-1;i++){
@@ -210,10 +226,13 @@ function bambooZone(x,z){
 }
 const FLOAT_ISLANDS = [
   {x:-125,z:-195,y:94,r:34},{x:45,z:-238,y:106,r:42},{x:225,z:-118,y:90,r:32},
-  {x:272,z:98,y:100,r:38},{x:-262,z:158,y:92,r:36},{x:-42,z:262,y:110,r:44},{x:128,z:242,y:86,r:30}
+  {x:272,z:98,y:100,r:38},{x:-262,z:158,y:92,r:36},{x:-42,z:262,y:110,r:44},{x:128,z:242,y:86,r:30},
+  {x:395,z:-290,y:120,r:40},{x:-410,z:290,y:108,r:38}
 ];
 function regionAt(x,y,z){
   for(const f of FLOAT_ISLANDS) if(Math.hypot(x-f.x,z-f.z)<f.r+16 && y>f.y-22) return "☁️ 云端浮岛";
+  if(canyonInfo(x,z)<46) return "🏜️ 大峡谷";
+  for(const pk of SNOW_PEAKS) if(Math.hypot(x-pk[0],z-pk[1])<110) return "🏔️ 雪山群峰";
   if(y>72) return "☁️ 云海之上";
   if(Math.hypot(x-TOWN.x,z-TOWN.z)<72) return "🏡 海滨小镇";
   if(Math.hypot(x+165,z+132)<105) return "🏔️ 雪山瀑布";
@@ -227,7 +246,7 @@ function regionAt(x,y,z){
 function heightAt(x, z){
   const r = Math.sqrt(x*x + z*z);
   // 岛体：中间高、边缘沉进海里
-  let h = 33 * Math.exp(-(r*r)/(2*190*190)) - 7;
+  let h = 33 * Math.exp(-(r*r)/(2*248*248)) - 7; // v10 地图扩大：岛体更宽
   // 起伏的草坡
   h += 6.5*Math.sin(x*0.016+1.7)*Math.cos(z*0.015-0.6);
   h += 3.8*Math.sin(x*0.036-0.4)*Math.sin(z*0.033+2.1);
@@ -241,6 +260,16 @@ function heightAt(x, z){
   h += 17 * Math.exp(-(hx*hx+hz*hz)/(2*70*70));
   const hx2 = x+40, hz2 = z-205;
   h += 14 * Math.exp(-(hx2*hx2+hz2*hz2)/(2*58*58));
+  // v10 雪山群峰 + 东南峡谷高原
+  for(const pk of SNOW_PEAKS){
+    const px=x-pk[0], pz=z-pk[1];
+    h += pk[2] * Math.exp(-(px*px+pz*pz)/(2*pk[3]*pk[3]));
+    h += 9 * Math.exp(-(px*px+pz*pz)/(2*(pk[3]*0.42)*(pk[3]*0.42))); // 尖峰
+  }
+  const cgx=x-375, cgz=z-205;
+  h += 31 * Math.exp(-(cgx*cgx+cgz*cgz)/(2*168*168));
+  const ogx=x+330, ogz=z-300;
+  h += 16 * Math.exp(-(ogx*ogx+ogz*ogz)/(2*130*130)); // 西南外岛丘陵
   // 小镇压平
   const tx = x-TOWN.x, tz = z-TOWN.z;
   const td = Math.sqrt(tx*tx+tz*tz);
@@ -265,6 +294,19 @@ function heightAt(x, z){
     const k = Math.max(0, Math.min(1, (ld-0.82)/0.63));
     h = Math.min(h, bed + Math.max(0,h-bed)*k*k*(3-2*k));
   }
+  // v10 雕刻大峡谷：谷底平坦可疾驰，两壁陡峭
+  const cd = canyonInfo(x,z);
+  if (cd < 72){
+    const bed = 5.2;
+    const k = Math.max(0, Math.min(1, (cd-11)/36));
+    const carved = bed + Math.max(0,h-bed)*Math.pow(k*k*(3-2*k),1.35);
+    h = Math.min(h, carved);
+  }
+  // 岛缘沉入海中（地形网格边缘之外不再是陆地）
+  if (r > 498){
+    const k = Math.min(1,(r-498)/64);
+    h = h*(1-k*k) + (-9)*(k*k);
+  }
   return h;
 }
 // 花海区域判定：用正弦波拼出粉紫色花田
@@ -275,9 +317,9 @@ function flowerZone(x, z){
   return n; // > 0.55 算花海
 }
 
-const ISLAND_R = 430;
+const ISLAND_R = 565; // v10 扩大地图
 {
-  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 208, 208);
+  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 248, 248);
   geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count*3);
@@ -304,7 +346,7 @@ const ISLAND_R = 430;
     if (h < 0.35) tmp.copy(cSeaBed).lerp(cWet, Math.max(0,Math.min(1,(h+2)/2.35)));
     else if (h < 1.1) tmp.copy(cWet).lerp(cSand, (h-0.35)/0.75);
     else if (h < 2.4) tmp.copy(cSand).lerp(cMeadow, (h-1.1)/1.3*0.55);
-    else if (h > 52) tmp.copy(cRock2).lerp(cSnow, Math.min(1,(h-52)/14));
+    else if (h > 47) tmp.copy(cRock2).lerp(cSnow, Math.min(1,(h-47)/13));
     else if (slope > 3.6 || h > 42){
       tmp.copy(cRock).lerp(cRock2, detail*0.7);
       if (slope <= 5.2 && h <= 46) tmp.lerp(cGrass2, 0.35); // 陡坡边缘带草
@@ -321,6 +363,15 @@ const ISLAND_R = 430;
       }
       if (slope > 2.6) tmp.lerp(cRock, Math.min(0.55,(slope-2.6)/2.2));
       if (bambooZone(x,z)) tmp.lerp(new THREE.Color(0x2e6b3a), 0.55); // 竹海地面更深绿
+    }
+    // v10 大峡谷岩层：红橙黄条纹分层
+    const cd2 = canyonInfo(x,z);
+    if (cd2 < 54 && h > 2.2){
+      const strata=[new THREE.Color(0xb56545),new THREE.Color(0xd08a5a),
+                    new THREE.Color(0x9a5138),new THREE.Color(0xe0aa72)];
+      const layer=Math.abs(Math.floor((h+detail*3)/4.2))%4;
+      tmp.lerp(strata[layer], Math.min(0.88,(54-cd2)/30));
+      if (cd2 < 13) tmp.lerp(new THREE.Color(0xe6c493),0.55); // 谷底沙地
     }
     // 河岸湿土与湖岸
     const ri2 = riverInfo(x,z);
@@ -342,7 +393,7 @@ const ISLAND_R = 430;
   for(let i=0;i<500;i++){ dg.fillStyle='rgba(90,80,60,0.16)';
     dg.fillRect(Math.random()*256,Math.random()*256,3,2); }
   const detailTex=new THREE.CanvasTexture(detailC);
-  detailTex.wrapS=detailTex.wrapT=THREE.RepeatWrapping; detailTex.repeat.set(90,90);
+  detailTex.wrapS=detailTex.wrapT=THREE.RepeatWrapping; detailTex.repeat.set(118,118);
   detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=8;
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors:true, map:detailTex,
     bumpMap:detailTex, bumpScale:0.35, roughness:0.96, metalness:0 }));
@@ -405,7 +456,7 @@ function makeWaterMaterial(opts){
         vec2 p=vW.xz;
         float r=length(p);
         // 浅滩到深水：离岸越远越深（河湖用 uv 边缘）
-        float depth=smoothstep(255.0,430.0,r+noise(p*0.012)*55.0);
+        float depth=smoothstep(335.0,565.0,r+noise(p*0.012)*55.0);
         if(uEdgeFoam>0.5) depth=0.25+0.75*sin(vUv.x*3.14159);
         vec3 col=mix(uShallow,uDeep,depth);
         // 多层波纹法线
@@ -430,7 +481,7 @@ function makeWaterMaterial(opts){
           foam=smoothstep(0.16,0.0,edge)*(0.45+0.55*noise(vec2(vUv.y*90.0-uTime*2.4,vUv.x*8.0)));
         }else{
           float band=sin(r*0.55-uTime*1.8+noise(p*0.03)*7.0);
-          foam=smoothstep(0.72,0.98,band)*smoothstep(390.0,300.0,r)*smoothstep(215.0,275.0,r);
+          foam=smoothstep(0.72,0.98,band)*smoothstep(515.0,395.0,r)*smoothstep(285.0,365.0,r);
         }
         col=mix(col,vec3(1.0),clamp(foam,0.0,1.0)*0.75);
         // v9 沟壑：沟底更深更暗，沟沿翻白浪花（带噪声破碎感）
@@ -451,8 +502,8 @@ scene.add(sea);
 const seaFoam = (()=>{
   const pts=[];
   for(let i=0;i<160;i++){
-    const a=i/160*Math.PI*2; let shore=340;
-    for(let r=150;r<430;r+=4){ if(heightAt(Math.cos(a)*r,Math.sin(a)*r)<0.25){ shore=r; break; } }
+    const a=i/160*Math.PI*2; let shore=475;
+    for(let r=180;r<565;r+=4){ if(heightAt(Math.cos(a)*r,Math.sin(a)*r)<0.25){ shore=r; break; } }
     pts.push({a,shore});
   }
   const verts=[], idx=[];
@@ -537,7 +588,7 @@ function scatter(count, test){
   let guard = 0;
   while (pts.length < count && guard++ < count*40){
     const a = Math.random()*Math.PI*2;
-    const r = Math.sqrt(Math.random())*315;
+    const r = Math.sqrt(Math.random())*450;
     const x = Math.cos(a)*r, z = Math.sin(a)*r;
     const h = heightAt(x,z);
     if (test(x,z,h)) pts.push({x,z,h});
@@ -545,10 +596,10 @@ function scatter(count, test){
   return pts;
 }
 {
-  const treePts = scatter(280, (x,z,h)=>{
+  const treePts = scatter(340, (x,z,h)=>{
     if (h < 2.4 || h > 40) return false;
     if (Math.hypot(x-TOWN.x, z-TOWN.z) < 56) return false;   // 小镇里少种树
-    if (bambooZone(x,z) || riverInfo(x,z).d < 18 || lakeInfo(x,z) < 1.15) return false;
+    if (bambooZone(x,z) || riverInfo(x,z).d < 18 || lakeInfo(x,z) < 1.15 || canyonInfo(x,z) < 30) return false;
     return flowerZone(x,z) < 0.75;                            // 花海里留空
   });
   const trunkGeo = new THREE.CylinderGeometry(0.26, 0.62, 3.9, 9);
@@ -586,9 +637,34 @@ function scatter(count, test){
   scene.add(trunks); scene.add(branches); scene.add(leaves); scene.add(leaves2); scene.add(leaves3);
 }
 
+// ---------- v10 雪山松林：针叶树实例化，点缀雪山坡 ----------
+{
+  const pinePts = scatter(260, (x,z,h)=>{
+    if(h<16||h>52||canyonInfo(x,z)<26) return false;
+    return SNOW_PEAKS.some(pk=>Math.hypot(x-pk[0],z-pk[1])<165) || h>34;
+  });
+  const pTrunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22,0.42,2.6,7),
+    new THREE.MeshStandardMaterial({color:0x6b4a30,roughness:1}),pinePts.length);
+  const pCone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.9,6.4,9),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,flatShading:true}),pinePts.length);
+  const pCone2=new THREE.InstancedMesh(new THREE.ConeGeometry(1.25,4.2,9),pCone.material,pinePts.length);
+  const pm=new THREE.Matrix4(),pq=new THREE.Quaternion();
+  const pCols=[0x1f5c3a,0x2a6b42,0x356f4a,0x4a7d5a].map(c=>new THREE.Color(c));
+  pinePts.forEach((t,i)=>{
+    const sc=0.85+Math.random()*1.15;
+    pm.compose(new THREE.Vector3(t.x,t.h+1.2*sc,t.z),pq,new THREE.Vector3(sc,sc,sc));
+    pTrunk.setMatrixAt(i,pm);
+    pm.compose(new THREE.Vector3(t.x,t.h+(2.4+3.0)*sc,t.z),pq,new THREE.Vector3(sc,sc,sc));
+    pCone.setMatrixAt(i,pm); pCone.setColorAt(i,pCols[i%pCols.length]);
+    pm.compose(new THREE.Vector3(t.x,t.h+(2.4+5.6)*sc,t.z),pq,new THREE.Vector3(sc,sc,sc));
+    pCone2.setMatrixAt(i,pm); pCone2.setColorAt(i,pCols[(i+1)%pCols.length]);
+  });
+  scene.add(pTrunk); scene.add(pCone); scene.add(pCone2);
+}
+
 // ---------- 花朵和草丛（贴地飞时最有感觉） ----------
 {
-  const flowerPts = scatter(2000, (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42 && riverInfo(x,z).d>12);
+  const flowerPts = scatter(2400, (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42 && riverInfo(x,z).d>12 && canyonInfo(x,z)>24);
   const geo = new THREE.IcosahedronGeometry(0.46, 1);
   const stemGeo = new THREE.CylinderGeometry(0.045, 0.06, 0.9, 5);
   const stems = new THREE.InstancedMesh(stemGeo,
@@ -610,7 +686,7 @@ function scatter(count, test){
   scene.add(flowers); scene.add(stems);
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
-  const grassPts = scatter(10000, (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02);
+  const grassPts = scatter(11500, (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
   const bladeGeo = new THREE.ConeGeometry(0.105, 1.65, 3, 2);
   bladeGeo.translate(0, 0.72, 0);
   const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)}, uAir:{value:0} };
@@ -657,6 +733,95 @@ function scatter(count, test){
   });
   grass.instanceMatrix.needsUpdate = true;
   scene.add(grass);
+}
+
+// ---------- v10 地面花瓣：大量铺在花海草地，贴地飞时被气流吹开卷起 ----------
+const GPETAL_N=2400;
+const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
+const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
+const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
+const gPetalScale=new Float32Array(GPETAL_N);
+let groundPetals=null;
+{
+  const pts=scatter(GPETAL_N,(x,z,h)=>h>2.0&&h<36&&riverInfo(x,z).d>10&&lakeInfo(x,z)>1.02&&canyonInfo(x,z)>22
+    &&(flowerZone(x,z)>0.30||Math.random()<0.35));
+  const shape=new THREE.Shape();
+  shape.moveTo(0,-0.62);
+  shape.quadraticCurveTo(0.42,-0.18,0,0.62);
+  shape.quadraticCurveTo(-0.42,-0.18,0,-0.62);
+  const geo=new THREE.ShapeGeometry(shape,6); geo.rotateX(-Math.PI/2);
+  groundPetals=new THREE.InstancedMesh(geo,
+    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),GPETAL_N);
+  groundPetals.frustumCulled=false;
+  const cols=[0xffa8d2,0xffc9e3,0xd9b8ff,0xffffff,0xffe9a8,0xff8fc7].map(c=>new THREE.Color(c));
+  const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  for(let i=0;i<GPETAL_N;i++){
+    const t=pts[i%Math.max(1,pts.length)]||{x:0,z:0,h:8};
+    const x=t.x+(Math.random()-0.5)*3, z=t.z+(Math.random()-0.5)*3;
+    const y=heightAt(x,z)+0.16;
+    gPetalBase.set([x,y,z],i*3); gPetalPos.set([x,y,z],i*3);
+    gPetalRot[i*3+1]=Math.random()*Math.PI*2;
+    gPetalScale[i]=0.85+Math.random()*1.15;
+    e.set(0,gPetalRot[i*3+1],0); q.setFromEuler(e);
+    const sc=gPetalScale[i];
+    m.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(sc,sc,sc));
+    groundPetals.setMatrixAt(i,m);
+    groundPetals.setColorAt(i,cols[Math.floor(Math.random()*cols.length)]);
+  }
+  groundPetals.instanceMatrix.needsUpdate=true;
+  scene.add(groundPetals);
+}
+const _gpM=new THREE.Matrix4(),_gpQ=new THREE.Quaternion(),_gpE=new THREE.Euler(),_gpV=new THREE.Vector3(),_gpS=new THREE.Vector3();
+function updateGroundPetals(dt){
+  if(!groundPetals) return;
+  let dirty=false, activated=0;
+  const alt=pos.y-Math.max(heightAt(pos.x,pos.z),0);
+  const blowR=15+speed*0.38;
+  const canBlow=playing&&skim>0.22&&alt<9.5&&heightAt(pos.x,pos.z)>1.6;
+  for(let i=0;i<GPETAL_N;i++){
+    const ix=i*3;
+    if(gPetalState[i]===0){
+      if(!canBlow||activated>=80) continue;
+      const dx=gPetalPos[ix]-pos.x, dz=gPetalPos[ix+2]-pos.z;
+      const d2=dx*dx+dz*dz;
+      if(d2>blowR*blowR) continue;
+      const d=Math.max(0.6,Math.sqrt(d2));
+      const k=(1-d/blowR)*(0.55+skim)*(6+speed*0.30);
+      gPetalState[i]=1; activated++;
+      gPetalVel[ix]=dx/d*k-Math.sin(heading)*(3+speed*0.16)+(Math.random()-0.5)*3;
+      gPetalVel[ix+1]=2.2+Math.random()*2.6+speed*0.075*(1-d/blowR);
+      gPetalVel[ix+2]=dz/d*k-Math.cos(heading)*(3+speed*0.16)+(Math.random()-0.5)*3;
+    } else if(gPetalState[i]===1){
+      gPetalVel[ix+1]-=dt*5.6;
+      const drag=Math.max(0,1-dt*1.15);
+      gPetalVel[ix]*=drag; gPetalVel[ix+2]*=drag;
+      gPetalVel[ix]+=Math.sin(elapsed*9+i*1.7)*dt*3.2;   // 翻飞飘摇
+      gPetalVel[ix+2]+=Math.cos(elapsed*7.6+i)*dt*3.2;
+      gPetalPos[ix]+=gPetalVel[ix]*dt;
+      gPetalPos[ix+1]+=gPetalVel[ix+1]*dt;
+      gPetalPos[ix+2]+=gPetalVel[ix+2]*dt;
+      gPetalRot[ix]+=dt*(4+(i%5)); gPetalRot[ix+2]+=dt*(3+(i%4));
+      const gy=heightAt(gPetalPos[ix],gPetalPos[ix+2])+0.16;
+      if(gPetalPos[ix+1]<=gy&&gPetalVel[ix+1]<0){
+        gPetalPos[ix+1]=gy; gPetalState[i]=2; gPetalTimer[i]=1.1+Math.random()*1.4;
+        gPetalRot[ix]=0; gPetalRot[ix+2]=0;
+      }
+      dirty=true;
+    } else {
+      gPetalTimer[i]-=dt;
+      if(gPetalTimer[i]<=0){ // 落定一会儿后悄悄回到花海原位，下一圈还能再吹
+        gPetalPos[ix]=gPetalBase[ix]; gPetalPos[ix+1]=gPetalBase[ix+1]; gPetalPos[ix+2]=gPetalBase[ix+2];
+        gPetalState[i]=0; dirty=true;
+      } else continue;
+    }
+    _gpE.set(gPetalRot[ix],gPetalRot[ix+1],gPetalRot[ix+2]); _gpQ.setFromEuler(_gpE);
+    _gpV.set(gPetalPos[ix],gPetalPos[ix+1],gPetalPos[ix+2]);
+    const sc=gPetalScale[i]; _gpS.set(sc,sc,sc);
+    _gpM.compose(_gpV,_gpQ,_gpS);
+    groundPetals.setMatrixAt(i,_gpM);
+    dirty=true;
+  }
+  if(dirty) groundPetals.instanceMatrix.needsUpdate=true;
 }
 
 // ---------- 程序贴图：墙板 / 瓦片 / 木纹（质感不靠方块色） ----------
@@ -780,6 +945,18 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
       fl.position.set(wx+(i-2)*0.27*scale,h*0.62-0.58*scale,d/2+0.3*scale); g.add(fl);
     }
   });
+  // v10 细节：老虎窗（屋顶小窗）+ 屋檐雨水槽
+  const dormer=new THREE.Mesh(new THREE.BoxGeometry(1.15*scale,1.15*scale,1.0*scale),
+    new THREE.MeshStandardMaterial({color:wallColor,map:wallTex,roughness:0.85}));
+  dormer.position.set(-w*0.22,h+1.05*scale,d*0.30); g.add(dormer);
+  const dormerRoof=new THREE.Mesh(new THREE.ConeGeometry(0.95*scale,0.75*scale,4),
+    new THREE.MeshStandardMaterial({color:roofColor,map:roofTex,roughness:0.9}));
+  dormerRoof.position.set(-w*0.22,h+1.95*scale,d*0.30); dormerRoof.rotation.y=Math.PI/4; g.add(dormerRoof);
+  const dormerWin=new THREE.Mesh(new THREE.BoxGeometry(0.62*scale,0.72*scale,0.12),winMat);
+  dormerWin.position.set(-w*0.22,h+1.08*scale,d*0.30+0.53*scale); g.add(dormerWin);
+  const gutter=new THREE.Mesh(new THREE.CylinderGeometry(0.09*scale,0.09*scale,w+0.5,7),
+    new THREE.MeshStandardMaterial({color:0xcfd4d6,metalness:0.55,roughness:0.4}));
+  gutter.rotation.z=Math.PI/2; gutter.position.set(0,h-0.28*scale,d/2+0.42*scale); g.add(gutter);
   // v6 细节：门框、墙角包边、窗台、烟囱帽、屋檐托木
   const trimMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.75});
   [-0.68,0.68].forEach(dx=>{
@@ -850,6 +1027,25 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     makeHouse(x, z, Math.random()*Math.PI*2, wallCols[i%wallCols.length],
       roofCols[(i+2)%roofCols.length], 0.9);
   });
+  // v10 小镇路灯：灯杆+暖光灯球实例化
+  {
+    const lampPts=[];
+    for(let i=0;i<24;i++){
+      const a=i/24*Math.PI*2, r=i%2?44:25;
+      lampPts.push([TOWN.x+Math.cos(a)*r,TOWN.z+Math.sin(a)*r]);
+    }
+    const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09,0.13,3.6,7),
+      new THREE.MeshStandardMaterial({color:0x44506b,roughness:0.6,metalness:0.4}),lampPts.length);
+    const globes=new THREE.InstancedMesh(new THREE.SphereGeometry(0.42,10,8),
+      new THREE.MeshStandardMaterial({color:0xfff2c0,emissive:0xffd98a,emissiveIntensity:0.85,roughness:0.4}),lampPts.length);
+    const lm=new THREE.Matrix4();
+    lampPts.forEach(([x,z],i)=>{
+      const y=heightAt(x,z);
+      lm.makeTranslation(x,y+1.8,z); poles.setMatrixAt(i,lm);
+      lm.makeTranslation(x,y+3.85,z); globes.setMatrixAt(i,lm);
+    });
+    scene.add(poles); scene.add(globes);
+  }
   // 灯塔（海边）
   const lx = 238, lz = 136, lh = Math.max(heightAt(lx,lz), 0.5);
   const tower = new THREE.Group();
@@ -860,6 +1056,9 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     seg.castShadow = true;
     tower.add(seg);
   }
+  const gallery=new THREE.Mesh(new THREE.TorusGeometry(2.15,0.14,8,22),
+    new THREE.MeshStandardMaterial({color:0x44506b,roughness:0.55,metalness:0.45}));
+  gallery.rotation.x=Math.PI/2; gallery.position.y=17.9; tower.add(gallery);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.7, 12, 10),
     new THREE.MeshBasicMaterial({ color:0xfff6b0 }));
   lamp.position.y = 19.6;
@@ -932,11 +1131,11 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
 // ---------- 岩石：河岸/海岸/竹海点缀 ----------
 {
   const pts=[]; let guard=0;
-  while(pts.length<260 && guard++<20000){
-    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*330;
+  while(pts.length<340 && guard++<26000){
+    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*510;
     const x=Math.cos(a)*r,z=Math.sin(a)*r,h=heightAt(x,z);
-    const nearWater=riverInfo(x,z).d<20||lakeInfo(x,z)<1.3||h<2.6;
-    if(!nearWater||h<-1||h>42||Math.hypot(x-TOWN.x,z-TOWN.z)<52) continue;
+    const nearWater=riverInfo(x,z).d<20||lakeInfo(x,z)<1.3||h<2.6||canyonInfo(x,z)<40;
+    if(!nearWater||h<-1||h>55||Math.hypot(x-TOWN.x,z-TOWN.z)<52) continue;
     pts.push({x,z,h});
   }
   const rocks=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),
@@ -950,6 +1149,33 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     rocks.setMatrixAt(i,m); rocks.setColorAt(i,cols[i%cols.length]);
   });
   rocks.receiveShadow=true; scene.add(rocks);
+}
+
+// ---------- v10 大峡谷石拱门 + 谷壁石柱 ----------
+{
+  const archMat=new THREE.MeshStandardMaterial({color:0xc07a52,roughness:1,flatShading:true});
+  const arch=new THREE.Mesh(new THREE.TorusGeometry(17,3.4,9,22,Math.PI),archMat);
+  const ax=355,az=200;
+  arch.position.set(ax,heightAt(ax,az)+1.5,az);
+  arch.rotation.y=Math.atan2(430-280,242-148)+Math.PI/2;
+  arch.castShadow=true; scene.add(arch);
+  const spires=new THREE.InstancedMesh(new THREE.ConeGeometry(2.6,15,7),archMat,70);
+  const sm=new THREE.Matrix4(),sq=new THREE.Quaternion(),se=new THREE.Euler();
+  let placed=0,guard=0;
+  while(placed<70&&guard++<6000){
+    const t=Math.random(), seg=Math.min(3,Math.floor(t*4)), lt=t*4-seg;
+    const cx=CANYON[seg][0]+(CANYON[seg+1][0]-CANYON[seg][0])*lt;
+    const cz=CANYON[seg][1]+(CANYON[seg+1][1]-CANYON[seg][1])*lt;
+    const side=Math.random()<0.5?-1:1, off=17+Math.random()*22;
+    const dx=CANYON[seg+1][0]-CANYON[seg][0],dz=CANYON[seg+1][1]-CANYON[seg][1];
+    const dl=Math.hypot(dx,dz), x=cx+(-dz/dl)*side*off, z=cz+(dx/dl)*side*off;
+    const h=heightAt(x,z); if(h<7) continue;
+    const sc=0.6+Math.random()*1.3;
+    se.set((Math.random()-0.5)*0.16,Math.random()*3,(Math.random()-0.5)*0.16); sq.setFromEuler(se);
+    sm.compose(new THREE.Vector3(x,h+6*sc,z),sq,new THREE.Vector3(sc,sc,sc));
+    spires.setMatrixAt(placed++,sm);
+  }
+  spires.count=placed; scene.add(spires);
 }
 
 // ---------- 云端浮岛：草顶、倒锥岩体、小树、垂落瀑布 ----------
@@ -997,7 +1223,7 @@ const floatWaterfalls=[];
     scene.add(g);
   });
   // 远处海面小岛剪影，增加纵深
-  [[-620,-420,90],[560,-520,120],[680,300,80],[-560,480,105],[80,-760,130]].forEach(([x,z,r])=>{
+  [[-820,-560,110],[760,-680,140],[900,420,95],[-760,640,125],[120,-980,160]].forEach(([x,z,r])=>{
     const isl=new THREE.Mesh(new THREE.ConeGeometry(r,r*0.42,20),
       new THREE.MeshStandardMaterial({color:0x5d7d68,roughness:1,flatShading:true}));
     isl.position.set(x,r*0.12,z); scene.add(isl);
@@ -1013,7 +1239,7 @@ const clouds = [];
   const puffs=new THREE.InstancedMesh(puffGeo,puffMat,150);
   const m=new THREE.Matrix4(),q=new THREE.Quaternion();
   for(let i=0;i<150;i++){
-    const a=Math.random()*Math.PI*2, r=90+Math.random()*520;
+    const a=Math.random()*Math.PI*2, r=90+Math.random()*680;
     const sx=16+Math.random()*30;
     m.compose(new THREE.Vector3(Math.cos(a)*r,64+Math.random()*16,Math.sin(a)*r),q,
       new THREE.Vector3(sx,sx*0.22,sx*0.62));
@@ -1032,7 +1258,7 @@ const clouds = [];
       s.scale.y = 0.55;
       cloud.add(s);
     }
-    const a = Math.random()*Math.PI*2, r = 70+Math.random()*460;
+    const a = Math.random()*Math.PI*2, r = 70+Math.random()*640;
     cloud.position.set(Math.cos(a)*r, 78+Math.random()*48, Math.sin(a)*r);
     scene.add(cloud);
     clouds.push(cloud);
@@ -1264,7 +1490,7 @@ const splashGeo=new THREE.BufferGeometry();
 splashGeo.setAttribute("position",new THREE.BufferAttribute(splashPos,3));
 const splash=new THREE.Points(splashGeo,new THREE.PointsMaterial({
   color:0xeaf7ff,size:0.62,transparent:true,opacity:0.88,depthWrite:false,sizeAttenuation:true}));
-splash.frustumCulled=false; splash.renderOrder=4; scene.add(splash);
+splash.frustumCulled=false; splash.renderOrder=4; splash.visible=false; scene.add(splash); // v10 不用点贴图，改几何水滴动画
 for(let i=0;i<SPLASH_N;i++){ splashPos[i*3+1]=-200; splashLife[i]=0; }
 // v9 沟壑尾迹带：海面网格太粗画不出沟，用一条跟随玩家的带子画撕开的沟+两侧浪脊
 const wakeRibbonUniforms={ uTime:{value:0}, uWake:wakeUniforms.uWake };
@@ -1320,6 +1546,40 @@ const wakeRibbon=(()=>{
   scene.add(m); return m;
 })();
 let wakeYaw=0;
+// v10 动画水花：几何水滴（拉伸成水珠、沿速度方向飞、重力落回）+ 扩张泡沫环
+const splashDrops=new THREE.InstancedMesh(
+  new THREE.SphereGeometry(0.17,7,6),
+  new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.15,metalness:0.05,transparent:true,opacity:0.92}),
+  SPLASH_N);
+splashDrops.frustumCulled=false; splashDrops.renderOrder=4;
+{
+  const dc=[0xffffff,0xd8f2ff,0xaedeff,0xeaf7ff].map(c=>new THREE.Color(c));
+  const m0=new THREE.Matrix4().makeScale(0,0,0);
+  for(let i=0;i<SPLASH_N;i++){ splashDrops.setMatrixAt(i,m0); splashDrops.setColorAt(i,dc[i%dc.length]); }
+}
+scene.add(splashDrops);
+const FOAM_N=90;
+const foamPos=new Float32Array(FOAM_N*3), foamLife=new Float32Array(FOAM_N), foamMax=new Float32Array(FOAM_N);
+let foamHead=0, foamAcc=0;
+const foamRings=new THREE.InstancedMesh(
+  new THREE.RingGeometry(0.72,1.0,22),
+  new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false}),
+  FOAM_N);
+foamRings.frustumCulled=false; foamRings.renderOrder=4;
+{
+  const m0=new THREE.Matrix4().makeScale(0,0,0);
+  for(let i=0;i<FOAM_N;i++){ foamRings.setMatrixAt(i,m0); foamLife[i]=0; }
+}
+scene.add(foamRings);
+const _foamQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+const _splashM=new THREE.Matrix4(),_splashQ=new THREE.Quaternion(),_splashV=new THREE.Vector3(),
+      _splashS=new THREE.Vector3(),_splashUp=new THREE.Vector3(0,1,0),_splashDir=new THREE.Vector3();
+function spawnFoamRing(x,z,big){
+  const i=foamHead; foamHead=(foamHead+1)%FOAM_N;
+  foamPos[i*3]=x; foamPos[i*3+1]=0.42; foamPos[i*3+2]=z;
+  foamMax[i]=big?5.5+Math.random()*3:2.6+Math.random()*2;
+  foamLife[i]=0.85+Math.random()*0.5;
+}
 function spawnSplash(x,y,z,vx,vy,vz){
   const i=splashHead; splashHead=(splashHead+1)%SPLASH_N;
   splashPos[i*3]=x; splashPos[i*3+1]=y; splashPos[i*3+2]=z;
@@ -1370,7 +1630,7 @@ const treasures = [];
 }
 
 // ---------- 音效（WebAudio 合成，不用下载文件） ----------
-let audioCtx = null, soundOn = true, windGain = null;
+let audioCtx = null, soundOn = true, windGain = null, splashGain = null, grassGain = null, splashFilter = null, splashLowGain = null;
 function initAudio(){
   if (audioCtx) return;
   try {
@@ -1388,6 +1648,21 @@ function initAudio(){
     windGain.gain.value = 0;
     src.connect(filter).connect(windGain).connect(audioCtx.destination);
     src.start();
+    // v10 水花哗啦声：低频噪声 + 咕嘟感调制，贴海越快越响
+    const mkNoise=(type,freq,q,rate)=>{
+      const s2=audioCtx.createBufferSource(); s2.buffer=buf; s2.loop=true; s2.playbackRate.value=rate;
+      const f2=audioCtx.createBiquadFilter(); f2.type=type; f2.frequency.value=freq; f2.Q.value=q;
+      const g2=audioCtx.createGain(); g2.gain.value=0;
+      s2.connect(f2).connect(g2).connect(audioCtx.destination); s2.start();
+      return {gain:g2,filter:f2};
+    };
+    const sp=mkNoise("bandpass",780,0.65,0.72); splashGain=sp.gain; splashFilter=sp.filter;
+    const sp2=mkNoise("lowpass",420,0.4,0.5);
+    // 把第二路低频水声并到 splashGain 控制（用恒定增益转发）
+    // v10 草沙沙声：高频细噪声，贴地吹开草时响起
+    const gr=mkNoise("bandpass",4300,0.8,1.35); grassGain=gr.gain;
+    // 低频水声跟随：用 setTargetAtTime 在主循环同步（存引用）
+    splashLowGain=sp2.gain;
   } catch(e){ audioCtx = null; }
 }
 function chime(notes){
@@ -1407,6 +1682,9 @@ document.getElementById("soundBtn").addEventListener("click", (e)=>{
   soundOn = !soundOn;
   e.currentTarget.textContent = soundOn ? "🔊" : "🔇";
   if (windGain) windGain.gain.value = 0;
+  if (splashGain) splashGain.gain.value = 0;
+  if (grassGain) grassGain.gain.value = 0;
+  if (splashLowGain) splashLowGain.value = 0;
 });
 
 // ---------- 输入：摇杆 / 按钮 / 拖动 / 键盘 ----------
@@ -1582,7 +1860,7 @@ function step(dt){
 
     // 飞太远：温柔地把方向掰回岛上
     const distC = Math.hypot(pos.x, pos.z);
-    if (distC > 620){
+    if (distC > 845){
       const toCenter = Math.atan2(-pos.x, -pos.z);
       let diff = toCenter - heading;
       while (diff > Math.PI) diff -= Math.PI*2;
@@ -1631,6 +1909,14 @@ function step(dt){
       wakeUniforms.uWakePlayer.value.copy(pos);
       wakeUniforms.uWakeHeading.value.set(Math.sin(heading), Math.cos(heading));
       if (wakeK > 0.12){
+        foamAcc += dt * (7 + speed*0.55) * wakeK;
+        while (foamAcc >= 1){
+          foamAcc -= 1;
+          const fside=Math.random()<0.5?-1:1, fback=Math.random()*16;
+          spawnFoamRing(pos.x-Math.sin(heading)*fback+Math.cos(heading)*fside*(1.4+fback*0.2),
+                        pos.z-Math.cos(heading)*fback-Math.sin(heading)*fside*(1.4+fback*0.2),
+                        Math.random()<0.3);
+        }
         splashAcc += dt * (30 + speed*2.6) * wakeK;
         const nS = Math.floor(splashAcc); splashAcc -= nS;
         const fx=Math.sin(heading), fz=Math.cos(heading);
@@ -1706,6 +1992,18 @@ function step(dt){
     speedEl.style.color = speed>45 ? "#ffd94d" : (speed>28 ? "#ffb3d9" : "#fff");
     if (windGain && soundOn)
       windGain.gain.value += ((0.015 + speed*0.0028) - windGain.gain.value) * 0.12;
+    // v10 水花声 / 草沙沙声随贴海、贴地速度变化
+    if (audioCtx){
+      const splashT = (soundOn&&wakeK>0.05) ? Math.min(0.34,wakeK*(0.05+speed*0.0052)) : 0;
+      const overLand = heightAt(pos.x,pos.z)>1.6;
+      const flutter = 0.72+0.28*Math.sin(elapsed*23)+0.14*Math.sin(elapsed*37.7);
+      const grassT = (soundOn&&overLand&&skim>0.18) ? Math.min(0.26,skim*(0.02+speed*0.0042))*flutter : 0;
+      if (splashGain) splashGain.gain.value += (splashT-splashGain.gain.value)*0.16;
+      if (splashLowGain) splashLowGain.value += (splashT*0.8-splashLowGain.value)*0.16;
+      if (splashFilter) splashFilter.frequency.value = 650+speed*17+Math.sin(elapsed*9)*130*wakeK;
+      if (grassGain) grassGain.gain.value += (grassT-grassGain.gain.value)*0.22;
+    }
+    updateGroundPetals(dt);
   } else {
     // 没开始时：慢慢绕岛展示
     const a = elapsed*0.04;
@@ -1714,6 +2012,9 @@ function step(dt){
     speedEl.textContent = 0;
     wakeK += (0-wakeK)*Math.min(1,dt*3);
     wakeUniforms.uWake.value = wakeK;
+    if (splashGain) splashGain.gain.value *= 0.9;
+    if (grassGain) grassGain.gain.value *= 0.9;
+    updateGroundPetals(dt);
   }
 
   // 主角姿态
@@ -1798,7 +2099,7 @@ function step(dt){
     lodT = 0.5;
     for (const hg of houseGroups){
       const d = Math.hypot(pos.x-hg.userData.cx, pos.z-hg.userData.cz);
-      hg.visible = d < 430;
+      hg.visible = d < 540;
       if (hg.visible){
         const showDetail = d < 165;
         for (const dm of hg.userData.detailMeshes) dm.visible = showDetail;
@@ -1827,7 +2128,7 @@ function step(dt){
   windmillBlades.forEach(b=>{ b.rotation.z += dt*0.9; });
   clouds.forEach((c,i)=>{
     c.position.x += dt*(1.1 + (i%4)*0.35);
-    if (c.position.x > 620) c.position.x = -620;
+    if (c.position.x > 850) c.position.x = -850;
   });
   birds.forEach(b=>{
     const u = b.userData;
@@ -1849,17 +2150,45 @@ function step(dt){
     t.userData.star.scale.set(s, s*1.5, s);
   });
 
-  // v9 水花粒子更新：重力落回海面
-  for (let i=0;i<SPLASH_N;i++){
-    if (splashLife[i] <= 0) continue;
-    splashLife[i] -= dt;
-    if (splashLife[i] <= 0 || splashPos[i*3+1] < -0.5){ splashPos[i*3+1]=-200; splashLife[i]=0; continue; }
-    splashVel[i*3+1] -= dt*13.5;
-    splashPos[i*3]   += splashVel[i*3]*dt;
-    splashPos[i*3+1] += splashVel[i*3+1]*dt;
-    splashPos[i*3+2] += splashVel[i*3+2]*dt;
+  // v10 水花动画：几何水滴沿速度拉伸飞溅、重力落回；泡沫环在海面扩张消散
+  {
+    const dm=_splashM,dq=_splashQ,dv=_splashV,ds=_splashS,up=_splashUp,dir=_splashDir;
+    for (let i=0;i<SPLASH_N;i++){
+      if (splashLife[i] <= 0){ continue; }
+      splashLife[i] -= dt;
+      if (splashLife[i] <= 0 || splashPos[i*3+1] < -0.5){
+        splashPos[i*3+1]=-200; splashLife[i]=0;
+        dm.makeScale(0,0,0); splashDrops.setMatrixAt(i,dm); continue;
+      }
+      splashVel[i*3+1] -= dt*13.5;
+      splashPos[i*3]   += splashVel[i*3]*dt;
+      splashPos[i*3+1] += splashVel[i*3+1]*dt;
+      splashPos[i*3+2] += splashVel[i*3+2]*dt;
+      dir.set(splashVel[i*3],splashVel[i*3+1],splashVel[i*3+2]);
+      const vlen=dir.length();
+      if(vlen>0.01) dq.setFromUnitVectors(up,dir.normalize()); else dq.identity();
+      const stretch=0.9+Math.min(2.6,vlen*0.20);       // 越快拉得越长，像真实水珠
+      const wob=1+Math.sin(elapsed*26+i*2.3)*0.22;      // 水滴抖动变形
+      ds.set(0.85*wob,stretch,0.85/wob);
+      dv.set(splashPos[i*3],splashPos[i*3+1],splashPos[i*3+2]);
+      dm.compose(dv,dq,ds);
+      splashDrops.setMatrixAt(i,dm);
+    }
+    splashDrops.instanceMatrix.needsUpdate = true;
+    const fq=_foamQ;
+    for(let i=0;i<FOAM_N;i++){
+      if(foamLife[i]<=0) continue;
+      foamLife[i]-=dt;
+      if(foamLife[i]<=0){ dm.makeScale(0,0,0); foamRings.setMatrixAt(i,dm); continue; }
+      const age=1-foamLife[i]/1.15;
+      const r=0.6+foamMax[i]*Math.min(1,age*1.25);
+      dv.set(foamPos[i*3],foamPos[i*3+1],foamPos[i*3+2]);
+      ds.set(r,r,1);
+      dm.compose(dv,fq,ds);
+      foamRings.setMatrixAt(i,dm);
+    }
+    foamRings.instanceMatrix.needsUpdate = true;
   }
-  splashGeo.attributes.position.needsUpdate = true;
 
   // 花瓣粒子更新
   for (let i=0;i<TRAIL_N;i++){

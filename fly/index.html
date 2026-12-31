@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v40</title>
+<title>花海飞行 v41</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v40</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v41</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v39 · 飞行时草不再被拉成长线</div>
+  <div class="ver">v41 · 花瓣更小、更明显</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v40 =================
+/* ================= 花海飞行 v41 =================
+   v41：花瓣再小一点、再明显一点——地面樱花瓣缩放约0.78~1.83→0.45~0.95
+        （约小四成），顺手修瓣形 rotateX 被注释吞掉导致花瓣竖立的问题，
+        改回平铺地面；颜色改更鲜明的粉（不再柔和浅粉到看不清），不透明度
+        0.52→0.78、自发光加强，绿草地上片片分明。尾流樱花瓣点大小
+        0.9→0.58（更小）、不透明度0.44→0.72、贴图与粒子色更鲜明，
+        仍半透明不遮眼。
    v40：人物转身镜头不跟着转——镜头朝向 camHeading 独立于人物 heading：
         行走180°转身期间镜头朝向冻结，人物自己转过来朝镜头走；转完保留
         偏移（之后左右转向镜头同步增量、拖动转视角照常），起飞后镜头才
@@ -1026,11 +1032,11 @@ let groundPetals=null;
   shape.bezierCurveTo(0.46,-0.35,0.48,0.28,0.16,0.58);
   shape.lineTo(0,0.42); shape.lineTo(-0.16,0.58);
   shape.bezierCurveTo(-0.48,0.28,-0.46,-0.35,0,-0.62);
-  const geo=new THREE.ShapeGeometry(shape,3); // v40 瓣形减面，3.2万片顶点大减 geo.rotateX(-Math.PI/2);
+  const geo=new THREE.ShapeGeometry(shape,3); geo.rotateX(-Math.PI/2); // v41 修rotateX被注释吞掉，花瓣平铺地面
   groundPetals=new THREE.InstancedMesh(geo,
-    new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x5a2a3a,side:THREE.DoubleSide,transparent:true,opacity:0.52,depthWrite:false,alphaTest:0.02}),GPETAL_N); // v22 花瓣降低饱和度，半透明柔和浅粉
+    new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x8a2a4a,side:THREE.DoubleSide,transparent:true,opacity:0.78,depthWrite:false,alphaTest:0.02}),GPETAL_N); // v41 花瓣更明显：不透明度提高、自发光加强
   groundPetals.frustumCulled=false;
-  const cols=[0xf0a8c0,0xeeb4c9,0xf5c8d8,0xe5a0b8,0xf2bccc,0xeab0c4,0xdf9db2].map(c=>new THREE.Color(c)); // v22 地面樱花瓣降低饱和度：柔和浅粉
+  const cols=[0xff7fae,0xff8fb8,0xffa8c8,0xf96a9e,0xff9ec0,0xfb86b2,0xf75f98].map(c=>new THREE.Color(c)); // v41 地面樱花瓣更鲜明粉，绿草地上看得清
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   for(let i=0;i<GPETAL_N;i++){
     const t=pts[Math.floor(i/10)%Math.max(1,pts.length)]||{x:0,z:0,h:8};
@@ -1040,7 +1046,7 @@ let groundPetals=null;
     const y=heightAt(x,z)+0.16;
     gPetalBase.set([x,y,z],i*3); gPetalPos.set([x,y,z],i*3);
     gPetalRot[i*3+1]=Math.random()*Math.PI*2;
-    gPetalScale[i]=0.78+Math.random()*1.05; // v18 稍大更密，整个地面都看得到落樱
+    gPetalScale[i]=0.45+Math.random()*0.50; // v41 花瓣再小一点（约小四成），靠鲜明颜色更明显
     e.set(0,gPetalRot[i*3+1],0); q.setFromEuler(e);
     const sc=gPetalScale[i];
     m.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(sc,sc,sc));
@@ -2191,24 +2197,24 @@ const sakuraTex=(()=>{
   const c=document.createElement('canvas'); c.width=c.height=64;
   const g=c.getContext('2d');
   const grad=g.createRadialGradient(32,42,4,32,32,30);
-  grad.addColorStop(0,'rgba(255,232,240,0.96)'); // v22 尾流樱花降低饱和度：柔和浅粉
-  grad.addColorStop(0.55,'rgba(240,175,200,0.88)');
-  grad.addColorStop(1,'rgba(229,160,184,0.68)');
+  grad.addColorStop(0,'rgba(255,214,230,0.98)'); // v41 尾流樱花更鲜明
+  grad.addColorStop(0.55,'rgba(255,130,175,0.95)');
+  grad.addColorStop(1,'rgba(247,95,152,0.88)');
   g.fillStyle=grad; g.beginPath();
   g.moveTo(32,58);
   g.bezierCurveTo(54,44,54,16,40,6); g.lineTo(32,16); g.lineTo(24,6);
   g.bezierCurveTo(10,16,10,44,32,58); g.fill();
-  g.strokeStyle='rgba(205,145,168,0.65)'; g.lineWidth=2;
+  g.strokeStyle='rgba(200,60,115,0.85)'; g.lineWidth=2;
   g.beginPath(); g.moveTo(32,56); g.quadraticCurveTo(30,34,32,18); g.stroke();
   const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.needsUpdate=true; return t;
 })();
 const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
-  size:0.9, map:sakuraTex, vertexColors:true, transparent:true, opacity:0.44, // v22 尾流樱花柔和低饱和，半透明不遮眼
+  size:0.58, map:sakuraTex, vertexColors:true, transparent:true, opacity:0.72, // v41 尾流花瓣更小更明显，仍半透明不遮眼
   depthWrite:false, sizeAttenuation:true, alphaTest:0.08
 }));
 trail.frustumCulled = false;
 scene.add(trail);
-const petalCols = [0xf0a8c0,0xeeb4c9,0xf5c8d8,0xe5a0b8,0xf2bccc].map(c=>new THREE.Color(c)); // v22 尾流花瓣降低饱和度
+const petalCols = [0xff7fae,0xff8fb8,0xffa8c8,0xf96a9e,0xff9ec0].map(c=>new THREE.Color(c)); // v41 尾流花瓣更鲜明粉
 function spawnPetal(x,y,z, spread, up, vx, vz){
   const i = trailHead; trailHead = (trailHead+1)%TRAIL_N;
   trailPos[i*3]=x+(Math.random()-0.5)*spread;

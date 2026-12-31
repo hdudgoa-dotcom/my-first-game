@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v55</title>
+<title>🌸 v56</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">❤️ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v55</div>
+<div class="hud" id="titleHud">🌸 v56</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -108,6 +108,8 @@
 
 <div id="stick"><div id="stickKnob">🧹</div></div>
 <div id="buttons">
+  <button class="flyBtn hidden" id="swingBtn">🪑</button>
+  <button class="flyBtn" id="dogBtn">🖐️🐶</button>
   <button class="flyBtn" id="modeBtn">🚶</button>
   <button class="flyBtn" id="boostBtn">💨</button>
 </div>
@@ -116,15 +118,20 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v55</div>
-  <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
+  <div class="ver">v56</div>
+  <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶 🪑 🖐️🐶</p>
   <button id="startButton">▶️🧹</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v46 =================
+/* ================= 花海飞行 v56 =================
+   v56：小狗建模精细化（修身体/白肚皮被注释吞掉未加入场景的问题，
+        白肚皮从下巴连到腹股沟整片白色、层叠毛簇/眼睑/耳缘/尾环等细节）；
+        地图扩大（岛半径565→720、外围新丘陵、活动边界845→1080）；
+        增加三处秋千可坐（走近点🪑坐下荡、摇杆/加速泵荡、再点下来）；
+        增加小狗互动键🖐️🐶（抚摸动画+爱心+开心叫声）。不动开始按钮逻辑。
    v46（基于 v45，不动开始按钮/开始界面结构）：
         1) 移除左右摇杆转动视角：行走时镜头朝向不再同步人物转向，
            摇杆只管人物，拖动画面才转镜头（身体不跟随，保留 v42）；
@@ -327,7 +334,7 @@ document.getElementById("game").appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd9f6);
-scene.fog = new THREE.Fog(0xdcebf0, 320, 1450);
+scene.fog = new THREE.Fog(0xdcebf0, 360, 1750); // v56 地图扩大雾距同步
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 3400);
 camera.position.set(0, 30, 60);
@@ -516,6 +523,15 @@ function heightAt(x, z){
   h += 31 * Math.exp(-(cgx*cgx+cgz*cgz)/(2*168*168));
   const ogx=x+330, ogz=z-300;
   h += 16 * Math.exp(-(ogx*ogx+ogz*ogz)/(2*130*130)); // 西南外岛丘陵
+  // v56 地图扩大：外围三片新丘陵草原（东北/西南/正南），飞出去有新地可逛
+  const n1x=x-585, n1z=z+255;
+  h += 30 * Math.exp(-(n1x*n1x+n1z*n1z)/(2*150*150));
+  const n2x=x+600, n2z=z-215;
+  h += 26 * Math.exp(-(n2x*n2x+n2z*n2z)/(2*145*145));
+  const n3x=x-60, n3z=z-615;
+  h += 24 * Math.exp(-(n3x*n3x+n3z*n3z)/(2*155*155));
+  const n4x=x+430, n4z=z-470;
+  h += 20 * Math.exp(-(n4x*n4x+n4z*n4z)/(2*130*130));
   // 小镇压平
   const tx = x-TOWN.x, tz = z-TOWN.z;
   const td = Math.sqrt(tx*tx+tz*tz);
@@ -549,8 +565,8 @@ function heightAt(x, z){
     h = Math.min(h, carved);
   }
   // 岛缘沉入海中（地形网格边缘之外不再是陆地）
-  if (r > 498){
-    const k = Math.min(1,(r-498)/64);
+  if (r > 638){
+    const k = Math.min(1,(r-638)/82); // v56 岛缘外推
     h = h*(1-k*k) + (-9)*(k*k);
   }
   return h;
@@ -563,9 +579,9 @@ function flowerZone(x, z){
   return n; // > 0.55 算花海
 }
 
-const ISLAND_R = 565; // v10 扩大地图
+const ISLAND_R = 720; // v56 地图扩大：565→720
 {
-  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 232, 232) /* v46 地形232分段：纹理层次保留、面数减约18%保流畅 */;
+  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 248, 248) /* v46 地形232分段：纹理层次保留、面数减约18%保流畅 */;
   geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count*3);
@@ -665,7 +681,7 @@ const ISLAND_R = 565; // v10 扩大地图
   // （实例化低面数，不挂贴图，不会黑不会棋盘）
   const pebPts=[]; let pGuard=0;
   while (pebPts.length<900 && pGuard++<40000){
-    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*520;
+    const a=Math.random()*Math.PI*2, r=Math.sqrt(Math.random())*665;
     const x=Math.cos(a)*r, z=Math.sin(a)*r, h=heightAt(x,z);
     if (h<0.15||h>46) continue;
     const sl=Math.abs(heightAt(x+2.5,z)-h)+Math.abs(heightAt(x,z+2.5)-h);
@@ -751,7 +767,7 @@ function makeWaterMaterial(opts){
         vec2 p=vW.xz;
         float r=length(p);
         // 浅滩到深水：离岸越远越深（河湖用 uv 边缘）
-        float depth=smoothstep(335.0,565.0,r+noise(p*0.012)*55.0);
+        float depth=smoothstep(430.0,720.0,r+noise(p*0.012)*55.0);
         if(uEdgeFoam>0.5) depth=0.25+0.75*sin(vUv.x*3.14159);
         vec3 col=mix(uShallow,uDeep,depth);
         // 多层波纹法线
@@ -781,7 +797,7 @@ function makeWaterMaterial(opts){
           foam=smoothstep(0.16,0.0,edge)*(0.45+0.55*noise(vec2(vUv.y*90.0-uTime*2.4,vUv.x*8.0)));
         }else{
           float band=sin(r*0.55-uTime*1.8+noise(p*0.03)*7.0);
-          foam=smoothstep(0.72,0.98,band)*smoothstep(515.0,395.0,r)*smoothstep(285.0,365.0,r);
+          foam=smoothstep(0.72,0.98,band)*smoothstep(665.0,510.0,r)*smoothstep(370.0,470.0,r);
         }
         col=mix(col,vec3(1.0),clamp(foam,0.0,1.0)*0.75);
         // v13 浪峰翻白：只有浪尖带破碎泡沫，随涌浪一起移动
@@ -806,8 +822,8 @@ scene.add(sea);
 const seaFoam = (()=>{
   const pts=[];
   for(let i=0;i<160;i++){
-    const a=i/160*Math.PI*2; let shore=475;
-    for(let r=180;r<565;r+=4){ if(heightAt(Math.cos(a)*r,Math.sin(a)*r)<0.25){ shore=r; break; } }
+    const a=i/160*Math.PI*2; let shore=610;
+    for(let r=180;r<720;r+=4){ if(heightAt(Math.cos(a)*r,Math.sin(a)*r)<0.25){ shore=r; break; } }
     pts.push({a,shore});
   }
   const verts=[], idx=[];
@@ -892,7 +908,7 @@ function scatter(count, test, maxR){
   let guard = 0;
   while (pts.length < count && guard++ < count*40){
     const a = Math.random()*Math.PI*2;
-    const r = Math.sqrt(Math.random())*(maxR||450);
+    const r = Math.sqrt(Math.random())*(maxR||640); // v56 散布范围随地图扩大
     const x = Math.cos(a)*r, z = Math.sin(a)*r;
     const h = heightAt(x,z);
     if (test(x,z,h)) pts.push({x,z,h});
@@ -900,7 +916,7 @@ function scatter(count, test, maxR){
   return pts;
 }
 {
-  const treePts = scatter(340, (x,z,h)=>{
+  const treePts = scatter(430, (x,z,h)=>{
     if (h < 2.4 || h > 40) return false;
     if (Math.hypot(x-TOWN.x, z-TOWN.z) < 56) return false;   // 小镇里少种树
     if (bambooZone(x,z) || riverInfo(x,z).d < 18 || lakeInfo(x,z) < 1.15 || canyonInfo(x,z) < 30) return false;
@@ -986,7 +1002,7 @@ function scatter(count, test, maxR){
 
 // ---------- v10 雪山松林：针叶树实例化，点缀雪山坡 ----------
 {
-  const pinePts = scatter(260, (x,z,h)=>{
+  const pinePts = scatter(330, (x,z,h)=>{
     if(h<16||h>52||canyonInfo(x,z)<26) return false;
     return SNOW_PEAKS.some(pk=>Math.hypot(x-pk[0],z-pk[1])<165) || h>34;
   });
@@ -1027,7 +1043,7 @@ function scatter(count, test, maxR){
 
 // ---------- 花朵和草丛（贴地飞时最有感觉） ----------
 {
-  const flowerPts = scatter(2600, /* v37 花朵精细化后略减数量保流畅 */ (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42 && riverInfo(x,z).d>12 && canyonInfo(x,z)>24);
+  const flowerPts = scatter(3200, /* v37 花朵精细化后略减数量保流畅 */ (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42 && riverInfo(x,z).d>12 && canyonInfo(x,z)>24);
   // v37 花朵不再是彩色圆球：5片扁花瓣 + 黄色花心 + 花茎双叶，低面数共享几何
   const petalShape=new THREE.Shape();
   petalShape.moveTo(0,0); petalShape.bezierCurveTo(0.20,0.10,0.24,0.34,0,0.52);
@@ -1067,7 +1083,7 @@ function scatter(count, test, maxR){
   scene.add(petals); scene.add(centers); scene.add(stems); scene.add(fleaves);
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
-  const grassPts = scatter(7000, /* v46 草7000保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
+  const grassPts = scatter(8500, /* v46 草7000保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
   const bladeGeo = new THREE.ConeGeometry(0.145, 0.82, 4, 2); // v45 草地柔和：草叶更宽更短更软
   bladeGeo.translate(0, 0.37, 0);
   const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)}, uAir:{value:0} };
@@ -2466,7 +2482,7 @@ let dogTail = null, dogHead = null, dogBody = null;
 const dogPos = new THREE.Vector3(174, 42, 216);
 let dogHeading = Math.PI*0.85, dogPhase = 0, dogSpeedSm = 0;
 let dogIdleT = 0, dogBarkT = 1.6, dogBarkAnim = 0; // v53 待机围转+汪汪叫
-let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v55 地面待机跳跃：倒计时+单跳时长
+let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v56 地面待机跳跃：倒计时+单跳时长
 {
   const gray = new THREE.MeshStandardMaterial({color:0x8d857c, roughness:0.92});
   const grayL = new THREE.MeshStandardMaterial({color:0xa79c90, roughness:0.95});
@@ -2487,11 +2503,14 @@ let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v55 地面待
   const sph=(r,mat,w=20,h=16)=>new THREE.Mesh(new THREE.SphereGeometry(r,w,h),mat);
   dogBody = new THREE.Group(); dog.add(dogBody);
   // 瘦长身体：窄胸、收腰、长背，不再圆滚滚（前方 -Z）
-  const body = sph(0.46,gray,28,20); body.scale.set(0.58,0.66,1.42); body.position.set(0,0.64,0.08); // v53 收肚子：身体更窄更扁 dogBody.add(body);
+  const body = sph(0.46,gray,36,26); body.scale.set(0.58,0.66,1.42); body.position.set(0,0.64,0.08); dogBody.add(body); // v56 修：身体此前被注释吞掉根本没加入场景
   const saddleM = sph(0.44,saddle,24,18); saddleM.scale.set(0.54,0.54,1.28); saddleM.position.set(0,0.76,0.14); dogBody.add(saddleM); // 背部深灰鞍毛
   const chest = sph(0.34,white,22,16); chest.scale.set(0.54,0.80,0.66); chest.position.set(0,0.56,-0.46); dogBody.add(chest); // 白胸收窄
   const ruff = sph(0.34,cream,22,16); ruff.scale.set(0.72,0.70,0.58); ruff.position.set(0,0.76,-0.50); dogBody.add(ruff); // 脖子鬃毛
-  const belly = sph(0.38,white,20,14); belly.scale.set(0.46,0.34,1.05); belly.position.set(0,0.50,0.02); // v53 肚子收上去贴身，不再垂胖 dogBody.add(belly);
+  const belly = sph(0.40,white,30,22); belly.scale.set(0.50,0.42,1.28); belly.position.set(0,0.47,0.03); dogBody.add(belly); // v56 白肚皮：修此前被注释吞掉，整片白色从胸口连到后腹、微微探出灰毛下缘看得见
+  const bellyFront = sph(0.30,white,24,18); bellyFront.scale.set(0.52,0.62,0.85); bellyFront.position.set(0,0.50,-0.38); dogBody.add(bellyFront); // v56 白肚皮前段接白胸
+  const bellyRear = sph(0.28,white,24,18); bellyRear.scale.set(0.48,0.46,0.80); bellyRear.position.set(0,0.47,0.44); dogBody.add(bellyRear); // v56 白肚皮后段
+  [-1,1].forEach(sd=>{ const bellyEdge=sph(0.30,cream,20,14); bellyEdge.scale.set(0.20,0.34,1.55); bellyEdge.position.set(sd*0.20,0.44,0.03); dogBody.add(bellyEdge); }); // v56 白肚皮两侧奶油色毛缘过渡
   [-1,1].forEach(sd=>{ // 后腿大腿/臀部轮廓
     const haunch=sph(0.24,grayL,18,14); haunch.scale.set(0.46,0.88,1.0); haunch.position.set(sd*0.20,0.54,0.46); dogBody.add(haunch);
     const shoulder=sph(0.20,grayL,18,14); shoulder.scale.set(0.46,0.84,0.86); shoulder.position.set(sd*0.19,0.58,-0.42); dogBody.add(shoulder);
@@ -2600,10 +2619,185 @@ let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v55 地面待
     bean.scale.set(1,0.55,1); bean.position.set(tx,-0.535,-0.10); pivot.add(bean); }); });
   const tailFluff=sph(0.10,cream,14,12); tailFluff.scale.set(0.95,1.3,0.95);
   tailFluff.position.set(0,0.50,0.11); dogTail.add(tailFluff); // 尾巴蓬松毛球
+  // v56 小狗建模精细化：层叠毛簇/斑纹/眼睑耳缘/关节/尾环，轮廓不再是光滑球拼的
+  {
+    // 背侧层叠毛簇：沿脊背与两侧一排排小毛尖，向后倒伏
+    for(let i=0;i<9;i++){
+      const zz=-0.42+i*0.14, topY=0.90-Math.abs(i-4)*0.012;
+      const tuft=new THREE.Mesh(new THREE.ConeGeometry(0.055,0.20,7), i%2?grayL:saddle);
+      tuft.scale.set(0.7,1,1.5); tuft.position.set(0,topY,zz); tuft.rotation.x=0.85; dogBody.add(tuft);
+      [-1,1].forEach(sd=>{
+        const side=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.16,7), i%2?gray:grayL);
+        side.scale.set(0.6,1,1.4); side.position.set(sd*0.24,0.66-Math.abs(i-4)*0.01,zz+0.05);
+        side.rotation.set(0.8,0,sd*0.55); dogBody.add(side);
+      });
+    }
+    // 身侧深灰斑纹（照片里灰白花色）
+    [[-0.25,0.72,-0.18,0.16],[0.25,0.70,0.22,0.19],[-0.25,0.68,0.38,0.13],[0.25,0.74,-0.34,0.12]].forEach(([px,py,pz,pr])=>{
+      const spot=sph(pr,saddle,16,12); spot.scale.set(0.28,0.85,1.25); spot.position.set(px,py,pz); dogBody.add(spot);
+    });
+    // 白肚皮下缘细毛尖一排，肚皮边缘毛茸茸不生硬
+    for(let i=0;i<8;i++){
+      const fringe=new THREE.Mesh(new THREE.ConeGeometry(0.038,0.13,6),white);
+      fringe.scale.set(1.5,1,0.7); fringe.position.set(0,0.325,-0.40+i*0.125);
+      fringe.rotation.x=Math.PI-0.35; dogBody.add(fringe);
+    }
+    [-1,1].forEach(sd=>{
+      // 眼睑+下眼线，眼神更立体
+      const lid=sph(0.085,gray,16,10); lid.scale.set(1.05,0.42,0.55);
+      lid.position.set(sd*0.175,0.145,-0.415); lid.rotation.x=-0.35; dogHead.add(lid);
+      const under=sph(0.07,cream,14,10); under.scale.set(1.1,0.30,0.45);
+      under.position.set(sd*0.175,-0.005,-0.42); dogHead.add(under);
+      // 耳缘深色描边+耳尖毛
+      const earEdge=sph(0.20,grayD,16,12); earEdge.scale.set(0.30,1.02,0.62);
+      earEdge.position.set(sd*0.085,-0.20,0.045); dogEars[sd<0?0:1].add(earEdge);
+      // 腿关节：上腿肌肉+膝/踝小球，腿不再是光杆
+      dogLegs.forEach((pivot,li)=>{
+        if((li%2===0)!==(sd<0)) return;
+        const thigh=sph(0.115,gray,16,12); thigh.scale.set(0.75,1.35,0.95);
+        thigh.position.set(0,-0.13,li<2?0.01:0.03); pivot.add(thigh);
+        const knee=sph(0.068,grayL,14,10); knee.position.set(0,-0.30,-0.035); pivot.add(knee);
+        const ankle=sph(0.058,white,14,10); ankle.position.set(0,-0.435,0.015); pivot.add(ankle);
+      });
+    });
+    // 尾巴分段毛环+白尖前过渡环
+    [0.16,0.30,0.43].forEach((ty,i)=>{
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(0.062-i*0.006,0.020,7,14), i===2?cream:grayL);
+      ring.position.set(0,ty,0.035+i*0.035); ring.rotation.x=Math.PI/2-0.38; dogTail.add(ring);
+    });
+    // 鼻梁浅毛+嘴角小褶
+    const bridge=sph(0.10,cream,16,12); bridge.scale.set(0.55,1.15,0.8);
+    bridge.position.set(0,0.02,-0.44); bridge.rotation.x=0.3; dogHead.add(bridge);
+    [-1,1].forEach(sd=>{
+      const fold=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.007,6,12,Math.PI),grayD);
+      fold.position.set(sd*0.085,-0.20,-0.50); fold.rotation.z=sd*0.7; dogHead.add(fold);
+    });
+  }
   dog.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.radius>0.12) o.castShadow=true; }); // v53 只大件投影，治掉帧
   dog.scale.setScalar(0.68); // v52 明显缩小（原1.15），配合瘦身不再胖大
 }
 scene.add(dog);
+
+// ---------- v56 秋千：三处可坐（小镇边/湖边/花海边），走近点🪑坐下荡 ----------
+const swings = [];
+let swingSit = null; // 正在坐的秋千，null=没坐
+{
+  const wood = new THREE.MeshStandardMaterial({color:0x9a6b48, roughness:0.85});
+  const woodL = new THREE.MeshStandardMaterial({color:0xb98a5e, roughness:0.85});
+  const ropeM = new THREE.MeshStandardMaterial({color:0xe8dcc4, roughness:1});
+  const cushionM = new THREE.MeshStandardMaterial({color:0xff9fbe, roughness:0.9});
+  const leafM = new THREE.MeshStandardMaterial({color:0x5d9a58, roughness:0.95});
+  const flowerM = new THREE.MeshStandardMaterial({color:0xff8fc7, roughness:0.8});
+  const matM = new THREE.MeshStandardMaterial({color:0xf2dfc2, roughness:1});
+  const beamBetween = (parent, ax,ay,az, bx,by,bz, r, mat)=>{
+    const a=new THREE.Vector3(ax,ay,az), b=new THREE.Vector3(bx,by,bz);
+    const len=a.distanceTo(b);
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,10), mat);
+    m.position.copy(a).lerp(b,0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), b.clone().sub(a).normalize());
+    m.castShadow=true; parent.add(m); return m;
+  };
+  const makeSwing = (x,z,yaw)=>{
+    const gy = Math.max(heightAt(x,z), 0.4);
+    const g = new THREE.Group();
+    g.position.set(x,gy,z); g.rotation.y=yaw;
+    const mat = new THREE.Mesh(new THREE.CircleGeometry(3.1,28), matM);
+    mat.rotation.x=-Math.PI/2; mat.position.y=0.07; g.add(mat);
+    const matRing = new THREE.Mesh(new THREE.TorusGeometry(3.1,0.09,7,36), cushionM);
+    matRing.rotation.x=Math.PI/2; matRing.position.y=0.08; g.add(matRing);
+    [-1,1].forEach(sd=>{
+      beamBetween(g, sd*1.85,0,1.0, sd*1.7,3.55,0, 0.11, wood);
+      beamBetween(g, sd*1.85,0,-1.0, sd*1.7,3.55,0, 0.11, wood);
+      beamBetween(g, sd*1.85,0.85,0.72, sd*1.85,0.85,-0.72, 0.055, woodL);
+      const foot1=new THREE.Mesh(new THREE.SphereGeometry(0.20,12,10), woodL);
+      foot1.scale.set(1,0.55,1); foot1.position.set(sd*1.85,0.08,1.0); g.add(foot1);
+      const foot2=foot1.clone(); foot2.position.z=-1.0; g.add(foot2);
+      // 藤蔓小花缠柱子
+      for(let i=0;i<7;i++){
+        const t=i/6, vx=sd*(1.85-0.15*t)+Math.sin(t*9+sd)*0.13;
+        const vz=(1.0-1.0*t)+Math.cos(t*9+sd)*0.13;
+        const leaf=new THREE.Mesh(new THREE.SphereGeometry(0.11,9,7), i%3===0?flowerM:leafM);
+        leaf.scale.set(1,0.65,1); leaf.position.set(vx,0.35+t*3.0,vz); g.add(leaf);
+      }
+      // 柱脚碰撞（世界坐标）
+      [1.0,-1.0].forEach(lz=>{
+        const lx=sd*1.85;
+        const wx=x+lx*Math.cos(yaw)+lz*Math.sin(yaw);
+        const wz=z-lx*Math.sin(yaw)+lz*Math.cos(yaw);
+        addCollider(wx,wz,0.42,gy,gy+3.6);
+      });
+    });
+    beamBetween(g, -2.05,3.55,0, 2.05,3.55,0, 0.10, woodL);
+    [-1,1].forEach(sd=>{
+      const cap=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10), cushionM);
+      cap.position.set(sd*2.05,3.55,0); g.add(cap);
+    });
+    // 摆动枢轴：绳+座椅挂在横梁下，绕 X 轴前后荡
+    const pivot=new THREE.Group(); pivot.position.y=3.5; g.add(pivot);
+    [-0.88,0.88].forEach(rx=>{
+      beamBetween(pivot, rx,0,0, rx,-2.55,0, 0.035, ropeM);
+      for(let i=0;i<4;i++){
+        const knot=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,7), woodL);
+        knot.position.set(rx,-0.5-i*0.55,0); pivot.add(knot);
+      }
+    });
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(2.05,0.13,0.62), woodL);
+    seat.position.y=-2.62; seat.castShadow=true; pivot.add(seat);
+    const cushion=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.13,0.54), cushionM);
+    cushion.position.y=-2.50; pivot.add(cushion);
+    const back=new THREE.Mesh(new THREE.BoxGeometry(2.05,0.62,0.10), wood);
+    back.position.set(0,-2.22,0.33); back.rotation.x=0.16; pivot.add(back);
+    [-0.7,0,0.7].forEach(bx=>{
+      const slat=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.58,0.05), cushionM);
+      slat.position.set(bx,-2.22,0.27); slat.rotation.x=0.16; pivot.add(slat);
+    });
+    scene.add(g);
+    const sw={x,z,y:gy,yaw,pivot,angle:0.14,vel:0,group:g};
+    swings.push(sw); return sw;
+  };
+  makeSwing(66, 44, 0.7);    // 小镇边
+  makeSwing(152, 66, -0.9);  // 湖边
+  makeSwing(-36, 172, 2.4);  // 花海边
+}
+// 秋千座椅世界坐标（angle=0 时座面约离地0.95）
+function swingSeatPos(sw){
+  const lz=-2.62*Math.sin(sw.angle);
+  const ly=sw.y+3.5-2.62*Math.cos(sw.angle);
+  return { x: sw.x+lz*Math.sin(sw.yaw), y: ly, z: sw.z+lz*Math.cos(sw.yaw) };
+}
+// ---------- v56 抚摸小狗爱心粒子池 ----------
+const petHearts=[];
+let petT=0; // 抚摸动画剩余时间
+{
+  const hs=new THREE.Shape();
+  hs.moveTo(0,0.32);
+  hs.bezierCurveTo(0,0.52,-0.34,0.52,-0.34,0.30);
+  hs.bezierCurveTo(-0.34,0.10,0,-0.05,0,-0.34);
+  hs.bezierCurveTo(0,-0.05,0.34,0.10,0.34,0.30);
+  hs.bezierCurveTo(0.34,0.52,0,0.52,0,0.32);
+  const hg=new THREE.ExtrudeGeometry(hs,{depth:0.16,bevelEnabled:true,bevelThickness:0.05,bevelSize:0.05,bevelSegments:2,curveSegments:10});
+  hg.center();
+  const hm=new THREE.MeshStandardMaterial({color:0xff5f92,emissive:0xc22a5c,emissiveIntensity:0.55,roughness:0.4,transparent:true});
+  for(let i=0;i<16;i++){
+    const m=new THREE.Mesh(hg,hm.clone());
+    m.visible=false; m.userData={life:0,vx:0,vy:0,vz:0};
+    scene.add(m); petHearts.push(m);
+  }
+}
+function spawnPetHearts(x,y,z){
+  let n=0;
+  for(const m of petHearts){
+    if(m.userData.life>0) continue;
+    m.userData.life=1.15+Math.random()*0.5;
+    m.userData.vx=(Math.random()-0.5)*1.3;
+    m.userData.vy=1.5+Math.random()*1.1;
+    m.userData.vz=(Math.random()-0.5)*1.3;
+    m.position.set(x+(Math.random()-0.5)*0.9, y+Math.random()*0.5, z+(Math.random()-0.5)*0.9);
+    m.scale.setScalar(0.55+Math.random()*0.6);
+    m.material.opacity=1; m.visible=true;
+    if(++n>=10) break;
+  }
+}
 
 // ---------- 飞行尾流：花瓣粒子 ----------
 const TRAIL_N = 450;
@@ -3162,6 +3356,7 @@ function enterWalk(g, inheritSpeed){
 }
 function toggleMode(){
   if (!playing) return;
+  if (swingSit){ exitSwing(); return; } // v56 坐秋千时点模式键先下来
   if (landingToWalk){ // v27 落地中再点一次：取消落地，继续飞行
     landingToWalk = false;
     modeBtn.textContent = "🚶";
@@ -3198,6 +3393,57 @@ function toggleMode(){
 modeBtn.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); toggleMode(); });
 addEventListener("keydown", e=>{ if (e.key.toLowerCase() === "f") toggleMode(); });
 
+// v56 秋千坐/下 + 抚摸小狗互动键
+const swingBtn = document.getElementById("swingBtn");
+function nearestSwing(){
+  let best=null, bd=1e9;
+  for(const sw of swings){
+    const d=Math.hypot(pos.x-sw.x, pos.z-sw.z);
+    if(d<bd){ bd=d; best=sw; }
+  }
+  return {sw:best, d:bd};
+}
+function exitSwing(){
+  if(!swingSit) return;
+  const sw=swingSit; swingSit=null;
+  const lx=2.7;
+  pos.x=sw.x+lx*Math.cos(sw.yaw); pos.z=sw.z-lx*Math.sin(sw.yaw);
+  pos.y=groundYAt(pos.x,pos.z)+0.25;
+  walkSpeed=0; speed=0;
+  swingBtn.textContent="🪑";
+  toast("🚶🌸", 1800);
+}
+function toggleSwing(){
+  if(!playing) return;
+  if(swingSit){ exitSwing(); return; }
+  if(!walkMode){ toast("🚶🪑", 2200); return; }
+  const {sw,d}=nearestSwing();
+  if(!sw || d>6.5){ toast("🪑👉🌸", 2200); return; }
+  swingSit=sw; sw.angle=0.30; sw.vel=0;
+  heading=Math.atan2(-Math.sin(sw.yaw),-Math.cos(sw.yaw));
+  camHeading=heading;
+  walkSpeed=0; speed=0;
+  swingBtn.textContent="🚶";
+  toast("🪑❤️🕹️💨", 2800);
+  chime([659,880]);
+}
+swingBtn.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); toggleSwing(); });
+function petDog(){
+  if(!playing) return;
+  petT=1.9;
+  dogJumpAnim=DOG_JUMP_DUR; dogJumpT=2.4;
+  dogBarkAnim=0.45; dogBark();
+  spawnPetHearts(dogPos.x, dogPos.y+1.0, dogPos.z);
+  toast("🖐️🐶❤️", 2200);
+  chime([880,1174]);
+}
+document.getElementById("dogBtn").addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); petDog(); });
+addEventListener("keydown", e=>{
+  const k=e.key.toLowerCase();
+  if(k==="e") toggleSwing();
+  if(k==="g") petDog();
+});
+
 // ---------- 固定时间步长更新（高刷新率手机也不会变快） ----------
 function step(dt){
   elapsed += dt;
@@ -3221,7 +3467,24 @@ function step(dt){
   let climb = walkMode ? 0 : Math.sin(viewPitch*1.571); // v48 ±90°，竖直爬升/俯冲最快
 
   if (playing){
-   if (walkMode){
+   if (walkMode && swingSit){
+    // v56 坐秋千：单摆物理，摇杆上下/加速键泵荡，越荡越高（封顶不翻）
+    const sw=swingSit;
+    const pump=(boost?1.15:0)*Math.sign(sw.vel||1) + input.jy*1.7;
+    const acc=-(9.8/2.62)*Math.sin(sw.angle) - 0.10*sw.vel + pump*Math.cos(sw.angle);
+    sw.vel+=acc*dt;
+    sw.angle+=sw.vel*dt;
+    if(sw.angle>0.98){ sw.angle=0.98; sw.vel=Math.min(sw.vel,0); }
+    if(sw.angle<-0.98){ sw.angle=-0.98; sw.vel=Math.max(sw.vel,0); }
+    sw.pivot.rotation.x=sw.angle;
+    const seat=swingSeatPos(sw);
+    pos.x=seat.x; pos.z=seat.z; pos.y=seat.y-0.98;
+    heading=Math.atan2(-Math.sin(sw.yaw),-Math.cos(sw.yaw));
+    walkSpeed=0; speed=Math.abs(sw.vel)*2.62;
+    bank+=(0-bank)*Math.min(1,dt*8);
+    skim=0; climbVel=0; boostLevel+=(0-boostLevel)*Math.min(1,dt*5);
+    wakeK+=(0-wakeK)*Math.min(1,dt*4); wakeUniforms.uWake.value=wakeK;
+   } else if (walkMode){
     // v46 走路模式：摇杆推哪个方向，人物就面朝哪个方向走（以镜头为
     // 参照：上=远离镜头、下=朝镜头、左/右=画面左右、斜推=斜向），
     // 摇杆不再转动视角（镜头只由拖动画面转，身体不跟随）。
@@ -3263,7 +3526,7 @@ function step(dt){
       pos.x = prevWX; pos.z = prevWZ; walkSpeed = 0;
     }
     const distW = Math.hypot(pos.x, pos.z);
-    if (distW > 845){ pos.x *= 845/distW; pos.z *= 845/distW; }
+    if (distW > 1080){ pos.x *= 1080/distW; pos.z *= 1080/distW; } // v56 活动边界扩大
     resolveCollisions(pos, 0.9, false); // 走路不爬屋顶，撞墙/树干绕开
     const gy = groundYAt(pos.x, pos.z);
     pos.y += ((gy + 0.25) - pos.y) * Math.min(1, dt*14); // 贴合地形起伏
@@ -3495,7 +3758,7 @@ function step(dt){
 
     // 飞太远：温柔地把方向掰回岛上
     const distC = Math.hypot(pos.x, pos.z);
-    if (distC > 845){
+    if (distC > 1080){ // v56 活动边界扩大
       const toCenter = Math.atan2(-pos.x, -pos.z);
       let diff = toCenter - heading;
       while (diff > Math.PI) diff -= Math.PI*2;
@@ -3627,6 +3890,12 @@ function step(dt){
       hintEl.textContent = `❤️ ${arrow} ${Math.round(nearest)}m${vert}`;
     }
     // v28 速度数字显示总速度（水平+垂直合成）：平飞最高200，俯冲最高250
+    // v56 秋千按钮：走近秋千才出现，坐着时变🚶下来
+    {
+      const near=nearestSwing();
+      const showSwing=playing && walkMode && (swingSit || near.d<7);
+      swingBtn.classList.toggle("hidden", !showSwing);
+    }
     const totalSpeed = walkMode ? speed : Math.hypot(speed, climbVel);
     const spdTxt=Math.min(250, Math.round(totalSpeed * 3.6));
     if(speedEl.textContent!=spdTxt) speedEl.textContent = spdTxt;
@@ -3714,13 +3983,13 @@ function step(dt){
     const sideX = Math.cos(heading), sideZ = -Math.sin(heading);
     const backX = -Math.sin(heading), backZ = -Math.cos(heading);
     // v53 待机：行走停下1秒后小狗围着角色转圈，边转边汪汪叫
-    const dogIdle = playing && walkMode && Math.abs(walkSpeed) < 0.45;
+    const dogIdle = playing && walkMode && !swingSit && petT<=0 && Math.abs(walkSpeed) < 0.45;
     dogIdleT = dogIdle ? dogIdleT+dt : 0;
     const circling = dogIdleT > 1.0;
     if (circling){
       dogBarkT -= dt;
       if (dogBarkT <= 0){ dogBark(); dogBarkAnim = 0.45; dogBarkT = 2.6 + Math.random()*1.9; }
-      // v55 地面待机跳跃：围转中每隔约2~3.8秒蹦一下（蹲伏→腾空→落地）
+      // v56 地面待机跳跃：围转中每隔约2~3.8秒蹦一下（蹲伏→腾空→落地）
       dogJumpT -= dt;
       if (dogJumpT <= 0 && dogJumpAnim <= 0){ dogJumpAnim = DOG_JUMP_DUR; dogJumpT = 2.0 + Math.random()*1.8; }
     } else { dogBarkT = Math.min(dogBarkT, 1.6); dogJumpT = Math.min(dogJumpT, 0.9); }
@@ -3728,8 +3997,14 @@ function step(dt){
     dogJumpAnim = Math.max(0, dogJumpAnim-dt);
     const dogJumpP = dogJumpAnim > 0 ? 1 - dogJumpAnim/DOG_JUMP_DUR : -1; // -1=没在跳，0~1=起跳到落地
     const dogJumpH = dogJumpP >= 0 ? Math.sin(dogJumpP*Math.PI)*0.62 : 0; // 腾空高度（抛物线）
+    petT=Math.max(0,petT-dt);
     let tx, ty, tz;
-    if (circling){
+    if (petT>0){
+      // v56 抚摸时小狗跑到面前侧边，仰头享受
+      tx=pos.x+Math.sin(heading)*2.1+sideX*0.9;
+      tz=pos.z+Math.cos(heading)*2.1+sideZ*0.9;
+      ty=walkMode?groundYAt(tx,tz):pos.y+0.1;
+    } else if (circling){
       const ca = elapsed*1.5;
       tx = pos.x + Math.sin(ca)*2.3; tz = pos.z + Math.cos(ca)*2.3;
       ty = groundYAt(tx,tz);
@@ -3765,24 +4040,25 @@ function step(dt){
     const legAmpD = walkMode ? Math.min(0.85, 0.25+dogSpeedSm*0.12) : 0.55;
     dogLegs.forEach((leg,i)=>{
       leg.rotation.x = Math.sin(dogPhase + leg.userData.phase)*legAmpD;
-      if (dogJumpP >= 0){ // v55 跳跃时前腿向前收、后腿向后蹬，落地前伸直
+      if (dogJumpP >= 0){ // v56 跳跃时前腿向前收、后腿向后蹬，落地前伸直
         const tuck = Math.sin(dogJumpP*Math.PI);
         leg.rotation.x = (i<2 ? 0.75 : -0.75)*tuck;
       }
     });
-    dogTail.rotation.z = Math.sin(elapsed*(dogJumpP>=0?16:9))*(dogJumpP>=0?0.65:0.45); // 开心摇尾巴，跳跃时摇更快
+    dogTail.rotation.z = Math.sin(elapsed*(petT>0?17:(dogJumpP>=0?16:9)))*(petT>0?0.75:(dogJumpP>=0?0.65:0.45)); // v56 抚摸时尾巴摇最欢
     dogTail.rotation.x = walkMode ? -0.15 : -0.55; // 飞行尾巴向后飘
     dogEars.forEach(ear=>{
-      ear.rotation.z = ear.userData.side*(walkMode?0.12:0.45) + Math.sin(elapsed*7+ear.userData.side)*0.08 + (dogJumpP>=0 ? ear.userData.side*Math.sin(dogJumpP*Math.PI)*0.35 : 0); // v55 跳跃时耳朵向外飘
+      ear.rotation.z = ear.userData.side*(walkMode?0.12:0.45) + Math.sin(elapsed*7+ear.userData.side)*0.08 + (dogJumpP>=0 ? ear.userData.side*Math.sin(dogJumpP*Math.PI)*0.35 : 0); // v56 跳跃时耳朵向外飘
       ear.rotation.x = walkMode?0:0.5; // 飞行耳朵向后飘
     });
-    dogHead.rotation.y = Math.sin(elapsed*1.7)*0.18; // 东张西望
-    dogHead.rotation.x = (walkMode ? Math.sin(dogPhase*2)*0.05 : -0.12) - dogBarkAnim*0.55 - (dogJumpP>=0 ? Math.sin(dogJumpP*Math.PI)*0.22 : 0); // v53 叫时仰头，v55 跳跃时抬头
-    dogBody.position.y = (walkMode ? Math.abs(Math.sin(dogPhase))*0.09 : Math.sin(elapsed*3.2)*0.08) + dogJumpH; // v55 待机跳跃腾空
-    // v55 蹲伏/落地压扁、腾空拉伸（果冻感），没跳时恢复原样
+    dogHead.rotation.y = petT>0 ? Math.sin(elapsed*6)*0.22 : Math.sin(elapsed*1.7)*0.18; // v56 抚摸时头蹭来蹭去
+    dogHead.rotation.z = petT>0 ? Math.sin(elapsed*5.2)*0.20 : 0; // v56 抚摸歪头杀
+    dogHead.rotation.x = (walkMode ? Math.sin(dogPhase*2)*0.05 : -0.12) - dogBarkAnim*0.55 - (dogJumpP>=0 ? Math.sin(dogJumpP*Math.PI)*0.22 : 0); // v53 叫时仰头，v56 跳跃时抬头
+    dogBody.position.y = (walkMode ? Math.abs(Math.sin(dogPhase))*0.09 : Math.sin(elapsed*3.2)*0.08) + dogJumpH; // v56 待机跳跃腾空
+    // v56 蹲伏/落地压扁、腾空拉伸（果冻感），没跳时恢复原样
     if (dogJumpP >= 0){ const sq = Math.cos(dogJumpP*Math.PI*2); dogBody.scale.set(1+0.06*sq, 1-0.10*sq, 1+0.06*sq); }
     else dogBody.scale.set(1,1,1);
-    dogBody.rotation.x = (walkMode ? Math.sin(dogPhase*2)*0.04 : pitch*0.55) + (dogJumpP>=0 ? -0.16*Math.cos(dogJumpP*Math.PI*2) : 0); // 飞行跟随俯仰，v55 起跳仰、落地俯
+    dogBody.rotation.x = (walkMode ? Math.sin(dogPhase*2)*0.04 : pitch*0.55) + (dogJumpP>=0 ? -0.16*Math.cos(dogJumpP*Math.PI*2) : 0); // 飞行跟随俯仰，v56 起跳仰、落地俯
     dogBody.rotation.z = walkMode ? 0 : bank*0.6;
     dog.position.copy(dogPos);
     dog.rotation.order = "YXZ";
@@ -3842,6 +4118,26 @@ function step(dt){
     if (arm.userData.elbow) arm.userData.elbow.rotation.x =
       -(0.25 + runK*0.75 + Math.max(0,Math.sin(ph))*0.35) * wk - 0.18*(1-walkBlend);
   });
+  // v56 坐秋千姿态：大腿前伸、膝盖弯下、手扶绳子，随荡幅微微后仰
+  if (swingSit){
+    walkLegs.forEach(leg=>{ leg.rotation.x=1.28+swingSit.vel*0.16; leg.rotation.z=leg.userData.side*0.10; });
+    walkKnees.forEach(knee=>{ knee.rotation.x=-1.22-swingSit.vel*0.22; });
+    walkArms.forEach(arm=>{
+      arm.rotation.x=0.62+swingSit.angle*0.25;
+      arm.rotation.z=arm.userData.side*0.52;
+      if(arm.userData.elbow) arm.userData.elbow.rotation.x=-0.35;
+    });
+  }
+  // v56 抚摸小狗：右手伸向小狗来回摸
+  if (petT>0){
+    walkArms.forEach(arm=>{
+      if(arm.userData.side>0){
+        arm.rotation.x=0.95+Math.sin(elapsed*10.5)*0.28;
+        arm.rotation.z=0.30;
+        if(arm.userData.elbow) arm.userData.elbow.rotation.x=-0.55+Math.cos(elapsed*10.5)*0.25;
+      }
+    });
+  }
   // v32 走路细节：脚跟→脚尖滚动（膝枢轴叠加脚踝俯仰）、肩髋反向扭转、
   // 头部/帽子/双马尾随步伐滞后半拍摆动，疾跑更明显
   walkKnees.forEach((knee,i)=>{
@@ -4095,9 +4391,26 @@ function step(dt){
     else p.scale.setScalar(1 + Math.sin(elapsed*3.2)*0.18);
   });
   windmillBlades.forEach(b=>{ b.rotation.z += dt*0.9; });
+  // v56 没人坐的秋千被风轻轻吹动；抚摸爱心上浮消散
+  swings.forEach((sw,i)=>{
+    if(sw!==swingSit){
+      sw.angle+=(Math.sin(elapsed*0.9+i*2.1)*0.07-sw.angle)*Math.min(1,dt*1.6);
+      sw.pivot.rotation.x=sw.angle;
+    }
+  });
+  petHearts.forEach(m=>{
+    if(m.userData.life<=0) return;
+    m.userData.life-=dt;
+    if(m.userData.life<=0){ m.visible=false; return; }
+    m.position.x+=m.userData.vx*dt+Math.sin(elapsed*5+m.position.y)*dt*0.35;
+    m.position.y+=m.userData.vy*dt;
+    m.position.z+=m.userData.vz*dt;
+    m.rotation.y+=dt*2.4;
+    m.material.opacity=Math.min(1,m.userData.life*1.6);
+  });
   clouds.forEach((c,i)=>{
     c.position.x += dt*(1.1 + (i%4)*0.35);
-    if (c.position.x > 850) c.position.x = -850;
+    if (c.position.x > 1080) c.position.x = -1080;
   });
   birds.forEach(b=>{
     const u = b.userData;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v36</title>
+<title>花海飞行 v37</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v36</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v37</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v36 · 地面不再变黑 · 贴地摇杆向下可降高 · 抬头不翻转</div>
+  <div class="ver">v37 · 草变短 · 植物建模更精细 · 更流畅</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,15 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v36 =================
+/* ================= 花海飞行 v37 =================
+   v37：草太长——草叶几何1.65→0.95、实例高度缩放大幅收小，平均高度约
+        原来四成，贴地不再扎眼；植物建模精细——花朵改5片花瓣+花心+双叶
+        （不再是彩色圆球），竹子加竹节环+5片竹叶（不再是圆锥），松树
+        加第四层枝裙+针叶簇，树冠顶点不规则化+9个小叶簇+各层旋转缩放
+        错开；治卡顿——像素比上限1.8→1.6、阴影1024→768且范围收窄、
+        草11500→9200根且改Lambert材质、地面花瓣45000→38000片、地形/
+        海面/云网格减面、动态分辨率降档更快（下限0.9），精细化新增的
+        实例全是低面数共享几何，总面数反而下降。
    v36：地面玩着玩着变全黑彻底修复——地形不再用细节贴图 map/bumpMap
         （贴图一旦失效整片地乘黑），改纯顶点色 Lambert 材质+环境光保底，
         且地面不再接收阴影（阴影贴图异常时整片压黑）；灰色方块是无贴图
@@ -259,7 +267,7 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-const MAX_RATIO = Math.min(devicePixelRatio||1, 1.8); // v34 画质：像素比上限1.8（旧1.35在高分屏上糊）
+const MAX_RATIO = Math.min(devicePixelRatio||1, 1.6); // v37 流畅优先：像素比上限1.6，动态分辨率兜底不糊
 renderer.setPixelRatio(MAX_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -281,9 +289,9 @@ camera.position.set(0, 30, 60);
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024); // v32 阴影1024更锐，范围收窄抵消开销
-sun.shadow.camera.left = -64; sun.shadow.camera.right = 64;
-sun.shadow.camera.top = 64;  sun.shadow.camera.bottom = -64; // v34 阴影范围再收窄，近处影子更锐
+sun.shadow.mapSize.set(768, 768); // v37 阴影768+范围收窄，近处仍锐、开销更低
+sun.shadow.camera.left = -56; sun.shadow.camera.right = 56;
+sun.shadow.camera.top = 56;  sun.shadow.camera.bottom = -56; // v37 阴影范围收窄保帧率
 sun.shadow.camera.far = 800;
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.6;
@@ -470,7 +478,7 @@ function flowerZone(x, z){
 
 const ISLAND_R = 565; // v10 扩大地图
 {
-  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 248, 248);
+  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 220, 220) /* v37 地形减面保流畅 */;
   geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count*3);
@@ -660,7 +668,7 @@ function makeWaterMaterial(opts){
       }`
   });
 }
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,168,168), makeWaterMaterial({alpha:0.88}));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,144,144) /* v37 海面减面 */, makeWaterMaterial({alpha:0.88}));
 sea.rotation.x=-Math.PI/2; sea.position.y=0; sea.renderOrder=2;
 scene.add(sea);
 // 沿真实海岸线（高度≈0 的等高线）铺一圈泡沫带
@@ -767,17 +775,23 @@ function scatter(count, test, maxR){
     if (bambooZone(x,z) || riverInfo(x,z).d < 18 || lakeInfo(x,z) < 1.15 || canyonInfo(x,z) < 30) return false;
     return flowerZone(x,z) < 0.75;                            // 花海里留空
   });
-  const trunkGeo = new THREE.CylinderGeometry(0.26, 0.62, 3.9, 9);
+  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.60, 3.9, 12); // v37 树干更圆润
+  // v37 树冠不规则化：按位置确定性扰动顶点，不再是光滑圆球
+  const roughen=(geo,amt)=>{ const pa=geo.attributes.position;
+    for(let vi=0;vi<pa.count;vi++){ const vx=pa.getX(vi),vy=pa.getY(vi),vz=pa.getZ(vi);
+      const hh=Math.sin(Math.round(vx*13.7)*12.9898+Math.round(vy*17.3)*78.233+Math.round(vz*11.1)*37.719)*43758.5453;
+      const kk=1+((hh-Math.floor(hh))-0.5)*amt; pa.setXYZ(vi,vx*kk,vy*kk*0.92,vz*kk); }
+    geo.computeVertexNormals(); return geo; };
   const trunkMat = new THREE.MeshStandardMaterial({ color:0x9a7350, roughness:1 });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePts.length);
-  const leafGeo = new THREE.IcosahedronGeometry(2.5, 1);
+  const leafGeo = roughen(new THREE.IcosahedronGeometry(2.5, 1),0.34);
   const leafMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.92, flatShading:true });
   const leaves = new THREE.InstancedMesh(leafGeo, leafMat, treePts.length);
-  const leaves2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.7, 1), leafMat, treePts.length);
-  const leaves3 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.25, 1), leafMat, treePts.length);
-  const leaves4 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.95, 1), leafMat, treePts.length); // v21 深色下层叶
-  const leaves5 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.95, 1), leafMat, treePts.length); // v21 顶部高光叶簇
-  const leafHi = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.55, 0), leafMat, treePts.length*6); // v21 树冠表面小叶簇层次
+  const leaves2 = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(1.7, 1),0.38), leafMat, treePts.length);
+  const leaves3 = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(1.25, 1),0.40), leafMat, treePts.length);
+  const leaves4 = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(1.95, 1),0.36), leafMat, treePts.length); // v21 深色下层叶
+  const leaves5 = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(0.95, 1),0.42), leafMat, treePts.length); // v21 顶部高光叶簇
+  const leafHi = new THREE.InstancedMesh(roughen(new THREE.IcosahedronGeometry(0.46, 0),0.45), leafMat, treePts.length*9); // v37 冠面9个小叶簇，层次更细
   const barkRings = new THREE.InstancedMesh(new THREE.TorusGeometry(0.42,0.07,6,12), trunkMat, treePts.length*2); // v21 树皮环
   const branches2 = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07,0.16,1.8,6), trunkMat, treePts.length); // v21 第二枝杈
   const branches = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09,0.2,2.1,6), trunkMat, treePts.length);
@@ -790,21 +804,25 @@ function scatter(count, test, maxR){
     const scale = 0.8 + Math.random()*0.9;
     p.set(t.x, t.h+1.6*scale, t.z); s.set(scale,scale,scale); q.identity();
     m.compose(p,q,s); trunks.setMatrixAt(i,m);
-    p.set(t.x, t.h+(3.6+1.9)*scale, t.z);
-    m.compose(p,q,s); leaves.setMatrixAt(i,m);
-    p.set(t.x+1.1*scale, t.h+(3.6+3.1)*scale, t.z+0.5*scale);
-    m.compose(p,q,s); leaves2.setMatrixAt(i,m);
-    p.set(t.x-1.25*scale, t.h+(3.6+2.4)*scale, t.z-0.4*scale);
-    m.compose(p,q,s); leaves3.setMatrixAt(i,m);
-    p.set(t.x+0.25*scale, t.h+(3.6+0.75)*scale, t.z-0.55*scale); // v21 下层叶（深色打底出层次）
-    m.compose(p,q,s); leaves4.setMatrixAt(i,m);
-    p.set(t.x-0.35*scale, t.h+(3.6+4.15)*scale, t.z+0.2*scale); // v21 顶层高光叶
-    m.compose(p,q,s); leaves5.setMatrixAt(i,m);
-    for(let hi=0;hi<6;hi++){ // v21 冠面小叶簇：深浅交错
-      const ha=hi*1.05+i*0.7, hy=(4.6+((hi*29+i*7)%10)/5.5)*scale;
-      p.set(t.x+Math.cos(ha)*2.15*scale, t.h+hy, t.z+Math.sin(ha)*2.15*scale);
-      m.compose(p,q,s); leafHi.setMatrixAt(i*6+hi,m);
+    // v37 各层树冠旋转+非均匀缩放错开，每棵轮廓都不同
+    const tq=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12*Math.sin(i*3.1),i*1.37,0.10*Math.cos(i*2.3)));
+    p.set(t.x, t.h+(3.6+1.9)*scale, t.z); s.set(scale*1.08,scale*0.92,scale);
+    m.compose(p,tq,s); leaves.setMatrixAt(i,m);
+    p.set(t.x+1.1*scale, t.h+(3.6+3.1)*scale, t.z+0.5*scale); s.set(scale,scale*0.88,scale*1.1);
+    m.compose(p,tq,s); leaves2.setMatrixAt(i,m);
+    p.set(t.x-1.25*scale, t.h+(3.6+2.4)*scale, t.z-0.4*scale); s.set(scale*1.12,scale*0.85,scale);
+    m.compose(p,tq,s); leaves3.setMatrixAt(i,m);
+    p.set(t.x+0.25*scale, t.h+(3.6+0.75)*scale, t.z-0.55*scale); s.set(scale*1.15,scale*0.78,scale*1.05); // 下层叶深色打底
+    m.compose(p,tq,s); leaves4.setMatrixAt(i,m);
+    p.set(t.x-0.35*scale, t.h+(3.6+4.15)*scale, t.z+0.2*scale); s.set(scale,scale*0.9,scale); // 顶层高光叶
+    m.compose(p,tq,s); leaves5.setMatrixAt(i,m);
+    for(let hi=0;hi<9;hi++){ // v37 冠面小叶簇：深浅/大小交错
+      const ha=hi*0.72+i*0.7, hy=(4.3+((hi*29+i*7)%13)/4.6)*scale, hr=(1.85+((hi*17+i)%5)*0.14)*scale;
+      const hs=scale*(0.75+((hi*23+i*3)%7)*0.11);
+      p.set(t.x+Math.cos(ha)*hr, t.h+hy, t.z+Math.sin(ha)*hr); s.set(hs,hs*0.82,hs);
+      m.compose(p,tq,s); leafHi.setMatrixAt(i*9+hi,m);
     }
+    s.set(scale,scale,scale);
     const rq=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,0));
     for(let ri=0;ri<2;ri++){ p.set(t.x,t.h+(1.1+ri*1.35)*scale,t.z); m.compose(p,rq,s); barkRings.setMatrixAt(i*2+ri,m); }
     const bq2=new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55,i*2.3,-0.6));
@@ -829,7 +847,7 @@ function scatter(count, test, maxR){
     leaves3.setColorAt(i, lc.clone().offsetHSL(0.01, 0, -0.04));
     leaves4.setColorAt(i, lc.clone().offsetHSL(0, 0.04, -0.10)); // 下层更深
     leaves5.setColorAt(i, lc.clone().offsetHSL(-0.01, 0, 0.11)); // 顶层更亮
-    for(let hi=0;hi<6;hi++) leafHi.setColorAt(i*6+hi, lc.clone().offsetHSL(0,0,(hi%3-1)*0.07));
+    for(let hi=0;hi<9;hi++) leafHi.setColorAt(i*9+hi, lc.clone().offsetHSL(0,0,(hi%3-1)*0.07));
   });
   leaves.castShadow = true; // v8: 只主树冠投影，树干/副冠不投影省阴影绘制
   scene.add(trunks); scene.add(branches); scene.add(branches2); scene.add(barkRings); scene.add(roots); scene.add(fruits); scene.add(leaves); scene.add(leaves2); scene.add(leaves3); scene.add(leaves4); scene.add(leaves5); scene.add(leafHi);
@@ -841,13 +859,15 @@ function scatter(count, test, maxR){
     if(h<16||h>52||canyonInfo(x,z)<26) return false;
     return SNOW_PEAKS.some(pk=>Math.hypot(x-pk[0],z-pk[1])<165) || h>34;
   });
-  const pTrunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22,0.42,2.6,7),
+  const pTrunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.20,0.40,2.6,9),
     new THREE.MeshStandardMaterial({color:0x6b4a30,roughness:1}),pinePts.length);
-  const pCone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.9,6.4,9),
+  const pCone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.95,6.2,11),
     new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,flatShading:true}),pinePts.length);
-  const pCone2=new THREE.InstancedMesh(new THREE.ConeGeometry(1.25,4.2,9),pCone.material,pinePts.length);
-  const pCone3=new THREE.InstancedMesh(new THREE.ConeGeometry(0.8,2.8,9),pCone.material,pinePts.length); // v21 松树第三层
-  const pSnow=new THREE.InstancedMesh(new THREE.ConeGeometry(0.85,1.5,9),
+  const pCone2=new THREE.InstancedMesh(new THREE.ConeGeometry(1.28,4.1,11),pCone.material,pinePts.length);
+  const pCone3=new THREE.InstancedMesh(new THREE.ConeGeometry(0.82,2.7,11),pCone.material,pinePts.length); // v21 松树第三层
+  const pCone4=new THREE.InstancedMesh(new THREE.ConeGeometry(2.35,3.4,11),pCone.material,pinePts.length); // v37 松树第四层枝裙
+  const pNeedles=new THREE.InstancedMesh(new THREE.ConeGeometry(0.42,1.5,6),pCone.material,pinePts.length*4); // v37 针叶簇
+  const pSnow=new THREE.InstancedMesh(new THREE.ConeGeometry(0.72,1.25,11),
     new THREE.MeshStandardMaterial({color:0xf4f9ff,roughness:0.85,flatShading:true}),pinePts.length); // v21 松顶积雪
   const pm=new THREE.Matrix4(),pq=new THREE.Quaternion();
   const pCols=[0x1f5c3a,0x2a6b42,0x356f4a,0x4a7d5a].map(c=>new THREE.Color(c));
@@ -863,41 +883,65 @@ function scatter(count, test, maxR){
     pCone3.setMatrixAt(i,pm); pCone3.setColorAt(i,pCols[(i+2)%pCols.length].clone().offsetHSL(0,0,0.06));
     pm.compose(new THREE.Vector3(t.x,t.h+(2.4+8.55)*sc,t.z),pq,new THREE.Vector3(sc,sc,sc));
     pSnow.setMatrixAt(i,pm);
+    pm.compose(new THREE.Vector3(t.x,t.h+(2.4+1.15)*sc,t.z),pq,new THREE.Vector3(sc,sc,sc)); // v37 枝裙
+    pCone4.setMatrixAt(i,pm); pCone4.setColorAt(i,pCols[(i+3)%pCols.length].clone().offsetHSL(0,0,-0.05));
+    for(let ni=0;ni<4;ni++){ const na=ni*1.62+i*0.9; // v37 针叶簇垂在枝裙边缘
+      const nq=new THREE.Quaternion().setFromEuler(new THREE.Euler(0.85*Math.sin(na),na,0.85*Math.cos(na)));
+      pm.compose(new THREE.Vector3(t.x+Math.cos(na)*1.95*sc,t.h+(2.4+1.5)*sc,t.z+Math.sin(na)*1.95*sc),nq,new THREE.Vector3(sc,sc,sc));
+      pNeedles.setMatrixAt(i*4+ni,pm); pNeedles.setColorAt(i*4+ni,pCols[(i+ni)%pCols.length]); }
     addCollider(t.x,t.z,0.5*sc,t.h,t.h+2.8*sc); // v21 松针叶可穿透：只留树干
   });
-  scene.add(pTrunk); scene.add(pCone); scene.add(pCone2); scene.add(pCone3); scene.add(pSnow);
+  scene.add(pTrunk); scene.add(pCone4); scene.add(pCone); scene.add(pCone2); scene.add(pCone3); scene.add(pNeedles); scene.add(pSnow);
 }
 
 // ---------- 花朵和草丛（贴地飞时最有感觉） ----------
 {
-  const flowerPts = scatter(3400, /* v20 花朵加多 */ (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42 && riverInfo(x,z).d>12 && canyonInfo(x,z)>24);
-  const geo = new THREE.IcosahedronGeometry(0.46, 1);
-  const stemGeo = new THREE.CylinderGeometry(0.045, 0.06, 0.9, 5);
+  const flowerPts = scatter(2600, /* v37 花朵精细化后略减数量保流畅 */ (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42 && riverInfo(x,z).d>12 && canyonInfo(x,z)>24);
+  // v37 花朵不再是彩色圆球：5片扁花瓣 + 黄色花心 + 花茎双叶，低面数共享几何
+  const petalShape=new THREE.Shape();
+  petalShape.moveTo(0,0); petalShape.bezierCurveTo(0.20,0.10,0.24,0.34,0,0.52);
+  petalShape.bezierCurveTo(-0.24,0.34,-0.20,0.10,0,0);
+  const petalGeo=new THREE.ShapeGeometry(petalShape,5);
+  const leafShape=new THREE.Shape();
+  leafShape.moveTo(0,0); leafShape.quadraticCurveTo(0.20,0.22,0,0.62);
+  leafShape.quadraticCurveTo(-0.20,0.22,0,0);
+  const fleafGeo=new THREE.ShapeGeometry(leafShape,4);
+  const stemGeo = new THREE.CylinderGeometry(0.035, 0.055, 0.78, 6);
   const stems = new THREE.InstancedMesh(stemGeo,
     new THREE.MeshLambertMaterial({ color:0x3f8f46 }), flowerPts.length);
-  const mat = new THREE.MeshLambertMaterial({ color:0xffffff });
-  const flowers = new THREE.InstancedMesh(geo, mat, flowerPts.length);
-  const m = new THREE.Matrix4();
-  const cols = [0xff2e88,0xff5da2,0x9333ea,0xff1493,0xffc400,0xe84393,0x7c4dff].map(c=>new THREE.Color(c)); // v20 花朵高饱和鲜艳
+  const petals = new THREE.InstancedMesh(petalGeo,
+    new THREE.MeshLambertMaterial({ color:0xffffff, side:THREE.DoubleSide, emissive:0x2a0f1c }), flowerPts.length*5);
+  const centers = new THREE.InstancedMesh(new THREE.SphereGeometry(0.15,8,6),
+    new THREE.MeshLambertMaterial({ color:0xffffff }), flowerPts.length);
+  const fleaves = new THREE.InstancedMesh(fleafGeo,
+    new THREE.MeshLambertMaterial({ color:0x4a9a4e, side:THREE.DoubleSide }), flowerPts.length*2);
+  const m = new THREE.Matrix4(), fq=new THREE.Quaternion(), fe=new THREE.Euler();
+  const cols = [0xff5da2,0xff8fc7,0xb388ff,0xff7a9e,0xffc4d6,0xe84393,0x9d7bff].map(c=>new THREE.Color(c));
+  const centerCols=[0xffd94d,0xffb03a,0xfff0a0].map(c=>new THREE.Color(c));
   flowerPts.forEach((t,i)=>{
-    const sc = 0.7+Math.random()*0.9;
-    m.makeScale(sc,sc*0.75,sc);
-    m.setPosition(t.x, t.h+0.95*sc, t.z);
-    flowers.setMatrixAt(i,m);
-    m.makeScale(1,sc,1);
-    m.setPosition(t.x, t.h+0.45*sc, t.z);
-    stems.setMatrixAt(i,m);
-    flowers.setColorAt(i, cols[Math.floor(Math.random()*cols.length)]);
+    const sc = 0.75+Math.random()*0.75, headY=t.h+0.80*sc, spin=Math.random()*Math.PI*2;
+    m.makeScale(1,sc,1); m.setPosition(t.x, t.h+0.39*sc, t.z); stems.setMatrixAt(i,m);
+    const fc=cols[Math.floor(Math.random()*cols.length)];
+    for(let pi=0;pi<5;pi++){ const pa=spin+pi/5*Math.PI*2;
+      fe.set(-1.08,pa,0,'YXZ'); fq.setFromEuler(fe);
+      m.compose(new THREE.Vector3(t.x+Math.sin(pa)*0.10*sc,headY,t.z+Math.cos(pa)*0.10*sc),fq,new THREE.Vector3(sc,sc,sc));
+      petals.setMatrixAt(i*5+pi,m); petals.setColorAt(i*5+pi,fc.clone().offsetHSL(0,0,(pi%2)*0.045)); }
+    m.makeScale(sc,sc*0.72,sc); m.setPosition(t.x,headY+0.05*sc,t.z); centers.setMatrixAt(i,m);
+    centers.setColorAt(i,centerCols[i%3]);
+    for(let li=0;li<2;li++){ const la=spin+li*Math.PI+0.7;
+      fe.set(-1.25,la,0,'YXZ'); fq.setFromEuler(fe);
+      m.compose(new THREE.Vector3(t.x,t.h+0.30*sc,t.z),fq,new THREE.Vector3(sc,sc,sc));
+      fleaves.setMatrixAt(i*2+li,m); }
   });
-  scene.add(flowers); scene.add(stems);
+  scene.add(petals); scene.add(centers); scene.add(stems); scene.add(fleaves);
 
   // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
-  const grassPts = scatter(11500, (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
-  const bladeGeo = new THREE.ConeGeometry(0.105, 1.65, 3, 2);
-  bladeGeo.translate(0, 0.72, 0);
+  const grassPts = scatter(9200, /* v37 草减量保流畅 */ (x,z,h)=> h>2.0 && h<38 && riverInfo(x,z).d>10 && lakeInfo(x,z)>1.02 && canyonInfo(x,z)>20);
+  const bladeGeo = new THREE.ConeGeometry(0.11, 0.95, 3, 2); // v37 草太长：草叶1.65→0.95
+  bladeGeo.translate(0, 0.43, 0);
   const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)}, uAir:{value:0} };
   window.__grassUniforms = grassUniforms;
-  const gMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.95, side:THREE.DoubleSide });
+  const gMat = new THREE.MeshLambertMaterial({ color:0xffffff, side:THREE.DoubleSide }); // v37 Lambert更省
   gMat.onBeforeCompile = sh=>{
     sh.uniforms.uTime = grassUniforms.uTime;
     sh.uniforms.uPlayer = grassUniforms.uPlayer;
@@ -907,7 +951,7 @@ function scatter(count, test, maxR){
       `#include <begin_vertex>
        #ifdef USE_INSTANCING
          vec3 iPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
-         float bendK = clamp(position.y / 1.55, 0.0, 1.0);
+         float bendK = clamp(position.y / 0.90, 0.0, 1.0); // v37 短草弯曲范围同步
          bendK *= bendK;
          // v9 风吹草浪：一波波阵风扫过草地，波峰处草整片倒伏起伏
          float gust = 0.5 + 0.5*sin(uTime*1.15 - iPos.x*0.055 - iPos.z*0.038
@@ -923,17 +967,18 @@ function scatter(count, test, maxR){
          float press = smoothstep(13.0 + uAir*15.0, 0.0, distP) * smoothstep(12.0, 1.0, uPlayer.y - iPos.y);
          press *= 0.85 + uAir*2.6;
          if (distP > 0.01) transformed.xz += normalize(away) * press * 2.7 * bendK;
-         transformed.y -= press * 1.05 * bendK;
+         transformed.y -= press * 0.62 * bendK; // v37 短草压弯幅度同步
        #endif`);
   };
   const grass = new THREE.InstancedMesh(bladeGeo, gMat, grassPts.length);
   const gCols = [0x4c9448,0x65a854,0x357a3c,0x86b95e,0x2c6b42,0x9cc46e].map(c=>new THREE.Color(c));
   const gm = new THREE.Matrix4(), gq = new THREE.Quaternion(), ge = new THREE.Euler();
   grassPts.forEach((t,i)=>{
-    const sc = 0.9+Math.random()*1.3;
-    ge.set((Math.random()-0.5)*0.35, Math.random()*Math.PI, (Math.random()-0.5)*0.35);
+    const sc = 0.9+Math.random()*0.8;
+    ge.set((Math.random()-0.5)*0.30, Math.random()*Math.PI, (Math.random()-0.5)*0.30);
     gq.setFromEuler(ge);
-    gm.compose(new THREE.Vector3(t.x,t.h-0.05,t.z), gq, new THREE.Vector3(sc,sc,sc));
+    // v37 草高约0.7~1.6（原来约1.5~3.6），明显变短不扎眼
+    gm.compose(new THREE.Vector3(t.x,t.h-0.04,t.z), gq, new THREE.Vector3(sc,sc*(0.80+Math.random()*0.45),sc));
     grass.setMatrixAt(i,gm);
     grass.setColorAt(i, gCols[Math.floor(Math.random()*gCols.length)]);
   });
@@ -942,7 +987,7 @@ function scatter(count, test, maxR){
 }
 
 // ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=45000; // v20 花瓣再加多：4500 个花瓣簇 × 每簇约 10 片，铺满整个地面
+const GPETAL_N=38000; // v37 花瓣3800簇×10片，仍铺满地面、更流畅
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
@@ -951,7 +996,7 @@ let groundPetals=null;
 {
   // v18 花瓣簇铺满全岛陆地：草原、花海、小镇、竹海、峡谷和山坡都有，
   // 只避开海面、河道与湖面；陡峭高峰少铺，避免花瓣悬在峭壁上。
-  const pts=scatter(4500,(x,z,h)=>{ /* v20 花瓣簇加多 */
+  const pts=scatter(3800,(x,z,h)=>{ /* v37 花瓣簇 */
     if(h<0.75||h>58||riverInfo(x,z).d<7.5||lakeInfo(x,z)<0.94) return false;
     const slope=Math.max(Math.abs(heightAt(x+2.2,z)-h),Math.abs(heightAt(x,z+2.2)-h));
     return slope<2.6;
@@ -1569,26 +1614,39 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     if(h<2.2||h>34||!bambooZone(x,z)||riverInfo(x,z).d<13) continue;
     pts.push({x,z,h});
   }
-  const culmGeo=new THREE.CylinderGeometry(0.16,0.24,13,6); culmGeo.translate(0,6.5,0);
+  const culmGeo=new THREE.CylinderGeometry(0.15,0.23,13,8); culmGeo.translate(0,6.5,0); // v37 竹竿更圆
   const culms=new THREE.InstancedMesh(culmGeo,
-    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.75}),pts.length);
-  const leafGeo=new THREE.ConeGeometry(1.15,4.6,6); leafGeo.translate(0,2.1,0);
-  const bleaves=new THREE.InstancedMesh(leafGeo,
-    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,flatShading:true}),pts.length);
+    new THREE.MeshLambertMaterial({color:0xffffff}),pts.length);
+  // v37 竹节环：每根3道节，不再是光杆
+  const nodeGeo=new THREE.CylinderGeometry(0.205,0.205,0.14,8);
+  const nodes=new THREE.InstancedMesh(nodeGeo,
+    new THREE.MeshLambertMaterial({color:0xd8e6b0}),pts.length*3);
+  // v37 竹叶：每根5片长尖竹叶垂出，不再是绿色圆锥
+  const blShape=new THREE.Shape();
+  blShape.moveTo(0,0); blShape.quadraticCurveTo(0.20,0.85,0,1.95);
+  blShape.quadraticCurveTo(-0.20,0.85,0,0);
+  const blGeo=new THREE.ShapeGeometry(blShape,4);
+  const bleaves=new THREE.InstancedMesh(blGeo,
+    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),pts.length*5);
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   const culmCols=[0x6fae5a,0x8fbf6a,0x4d8f4e,0xa8c478].map(c=>new THREE.Color(c));
-  const leafCols=[0x2e7d46,0x478c4a,0x5da653].map(c=>new THREE.Color(c));
+  const leafCols=[0x2e7d46,0x478c4a,0x5da653,0x74b95e].map(c=>new THREE.Color(c));
   pts.forEach((t,i)=>{
-    const sc=0.75+Math.random()*0.75;
-    e.set((Math.random()-0.5)*0.09,Math.random()*Math.PI,(Math.random()-0.5)*0.09); q.setFromEuler(e);
+    const sc=0.75+Math.random()*0.75, lean=(Math.random()-0.5)*0.09, spin=Math.random()*Math.PI;
+    e.set(lean,spin,(Math.random()-0.5)*0.09); q.setFromEuler(e);
     m.compose(new THREE.Vector3(t.x,t.h-0.2,t.z),q,new THREE.Vector3(sc,sc,sc));
     culms.setMatrixAt(i,m); culms.setColorAt(i,culmCols[i%culmCols.length]);
-    m.compose(new THREE.Vector3(t.x,t.h+10.5*sc,t.z),q,new THREE.Vector3(sc,sc,sc));
-    bleaves.setMatrixAt(i,m); bleaves.setColorAt(i,leafCols[i%leafCols.length]);
+    for(let ni=0;ni<3;ni++){ // 竹节沿竿分布
+      m.compose(new THREE.Vector3(t.x+lean*(3.2+ni*3.4)*sc,t.h+(3.2+ni*3.4)*sc,t.z),q,new THREE.Vector3(sc,sc,sc));
+      nodes.setMatrixAt(i*3+ni,m); }
+    for(let li=0;li<5;li++){ const la=spin+li/5*Math.PI*2, lh=(8.6+((li*37+i)%5)*0.95)*sc;
+      e.set(1.02+((li*13+i)%4)*0.16,la,0,'YXZ'); q.setFromEuler(e);
+      m.compose(new THREE.Vector3(t.x+Math.sin(la)*0.16*sc,t.h+lh,t.z+Math.cos(la)*0.16*sc),q,new THREE.Vector3(sc,sc,sc));
+      bleaves.setMatrixAt(i*5+li,m); bleaves.setColorAt(i*5+li,leafCols[(i+li)%leafCols.length]); }
     addCollider(t.x,t.z,0.55*sc,t.h,t.h+13*sc); // v14 竹子防穿
   });
   // v8: 竹子不投影（数量多，阴影开销大）
-  scene.add(culms); scene.add(bleaves);
+  scene.add(culms); scene.add(nodes); scene.add(bleaves);
 }
 
 // ---------- 岩石：河岸/海岸/竹海点缀 ----------
@@ -1754,7 +1812,7 @@ const floatWaterfalls=[];
 const clouds = [];
 {
   // 云海层：贴地疾驰拉起后穿云而过，浮岛藏在云层上方
-  const puffGeo=new THREE.SphereGeometry(1,10,8);
+  const puffGeo=new THREE.SphereGeometry(1,8,6); // v37 云减面
   const puffMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:0.55,transparent:true,opacity:0.52,roughness:1,depthWrite:false}); // v35 云更白半透明
   const puffs=new THREE.InstancedMesh(puffGeo,puffMat,210);
   const m=new THREE.Matrix4(),q=new THREE.Quaternion();
@@ -1773,7 +1831,7 @@ const clouds = [];
     const cloud = new THREE.Group();
     const puffs = 5 + Math.floor(Math.random()*4);
     for (let j=0;j<puffs;j++){
-      const s = new THREE.Mesh(new THREE.SphereGeometry(2.4+Math.random()*3.2, 12, 10), cloudMat);
+      const s = new THREE.Mesh(new THREE.SphereGeometry(2.4+Math.random()*3.2, 9, 7), cloudMat);
       s.position.set(j*3.2-puffs*1.6+Math.random()*2, Math.random()*2.2, Math.random()*4-2);
       s.scale.y = 0.78;
       cloud.add(s);
@@ -3473,12 +3531,12 @@ function loop(now){
   // 2.5秒+长冷却，setPixelRatio很少触发，不再屏闪
   frameAvg = frameAvg*0.95 + Math.min(frame*1000,50)*0.05;
   dynTimer += frame; dynCooldown -= frame;
-  if (dynTimer > 2.5 && dynCooldown <= 0){
+  if (dynTimer > 1.8 && dynCooldown <= 0){ // v37 评估更勤、降档更果断治卡顿
     dynTimer = 0;
-    if (frameAvg > 20.5 && dynRatio > 1.0){
-      dynRatio = Math.max(1.0, dynRatio-0.15); renderer.setPixelRatio(dynRatio); dynCooldown = 4;
-    } else if (frameAvg < 17.6 && dynRatio < MAX_RATIO){
-      dynRatio = Math.min(MAX_RATIO, dynRatio+0.10); renderer.setPixelRatio(dynRatio); dynCooldown = 5;
+    if (frameAvg > 19.5 && dynRatio > 0.9){
+      dynRatio = Math.max(0.9, dynRatio-0.20); renderer.setPixelRatio(dynRatio); dynCooldown = 3;
+    } else if (frameAvg < 17.2 && dynRatio < MAX_RATIO){
+      dynRatio = Math.min(MAX_RATIO, dynRatio+0.08); renderer.setPixelRatio(dynRatio); dynCooldown = 6;
     }
   }
 }

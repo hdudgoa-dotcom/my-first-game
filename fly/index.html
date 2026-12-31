@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v6</title>
+<title>花海飞行 v7</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -95,7 +95,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v6</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v7</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -111,7 +111,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v6 · 横屏疾驰版 · 花海 / 草原 / 竹海 / 浮空岛</div>
+  <div class="ver">v7 · 横屏疾驰版 · 升降俯仰跟随 · 花海 / 草原 / 竹海 / 浮空岛</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、翡翠草原、竹海与镜湖河谷<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -124,7 +124,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v6 =================
+/* ================= 花海飞行 v7 =================
+   v7：向上飞身体上仰、向下飞身体下俯，俯仰平滑跟随升降。
    v6：加速/贴地疾驰大幅提速、气流吹开草与花瓣、建模精细、摇杆上移更灵敏、任务箭头与移动同向。
    v5：分区地图（粉紫花海/翡翠草原/竹海/镜湖河谷/云端浮岛）、河流湖泊、浮空岛云层；
        水体着色器（透明渐变/波浪/太阳反光/岸边泡沫）、写实光影材质。保留 v4 横屏与淡尾流。
@@ -1336,6 +1337,7 @@ let heading = Math.PI * 0.85;                 // 朝向（弧度）
 let speed = 0;                                // 当前速度（单位/秒）
 let climbVel = 0;                             // 上升速度
 let bank = 0;                                 // 倾斜角
+let pitch = 0;                                // 俯仰角：正=上仰（爬升），负=下俯（下降）
 let elapsed = 0;
 let gotCount = 0;
 let smoothTurn = 0, smoothClimb = 0, trailAcc = 0;
@@ -1558,9 +1560,17 @@ function step(dt){
     }
   }
   rider.position.y += Math.sin(elapsed*2.6)*0.16;          // 轻轻浮动
-  rider.rotation.set(0,0,0);
+  // 俯仰跟随升降（v7）：模型前方是 -Z，rotation.x 为正时鼻尖/身体上仰。
+  // 向上飞（smoothClimb/climbVel 为正）→ 身体上仰；向下飞 → 身体下俯。
+  // 输入和实际升降速度一起算：贴地按住下降身体也下俯，拖动升降也跟随；
+  // pitch 用指数平滑过渡，松手后慢慢回平，不会猛地跳变。
+  const targetPitch = playing
+    ? THREE.MathUtils.clamp(smoothClimb*0.55 + climbVel*0.016, -0.62, 0.55)
+    : 0;
+  pitch += (targetPitch - pitch) * Math.min(1, dt*7);
+  rider.rotation.order = "YXZ";   // 先转向，再俯仰，再压弯，三个姿态互不串轴
   rider.rotation.y = heading + Math.PI;
-  rider.rotation.x = THREE.MathUtils.clamp(-climbVel*0.022, -0.4, 0.45);
+  rider.rotation.x = pitch;
   rider.rotation.z = bank;
   if (scarf){
     scarf.rotation.x = Math.sin(elapsed*9)*0.28 - speed*0.012;

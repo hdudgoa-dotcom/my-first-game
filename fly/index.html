@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v22</title>
+<title>花海飞行 v23</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v22</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v23</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -117,7 +117,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v22 · 加速最高200km/h · 上升继承速度 · 下降停滞转换 · 花瓣柔和</div>
+  <div class="ver">v23 · 噪音降低 · 镜头距离稳定 · 贴水贴草声修回 · 升降更快 · 更流畅</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v22 =================
+/* ================= 花海飞行 v23 =================
+   v23：飞行噪音大幅降低（风声上限约0.28→0.07，不再盖住贴水/贴草声）；
+        镜头距离随速度变化幅度收小（巡航约17.4→满速约14.5，原20→9.5），
+        FOV扩张收小、相机跟随加快，速度快镜头不再跑远；
+        贴水流水声/贴绿草地沙沙声修回（触发放宽：海/河/湖都算贴水，
+        绿草地判定不再被多重系数压没，音量提高听得见）；
+        单独上升/下降更快（上升起步62%上限、下降停滞后起步7冲到27）；
+        治卡顿（花瓣空间网格只查附近、声音区域判定节流、像素比/阴影再降档）。
    v22：加速最高200千米/时（总速度硬上限，贴地/俯冲也不超）；
         上升继承当前飞行速度并由慢到快（飞得越快爬升上限越高，按住逐渐加快）；
         下降先在空中短暂停滞转换（约0.45秒速度归零），再由慢到最快冲刺；
@@ -179,7 +186,7 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); // v21 上限再收一档治卡顿掉帧
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.15)); // v23 上限再收一档治卡顿
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // v8: 软阴影太贵，换普通阴影保帧率
@@ -200,7 +207,7 @@ camera.position.set(0, 30, 60);
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
-sun.shadow.mapSize.set(768, 768); // v21 阴影降档保帧率
+sun.shadow.mapSize.set(640, 640); // v23 阴影再降档保帧率
 sun.shadow.camera.left = -95; sun.shadow.camera.right = 95;
 sun.shadow.camera.top = 95;  sun.shadow.camera.bottom = -95;
 sun.shadow.camera.far = 800;
@@ -463,7 +470,7 @@ const ISLAND_R = 565; // v10 扩大地图
     dg.fillRect(Math.random()*256,Math.random()*256,3,2); }
   const detailTex=new THREE.CanvasTexture(detailC);
   detailTex.wrapS=detailTex.wrapT=THREE.RepeatWrapping; detailTex.repeat.set(118,118);
-  detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=8;
+  detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=4;
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors:true, map:detailTex,
     bumpMap:detailTex, bumpScale:0.35, roughness:0.96, metalness:0 }));
   ground.receiveShadow = true;
@@ -910,6 +917,13 @@ let groundPetals=null;
   groundPetals.instanceMatrix.needsUpdate=true;
   scene.add(groundPetals);
 }
+// v23 花瓣空间网格：吹起时只查玩家附近格子，不再每0.05秒扫4.5万片（卡顿主因之一）
+const GPETAL_GRID=new Map(), GPETAL_CELL=42;
+for(let i=0;i<GPETAL_N;i++){
+  const k=Math.floor(gPetalBase[i*3]/GPETAL_CELL)+","+Math.floor(gPetalBase[i*3+2]/GPETAL_CELL);
+  if(!GPETAL_GRID.has(k)) GPETAL_GRID.set(k,[]);
+  GPETAL_GRID.get(k).push(i);
+}
 const _gpM=new THREE.Matrix4(),_gpQ=new THREE.Quaternion(),_gpE=new THREE.Euler(),_gpV=new THREE.Vector3(),_gpS=new THREE.Vector3();
 // v19 花瓣防卡：只遍历被吹起的活动花瓣（不再每帧扫3万片），
 // 矩阵只上传变化的那一段（不再整表1.9MB每帧上传），这是顿闪卡顿的主因之一。
@@ -924,7 +938,12 @@ function updateGroundPetals(dt){
   if(canBlow&&gPetalScanT<=0){
     gPetalScanT=0.05; // 吹起扫描节流到每秒20次，肉眼无差、省一大半CPU
     let activated=0;
-    for(let i=0;i<GPETAL_N&&activated<340;i++){ // v20 花瓣密了，每次可吹起略多
+    const pcx=Math.floor(pos.x/GPETAL_CELL), pcz=Math.floor(pos.z/GPETAL_CELL);
+    const nearIdx=[];
+    for(let gx=pcx-1;gx<=pcx+1;gx++) for(let gz=pcz-1;gz<=pcz+1;gz++){
+      const cell=GPETAL_GRID.get(gx+","+gz); if(cell) for(const ii of cell) nearIdx.push(ii);
+    }
+    for(const i of nearIdx){ if(activated>=340) break; // v23 只查附近格子
       if(gPetalState[i]!==0) continue;
       const ix=i*3;
       const dx=gPetalPos[ix]-pos.x, dz=gPetalPos[ix+2]-pos.z;
@@ -983,7 +1002,7 @@ function canvasTexture(draw, rx, ry){
   draw(c.getContext('2d'));
   const t=new THREE.CanvasTexture(c);
   t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rx||2,ry||2);
-  t.encoding=THREE.sRGBEncoding; t.anisotropy=8;
+  t.encoding=THREE.sRGBEncoding; t.anisotropy=4;
   return t;
 }
 const wallTex = canvasTexture(g=>{
@@ -2080,6 +2099,7 @@ const treasures = [];
 // ---------- 音效（WebAudio 合成，不用下载文件） ----------
 let audioCtx = null, soundOn = true, windGain = null, windFilter = null, splashGain = null, grassGain = null, splashFilter = null, splashFilter2 = null, splashLowGain = null, splashHissGain = null;
 let waterLevel = 0, grassLevel = 0; // v16 声音平滑电平（渐入渐出，不突兀）
+let audioZoneT = 0, waterProxK = 0, grassZoneK = 0; // v23 声音区域判定缓存（节流+触发放宽）
 function initAudio(){
   if (audioCtx) return;
   try {
@@ -2226,7 +2246,7 @@ const speedEl = document.getElementById("speedNum");
 const hintEl = document.getElementById("hintHud");
 const toastEl = document.getElementById("toast");
 const regionEl = document.getElementById("regionHud");
-let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDistSmooth=20; // v19 HUD节流+相机距离平滑量
+let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDistSmooth=17.5; // v19 HUD节流+相机距离平滑量
 let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
 let toastTimer = 0;
 function toast(msg, ms){
@@ -2311,9 +2331,9 @@ function step(dt){
     if (rawClimb > 0.08){ upHoldT += dt; downHoldT = 0; }
     else if (rawClimb < -0.08){ downHoldT += dt; upHoldT = 0; }
     else { upHoldT = 0; downHoldT = 0; }
-    const DOWN_STALL = 0.45; // v22 下降停滞转换时长（秒）
-    const climbRampRate = rawClimb > 0.08 ? 2.4
-      : (rawClimb < -0.08 ? (downHoldT < DOWN_STALL ? 0.55 : 2.1) : 4.8);
+    const DOWN_STALL = 0.32; // v23 下降停滞转换缩短（仍先停一下，但不拖沓）
+    const climbRampRate = rawClimb > 0.08 ? 3.6
+      : (rawClimb < -0.08 ? (downHoldT < DOWN_STALL ? 0.8 : 3.2) : 5.5); // v23 单独升降身体跟随更快
     smoothClimb += (climb - smoothClimb) * Math.min(1, dt*climbRampRate);
     turn = smoothTurn; climb = smoothClimb;
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
@@ -2341,20 +2361,20 @@ function step(dt){
     let targetClimb = 0;
     if (rawClimb > 0.08){
       const speedK = Math.min(1, speed / MAX_SPEED);       // 继承当前速度
-      const climbCap = 6 + 14 * speedK;                    // 巡航约10.5 / 满速20
-      const uk = Math.min(1, upHoldT / 1.8), uease = uk*uk*(3-2*uk);
-      targetClimb = rawClimb * climbCap * (0.35 + 0.65 * uease); // 由慢到快
+      const climbCap = 11 + 11 * speedK;                   // v23 巡航约14.6 / 满速22，单独上升不再慢
+      const uk = Math.min(1, upHoldT / 1.05), uease = uk*uk*(3-2*uk);
+      targetClimb = rawClimb * climbCap * (0.62 + 0.38 * uease); // 继承速度、由慢到快但起步就有劲
     } else if (rawClimb < -0.08){
       if (downHoldT < DOWN_STALL){
         targetClimb = 0; // 停滞转换：先停住，再开始下降
       } else {
-        const dk = Math.min(1, (downHoldT - DOWN_STALL) / 2.0), dease = dk*dk*(3-2*dk);
-        targetClimb = rawClimb * (2 + 25 * dease); // 由慢到最快约27
+        const dk = Math.min(1, (downHoldT - DOWN_STALL) / 1.35), dease = dk*dk*(3-2*dk);
+        targetClimb = rawClimb * (7 + 20 * dease); // v23 停滞后起步7、由慢到最快约27
       }
     }
     const climbVelRate = rawClimb < -0.08
-      ? (downHoldT < DOWN_STALL ? 6.5 : 3.2)  // 停滞时快速归零；冲刺时渐进加速
-      : (rawClimb > 0.08 ? 2.8 : 5.0);       // 上升渐进跟随；松手回落中等
+      ? (downHoldT < DOWN_STALL ? 7.0 : 4.0)  // 停滞时快速归零；冲刺时渐进加速
+      : (rawClimb > 0.08 ? 4.2 : 5.5);       // v23 上升跟随更快；松手回落中等
     climbVel += (targetClimb - climbVel) * Math.min(1, dt*climbVelRate);
 
     pos.x += Math.sin(heading) * speed * dt;
@@ -2539,21 +2559,43 @@ function step(dt){
     speedEl.style.transform = "scale(" + (1 + boostLevel*0.38).toFixed(3) + ")"; // v17 加速时速度数字放大
     } // v19 HUD节流结束
     if (windGain && soundOn){
-      // v17 风声：加速时明显更响（上限约0.34）、音调更高，像风呼啸过耳
-      const windT = 0.015 + speed*0.0028 + boostLevel*0.11;
-      windGain.gain.value += (windT - windGain.gain.value) * Math.min(1, dt*7);
-      if (windFilter) windFilter.frequency.value = 520 + speed*7 + boostLevel*520;
+      // v23 风声噪音大幅降低：上限约0.28→0.07，巡航几乎只是轻风，
+      // 不再盖住贴水流水声和贴草沙沙声；音调也压低不刺耳
+      const windT = Math.min(0.07, 0.003 + speed*0.00075 + boostLevel*0.028);
+      windGain.gain.value += (windT - windGain.gain.value) * Math.min(1, dt*5);
+      if (windFilter) windFilter.frequency.value = 380 + speed*3 + boostLevel*180;
     }
-    // v16 贴水流水声 / 贴地沙沙声：都循序渐进，渐入渐出不突兀
+    // v23 贴水流水声 / 贴绿草地沙沙声修回：触发放宽、音量听得见，
+    // 区域判定节流到每0.12秒（heightAt/riverInfo等每帧算也是卡顿来源）
     if (audioCtx){
-      const gh = heightAt(pos.x,pos.z);
-      // —— 流水声：连续流动感，音量随贴水程度和速度平滑增减，
-      //    滤波频率缓慢扫动模拟水流咕嘟流动，没有浪花拍打的节奏点
+      audioZoneT -= dt;
+      if (audioZoneT <= 0){
+        audioZoneT = 0.12;
+        const gh = heightAt(pos.x,pos.z);
+        const clamp01 = v=>Math.max(0,Math.min(1,v));
+        // 贴水：海面 / 河流 / 湖面低空都算（原来只认海面沟壑，贴河贴湖没声）
+        let waterAlt = 1e9;
+        if (gh < 0.6) waterAlt = pos.y;                       // 海面高度0
+        const riA = riverInfo(pos.x,pos.z);
+        if (riA.d < 15) waterAlt = Math.min(waterAlt, pos.y - riA.level);
+        if (lakeInfo(pos.x,pos.z) < 1.12) waterAlt = Math.min(waterAlt, pos.y - EAST_LAKE.level);
+        waterProxK = waterAlt < 11 ? clamp01((11-waterAlt)/7.5) : 0;
+        // 贴草：只在绿色草地区域（花海/竹海/峡谷/雪山/水面不响），
+        // 判定放宽：原来城镇/河流/坡度多重系数连乘把声音压没了
+        const fz = flowerZone(pos.x,pos.z);
+        const greenOK = gh>1.8 && gh<38 && fz<0.55 && !bambooZone(pos.x,pos.z)
+          && canyonInfo(pos.x,pos.z)>30 && riA.d>10 && lakeInfo(pos.x,pos.z)>1.05
+          && !SNOW_PEAKS.some(pk=>Math.hypot(pos.x-pk[0],pos.z-pk[1])<80);
+        const heightK = clamp01((9.5-(pos.y-gh))/6.0);       // 离地越近越强
+        const flowerK = clamp01((0.75-fz)/0.5);              // 越深入花海越弱
+        grassZoneK = (greenOK && waterProxK<0.05) ? heightK*Math.max(0.35,flowerK) : 0;
+      }
       const flowMod = 0.84 + 0.10*Math.sin(elapsed*1.7) + 0.06*Math.sin(elapsed*2.9+1.4)
                     + 0.04*Math.sin(elapsed*5.3+0.7);
-      const waterT = (soundOn&&wakeK>0.03)
-        ? Math.min(0.34, wakeK*(0.06+speed*0.0048))*flowMod : 0;
-      const wTau = waterT>waterLevel ? 0.8 : 1.4; // 渐入0.8秒 / 渐出1.4秒
+      const waterK = Math.max(wakeK, waterProxK);
+      const waterT = (soundOn&&waterK>0.03)
+        ? Math.min(0.26, waterK*(0.05+speed*0.0032))*flowMod : 0;
+      const wTau = waterT>waterLevel ? 0.55 : 1.1; // 渐入渐出，不突兀但跟得上
       waterLevel += (waterT-waterLevel)*(1-Math.exp(-dt/wTau));
       if (splashGain) splashGain.gain.value = waterLevel;
       if (splashLowGain) splashLowGain.value = waterLevel*0.75;
@@ -2562,21 +2604,10 @@ function step(dt){
         680 + speed*5 + 190*Math.sin(elapsed*1.3) + 90*Math.sin(elapsed*2.7+1.0);
       if (splashFilter2) splashFilter2.frequency.value =
         1180 + speed*7 + 260*Math.sin(elapsed*1.9+2.2) + 110*Math.sin(elapsed*3.7);
-      // —— 沙沙声：只在绿色草地区域贴地响，且循序渐进——
-      //    高度越低、速度越快、越深入绿草地，声音一点点变大；离开一点点变小
-      const slopeHere = Math.abs(heightAt(pos.x+3,pos.z)-gh) + Math.abs(heightAt(pos.x,pos.z+3)-gh);
-      const clamp01 = v=>Math.max(0,Math.min(1,v));
-      const heightK = clamp01((7.5-(pos.y-gh))/5.0);          // 离地越近越强，连续变化
-      const flowerK = clamp01((0.58-flowerZone(pos.x,pos.z))/0.38); // 粉紫花海渐弱到无
-      const slopeK  = clamp01((3.4-slopeHere)/1.8);
-      const zoneOK = wakeK<=0.05 && gh>2.4 && gh<30 && !bambooZone(pos.x,pos.z)
-        && canyonInfo(pos.x,pos.z)>46 && Math.hypot(pos.x-TOWN.x,pos.z-TOWN.z)>72
-        && riverInfo(pos.x,pos.z).d>24 && lakeInfo(pos.x,pos.z)>1.25
-        && !SNOW_PEAKS.some(pk=>Math.hypot(pos.x-pk[0],pos.z-pk[1])<110);
       const flutter = 0.86+0.09*Math.sin(elapsed*17)+0.05*Math.sin(elapsed*29.3);
-      const grassT = (soundOn&&zoneOK)
-        ? Math.min(0.24, skim*(0.015+speed*0.0038))*heightK*flowerK*slopeK*flutter : 0;
-      const gTau = grassT>grassLevel ? 1.1 : 1.6; // 渐入1.1秒 / 渐出1.6秒，循序渐进
+      const grassT = soundOn
+        ? Math.min(0.22, (0.30+skim*0.70)*(0.032+speed*0.0035))*grassZoneK*flutter : 0;
+      const gTau = grassT>grassLevel ? 0.8 : 1.3; // 循序渐进，但不再慢到听不见
       grassLevel += (grassT-grassLevel)*(1-Math.exp(-dt/gTau));
       if (grassGain) grassGain.gain.value = grassLevel;
     }
@@ -2657,11 +2688,12 @@ function step(dt){
   }
 
   // 相机跟随（平滑，不晕）
-  // v19 速度越快摄像机越近；v22 最高200km/h（约55.6）时约10，人物贴脸。
+  // v23 镜头切换距离不要那么大：巡航约17.4→满速约14.5（原20→9.5），
+  // 仍保留越快略近，但幅度收小；跟随加快，高速时相机不滞后跑远。
   const camDistTarget = playing
-    ? THREE.MathUtils.clamp(20 - Math.max(0,speed-16)*0.22 - boostLevel*1.2, 9.5, 20)
-    : 24;
-  camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*2.6);
+    ? THREE.MathUtils.clamp(17.5 - Math.max(0,speed-16)*0.07 - boostLevel*0.5, 14.5, 17.5)
+    : 20;
+  camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*3.2);
   const camDist = camDistSmooth;
   const behind = new THREE.Vector3(
     pos.x - Math.sin(heading)*camDist,
@@ -2670,13 +2702,13 @@ function step(dt){
   );
   const camGround = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
   if (behind.y < camGround) behind.y = camGround;
-  camPos.lerp(behind, Math.min(1, dt*4.2));
+  camPos.lerp(behind, Math.min(1, dt*(6+speed*0.12))); // v23 高速跟随更快，镜头不被甩远
   // v14 相机防穿模：不钻地、不进房子树里
   camPos.y = Math.max(camPos.y, Math.max(heightAt(camPos.x,camPos.z),0)+1.7);
   resolveCollisions(camPos,0.8,false);
   camera.position.copy(camPos);
-  // v17 FOV：加速时视野大幅扩张（最高约96），按下就开始胀、不用等速度爬满
-  const targetFov = playing ? Math.min(96, 62 + Math.min(24, Math.max(0,speed-21)*0.55) + skim*4 + boostLevel*10) : 62;
+  // v23 FOV扩张收小（最高约78，原96）：FOV太大人物显得变小跑远
+  const targetFov = playing ? Math.min(78, 62 + Math.min(10, Math.max(0,speed-21)*0.28) + skim*2 + boostLevel*4) : 62;
   if (Math.abs(camera.fov-targetFov) > 0.18){ // v19 阈值加大，少重算投影矩阵防微抖
     camera.fov += (targetFov-camera.fov)*Math.min(1,dt*(boostLevel>0.05?7:5));
     camera.updateProjectionMatrix();
@@ -2685,7 +2717,7 @@ function step(dt){
   const snapX=Math.round(pos.x/2)*2, snapZ=Math.round(pos.z/2)*2;
   sun.position.set(snapX+170, pos.y+230, snapZ+95);
   sun.target.position.set(snapX, pos.y, snapZ);
-  const lookAhead = THREE.MathUtils.clamp(16 - Math.max(0,speed-16)*0.09, 7, 16); // v19 越快看得越近，人物保持画面中心
+  const lookAhead = THREE.MathUtils.clamp(13 - Math.max(0,speed-16)*0.04, 10, 13); // v23 注视点变化幅度也收小
   camera.lookAt(pos.x + Math.sin(heading)*lookAhead, pos.y + 1.6 + pitch*7, pos.z + Math.cos(heading)*lookAhead);
 
   // v8 LOD：每0.5秒查一次，远房子整组隐藏、中距离藏小细节，绘制次数大减
@@ -2810,7 +2842,7 @@ function step(dt){
 
 // 主循环：固定 60 次/秒逻辑更新，渲染跟屏幕走
 let last = performance.now(), acc = 0;
-let dynRatio = Math.min(devicePixelRatio, 1.25), frameAvg = 16, dynTimer = 0, dynCooldown = 0;
+let dynRatio = Math.min(devicePixelRatio, 1.15), frameAvg = 16, dynTimer = 0, dynCooldown = 0;
 const STEP = 1/60;
 function loop(now){
   requestAnimationFrame(loop);
@@ -2826,11 +2858,11 @@ function loop(now){
   // 不再0.8秒一升一降反复重建画布（那是画面顿闪的主因之一）
   frameAvg = frameAvg*0.97 + Math.min(frame*1000,50)*0.03;
   dynTimer += frame; dynCooldown -= frame;
-  if (dynTimer > 2.5 && dynCooldown <= 0){
+  if (dynTimer > 1.6 && dynCooldown <= 0){
     dynTimer = 0;
-    const maxR = Math.min(devicePixelRatio, 1.25);
-    if (frameAvg > 19 && dynRatio > 0.7){ dynRatio = Math.max(0.7, dynRatio-0.15); renderer.setPixelRatio(dynRatio); dynCooldown = 3; } // v21 掉帧更快降档
-    else if (frameAvg < 10.5 && dynRatio < maxR){ dynRatio = Math.min(maxR, dynRatio+0.08); renderer.setPixelRatio(dynRatio); dynCooldown = 6; }
+    const maxR = Math.min(devicePixelRatio, 1.15);
+    if (frameAvg > 18 && dynRatio > 0.6){ dynRatio = Math.max(0.6, dynRatio-0.18); renderer.setPixelRatio(dynRatio); dynCooldown = 2.5; } // v23 掉帧更快更果断降档
+    else if (frameAvg < 10.5 && dynRatio < maxR){ dynRatio = Math.min(maxR, dynRatio+0.06); renderer.setPixelRatio(dynRatio); dynCooldown = 6; }
   }
 }
 requestAnimationFrame(loop);

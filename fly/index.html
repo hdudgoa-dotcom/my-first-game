@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v48</title>
+<title>🌸 v49</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v48</div>
+<div class="hud" id="titleHud">🌸 v49</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v48</div>
+  <div class="ver">v49</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ⭐12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -865,14 +865,14 @@ function scatter(count, test, maxR){
     if (bambooZone(x,z) || riverInfo(x,z).d < 18 || lakeInfo(x,z) < 1.15 || canyonInfo(x,z) < 30) return false;
     return flowerZone(x,z) < 0.75;                            // 花海里留空
   });
-  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.60, 3.9, 12); // v37 树干更圆润
+  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.60, 3.9, 16); // v49 树干更圆润
   // v37 树冠不规则化：按位置确定性扰动顶点，不再是光滑圆球
   const roughen=(geo,amt)=>{ const pa=geo.attributes.position;
     for(let vi=0;vi<pa.count;vi++){ const vx=pa.getX(vi),vy=pa.getY(vi),vz=pa.getZ(vi);
       const hh=Math.sin(Math.round(vx*13.7)*12.9898+Math.round(vy*17.3)*78.233+Math.round(vz*11.1)*37.719)*43758.5453;
       const kk=1+((hh-Math.floor(hh))-0.5)*amt; pa.setXYZ(vi,vx*kk,vy*kk*0.92,vz*kk); }
     geo.computeVertexNormals(); return geo; };
-  const trunkMat = new THREE.MeshStandardMaterial({ color:0x9a7350, roughness:1 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color:0xa87f5c, roughness:0.96 }); // v49 树干暖棕提亮
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePts.length);
   const leafGeo = roughen(new THREE.IcosahedronGeometry(2.5, 1),0.34);
   const leafMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.92, flatShading:true });
@@ -951,11 +951,11 @@ function scatter(count, test, maxR){
   });
   const pTrunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.20,0.40,2.6,9),
     new THREE.MeshStandardMaterial({color:0x6b4a30,roughness:1}),pinePts.length);
-  const pCone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.95,6.2,14),
+  const pCone=new THREE.InstancedMesh(new THREE.ConeGeometry(1.95,6.2,18),
     new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,flatShading:true}),pinePts.length);
-  const pCone2=new THREE.InstancedMesh(new THREE.ConeGeometry(1.28,4.1,14),pCone.material,pinePts.length);
-  const pCone3=new THREE.InstancedMesh(new THREE.ConeGeometry(0.82,2.7,14),pCone.material,pinePts.length); // v21 松树第三层
-  const pCone4=new THREE.InstancedMesh(new THREE.ConeGeometry(2.35,3.4,14),pCone.material,pinePts.length); // v37 松树第四层枝裙
+  const pCone2=new THREE.InstancedMesh(new THREE.ConeGeometry(1.28,4.1,18),pCone.material,pinePts.length);
+  const pCone3=new THREE.InstancedMesh(new THREE.ConeGeometry(0.82,2.7,18),pCone.material,pinePts.length); // v21 松树第三层
+  const pCone4=new THREE.InstancedMesh(new THREE.ConeGeometry(2.35,3.4,18),pCone.material,pinePts.length); // v37 松树第四层枝裙
   const pNeedles=new THREE.InstancedMesh(new THREE.ConeGeometry(0.42,1.5,7),pCone.material,pinePts.length*6); // v45 针叶簇 4→6
   const pSnow=new THREE.InstancedMesh(new THREE.ConeGeometry(0.72,1.25,11),
     new THREE.MeshStandardMaterial({color:0xf4f9ff,roughness:0.85,flatShading:true}),pinePts.length); // v21 松顶积雪
@@ -991,11 +991,11 @@ function scatter(count, test, maxR){
   const petalShape=new THREE.Shape();
   petalShape.moveTo(0,0); petalShape.bezierCurveTo(0.20,0.10,0.24,0.34,0,0.52);
   petalShape.bezierCurveTo(-0.24,0.34,-0.20,0.10,0,0);
-  const petalGeo=new THREE.ShapeGeometry(petalShape,5);
+  const petalGeo=new THREE.ShapeGeometry(petalShape,8); // v49 花瓣曲线更顺
   const leafShape=new THREE.Shape();
   leafShape.moveTo(0,0); leafShape.quadraticCurveTo(0.20,0.22,0,0.62);
   leafShape.quadraticCurveTo(-0.20,0.22,0,0);
-  const fleafGeo=new THREE.ShapeGeometry(leafShape,4);
+  const fleafGeo=new THREE.ShapeGeometry(leafShape,7); // v49 花叶曲线更顺
   const stemGeo = new THREE.CylinderGeometry(0.035, 0.055, 0.78, 6);
   const stems = new THREE.InstancedMesh(stemGeo,
     new THREE.MeshLambertMaterial({ color:0x3f8f46 }), flowerPts.length);
@@ -1248,11 +1248,11 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   foundation.position.y = 0.2; foundation.receiveShadow = true;
   g.add(foundation);
   const walls = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
-    new THREE.MeshStandardMaterial({ color:wallColor, map:wallTex, roughness:0.82 }));
+    new THREE.MeshStandardMaterial({ color:wallColor, map:wallTex, roughness:0.72 })); // v49 墙面质感更细腻
   walls.position.y = h/2; walls.castShadow = true; walls.receiveShadow = true;
   g.add(walls);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2+0.6, 2.6*scale, 4),
-    new THREE.MeshStandardMaterial({ color:roofColor, map:roofTex, roughness:0.9 }));
+    new THREE.MeshStandardMaterial({ color:roofColor, map:roofTex, roughness:0.78 })); // v49 屋顶瓦面光泽
   roof.position.y = h + 1.3*scale;
   roof.rotation.y = Math.PI/4;
   roof.scale.set(1, 1, d/w);
@@ -1708,7 +1708,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     if(h<2.2||h>34||!bambooZone(x,z)||riverInfo(x,z).d<13) continue;
     pts.push({x,z,h});
   }
-  const culmGeo=new THREE.CylinderGeometry(0.15,0.23,13,10); // v45 竹竿更圆 culmGeo.translate(0,6.5,0); // v37 竹竿更圆
+  const culmGeo=new THREE.CylinderGeometry(0.15,0.23,13,14); culmGeo.translate(0,6.5,0); // v49 竹竿圆润 // v37 竹竿更圆
   const culms=new THREE.InstancedMesh(culmGeo,
     new THREE.MeshLambertMaterial({color:0xffffff}),pts.length);
   // v37 竹节环：每根3道节，不再是光杆
@@ -1810,9 +1810,9 @@ const floatWaterfalls=[];
   const pinkMat=new THREE.MeshStandardMaterial({color:0xe3a0b8,roughness:0.95,flatShading:true});
   FLOAT_ISLANDS.forEach((f,fi)=>{
     const g=new THREE.Group();
-    const top=new THREE.Mesh(new THREE.CylinderGeometry(f.r,f.r*0.82,4.5,22),topMat);
+    const top=new THREE.Mesh(new THREE.CylinderGeometry(f.r,f.r*0.82,4.5,36),topMat); // v49 浮岛草顶边缘圆润
     top.position.y=-2.2; top.receiveShadow=true; g.add(top);
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(f.r*0.97,0.55,8,28),
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(f.r*0.97,0.55,10,40), // v49 浮岛草边圆润
       new THREE.MeshStandardMaterial({color:0x4d8f4e,roughness:1,flatShading:true}));
     rim.rotation.x=Math.PI/2; rim.position.y=-0.1; g.add(rim);
     for(let i=0;i<10;i++){
@@ -1824,7 +1824,7 @@ const floatWaterfalls=[];
       fl2.position.set(Math.cos(a2+0.4)*f.r*0.62,0.35,Math.sin(a2+0.4)*f.r*0.62); g.add(fl2);
     }
     // v35 浮岛下体：短钝分层岩体，不再黑尖长锥
-    const under=new THREE.Mesh(new THREE.ConeGeometry(f.r*0.80,f.r*0.92,24,3),rockMat);
+    const under=new THREE.Mesh(new THREE.ConeGeometry(f.r*0.80,f.r*0.92,32,3),rockMat); // v49 浮岛岩体更细
     under.rotation.x=Math.PI; under.position.y=-4.5-f.r*0.42; g.add(under);
     const under2=new THREE.Mesh(new THREE.CylinderGeometry(f.r*0.46,f.r*0.20,f.r*0.42,20,2),rockMat);
     under2.position.y=-4.5-f.r*0.92; g.add(under2);
@@ -1836,7 +1836,7 @@ const floatWaterfalls=[];
     for(let i=0;i<7;i++){
       const a=Math.random()*Math.PI*2, rr=Math.random()*f.r*0.72;
       const tx=Math.cos(a)*rr,tz=Math.sin(a)*rr;
-      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.5,3.4,7),trunkMat2);
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.5,3.4,12),trunkMat2); // v49 浮岛树干圆润
       trunk.position.set(tx,1.7,tz); g.add(trunk);
       const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.4+Math.random()*1.2,1),
         Math.random()<0.3?pinkMat:leafMat2);
@@ -1906,7 +1906,7 @@ const floatWaterfalls=[];
 const clouds = [];
 {
   // 云海层：贴地疾驰拉起后穿云而过，浮岛藏在云层上方
-  const puffGeo=new THREE.SphereGeometry(1,8,6); // v37 云减面
+  const puffGeo=new THREE.SphereGeometry(1,14,10); // v49 云团圆润不棱角（实例化仍省）
   const puffMat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0xbbbbbb,transparent:true,opacity:0.52,depthWrite:false}); // v40 Lambert更省，云仍白蓬松
   const puffs=new THREE.InstancedMesh(puffGeo,puffMat,210);
   const m=new THREE.Matrix4(),q=new THREE.Quaternion();
@@ -1925,7 +1925,7 @@ const clouds = [];
     const cloud = new THREE.Group();
     const puffs = 5 + Math.floor(Math.random()*4);
     for (let j=0;j<puffs;j++){
-      const s = new THREE.Mesh(new THREE.SphereGeometry(2.4+Math.random()*3.2, 9, 7), cloudMat);
+      const s = new THREE.Mesh(new THREE.SphereGeometry(2.4+Math.random()*3.2, 16, 12), cloudMat); // v49 云朵圆润
       s.position.set(j*3.2-puffs*1.6+Math.random()*2, Math.random()*2.2, Math.random()*4-2);
       s.scale.y = 0.78;
       cloud.add(s);
@@ -1970,16 +1970,16 @@ const ribbonChains = []; let broomStrap = null; // v31 腰间飘带分段链 + �
 let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], flightOnlyParts = []; // v26 行走关节枢轴（肩/髋/膝）+飞行专属小件
 let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组（脖子枢轴）+双马尾发根枢轴+后脑发束，头发随身体动
 {
-  const skin = new THREE.MeshStandardMaterial({ color:0xf2c9a4, roughness:0.65 });
-  const dressMat = new THREE.MeshStandardMaterial({ color:0x6d55b8, roughness:0.85 });
-  const hatMat = new THREE.MeshStandardMaterial({ color:0x43306e, roughness:0.9 });
+  const skin = new THREE.MeshStandardMaterial({ color:0xf6cfab, roughness:0.52 }); // v49 肌肤更细腻
+  const dressMat = new THREE.MeshStandardMaterial({ color:0x755ec2, roughness:0.72, emissive:0x1c1238, emissiveIntensity:0.35 }); // v49 裙身紫色光泽
+  const hatMat = new THREE.MeshStandardMaterial({ color:0x4a3678, roughness:0.78, emissive:0x140c2a, emissiveIntensity:0.35 }); // v49 帽子光泽
   // 扫帚：长杆 + 尾巴
   const broom = new THREE.Group();
-  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.6, 8),
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.6, 14), // v49 扫帚杆圆润
     new THREE.MeshLambertMaterial({ color:0xa06a3b }));
   stick.rotation.x = Math.PI/2;
   broom.add(stick);
-  const bristles = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.7, 10),
+  const bristles = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.7, 20), // v49 扫帚尾圆润
     new THREE.MeshLambertMaterial({ color:0xe8b95a }));
   bristles.rotation.x = -Math.PI/2 - 0.18;
   bristles.position.set(0, -0.12, 2.35);
@@ -1996,37 +1996,37 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   dressGroup = new THREE.Group();
   dressGroup.position.set(0, 1.45, 0.08);
   rider.add(dressGroup);
-  const dress = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.5, 12), dressMat);
+  const dress = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.5, 28), dressMat); // v49 裙身圆润无棱角
   dress.position.set(0, -0.70, 0.07);
   dress.castShadow = true;
   dressGroup.add(dress);
   // 身体前倾
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.46, 0.95, 10), dressMat);
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.46, 0.95, 20), dressMat); // v49 上身圆润
   torso.position.set(0, 1.55, -0.08);
   torso.rotation.x = 0.35;
   rider.add(torso); torsoMesh = torso; // v29 上衣随行走起伏/前倾微动贴合身体
   // 头 + 头发
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), skin);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 22), skin); // v49 头部圆润
   head.position.set(0, 0.02, 0);
   head.castShadow = true;
   // v34 头部组枢轴在脖子（旧版枢轴在脚下，头/头发绕脚转、看起来不动）；
   // 头/脸/头发/帽子/眼睛/发夹全部同组，坐标相对脖子
   headParts = new THREE.Group(); headParts.position.set(0, 2.30, -0.32);
   rider.add(headParts); headParts.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10),
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 22), // v49 头发圆润
     new THREE.MeshLambertMaterial({ color:0x8a4a2b }));
   hair.position.set(0, 0.08, 0.16);
   hair.scale.set(1, 1.05, 1);
   headParts.add(hair); // v32
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), skin);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.42, 28, 22), skin); // v49 脸部圆润
   face.position.set(0, 0, -0.10);
   headParts.add(face); // v32
   // 女巫帽：帽檐 + 尖顶（稍微歪一点更可爱）
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.09, 16), hatMat);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.09, 32), hatMat); // v49 帽檐圆润
   brim.position.set(0, 0.42, 0.02);
   brim.rotation.x = 0.18;
   headParts.add(brim); // v32
-  const hatTop = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.35, 14), hatMat);
+  const hatTop = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.35, 28), hatMat); // v49 帽尖圆润
   hatTop.position.set(0.08, 1.05, 0.14);
   hatTop.rotation.z = -0.22;
   hatTop.rotation.x = 0.15;
@@ -2043,14 +2043,14 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     // 手臂：肩枢轴，飞行时向前扶扫帚杆，行走时垂下前后摆
     const armPivot = new THREE.Group();
     armPivot.position.set(side*0.44, 1.86, -0.22);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.58, 8), dressMat);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.58, 14), dressMat); // v49 手臂圆润
     arm.position.set(0, -0.27, 0);
     armPivot.add(arm);
     // v32 肘枢轴：前臂+手挂肘部，走路时肘部自然弯曲、疾跑弯得更多
     const elbowPivot = new THREE.Group(); elbowPivot.position.set(0,-0.55,0);
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.52, 8), skin);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.52, 14), skin); // v49 前臂圆润
     forearm.position.set(0,-0.24,0); elbowPivot.add(forearm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), skin);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), skin); // v49 手掌圆润
     hand.position.set(0, -0.52, 0);
     elbowPivot.add(hand);
     armPivot.add(elbowPivot); armPivot.userData.elbow = elbowPivot;
@@ -2065,15 +2065,15 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     // 腿：髋枢轴 + 膝枢轴，飞行垂在扫帚两边，行走迈步
     const legPivot = new THREE.Group();
     legPivot.position.set(side*0.27, 0.92, 0.02);
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.58, 8), skin);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.58, 14), skin); // v49 大腿圆润
     thigh.position.set(0, -0.29, 0);
     legPivot.add(thigh);
     const kneePivot = new THREE.Group();
     kneePivot.position.set(0, -0.58, 0);
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.55, 8), skin);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.10, 0.55, 14), skin); // v49 小腿圆润
     shin.position.set(0, -0.27, 0);
     kneePivot.add(shin);
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8),
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), // v49 鞋子圆润
       new THREE.MeshLambertMaterial({ color:0xe84a5f }));
     shoe.position.set(0, -0.56, -0.07);
     shoe.scale.set(1, 0.7, 1.45);
@@ -2336,6 +2336,79 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
       new THREE.MeshLambertMaterial({color:0x7a4a2b}));
     grip.position.set(0,0,dz);
     broom.add(grip);
+  });
+
+  // v49 角色美化：双层纱裙+蕾丝边、帽檐星星、虹膜睫毛、头发高光、
+  // 胸前蝴蝶结、围巾第二层、扫帚细枝金环，全部挂对应组随动作跟随
+  const overskirt = new THREE.Mesh(new THREE.ConeGeometry(0.92,1.28,28,1,true),
+    new THREE.MeshStandardMaterial({color:0xc9a8ff,roughness:0.6,transparent:true,opacity:0.34,side:THREE.DoubleSide,depthWrite:false}));
+  overskirt.position.set(0,-0.72,0.07); dressGroup.add(overskirt);
+  for(let i=0;i<18;i++){
+    const la=i/18*Math.PI*2;
+    const lace=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),
+      new THREE.MeshLambertMaterial({color:i%2?0xffffff:0xffc2dd}));
+    lace.position.set(Math.cos(la)*0.86,-1.40,0.07+Math.sin(la)*0.86);
+    lace.scale.y=0.72; dressGroup.add(lace);
+  }
+  const hatUnderside=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.86,0.035,32),
+    new THREE.MeshLambertMaterial({color:0xffc2dd}));
+  hatUnderside.position.set(0,0.375,0.02); hatUnderside.rotation.x=0.18; headParts.add(hatUnderside);
+  for(let i=0;i<8;i++){
+    const ha=i/8*Math.PI*2;
+    const hs=new THREE.Mesh(new THREE.OctahedronGeometry(0.065,0),
+      new THREE.MeshBasicMaterial({color:i%2?0xffd94d:0xffffff}));
+    hs.position.set(Math.cos(ha)*0.72,0.50+Math.sin(ha)*0.10,0.02+Math.sin(ha)*0.72);
+    hs.scale.y=1.5; headParts.add(hs);
+  }
+  [-1,1].forEach(side=>{
+    const iris=new THREE.Mesh(new THREE.SphereGeometry(0.038,12,10),
+      new THREE.MeshBasicMaterial({color:0x5a3a8a}));
+    iris.position.set(side*0.16,0.06,-0.525); iris.scale.z=0.55; headParts.add(iris);
+    for(let li=0;li<3;li++){
+      const lash=new THREE.Mesh(new THREE.ConeGeometry(0.016,0.09,5),
+        new THREE.MeshBasicMaterial({color:0x33222b}));
+      lash.position.set(side*(0.10+li*0.055),0.145,-0.50);
+      lash.rotation.z=side*(0.5-li*0.28); lash.rotation.x=-0.5; headParts.add(lash);
+    }
+    const shine=new THREE.Mesh(new THREE.TorusGeometry(0.40,0.035,6,18,Math.PI*0.75),
+      new THREE.MeshBasicMaterial({color:0xc98a5a}));
+    shine.position.set(side*0.10,0.20,0.10); shine.rotation.set(0.5,side*0.7,side*1.15);
+    headParts.add(shine);
+  });
+  [-1,1].forEach(sd=>{
+    const chestBow=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.30,10),
+      new THREE.MeshStandardMaterial({color:0xff8fc7,roughness:0.65}));
+    chestBow.position.set(sd*0.15,1.86,-0.50); chestBow.rotation.z=sd*1.30; rider.add(chestBow);
+  });
+  const chestGem=new THREE.Mesh(new THREE.OctahedronGeometry(0.085,0),
+    new THREE.MeshStandardMaterial({color:0x6ec1ff,metalness:0.35,roughness:0.2}));
+  chestGem.position.set(0,1.86,-0.53); chestGem.scale.y=1.35; rider.add(chestGem);
+  const scarf2=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.05,1.45),
+    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}));
+  scarf2.position.set(0.05,0.055,0.78); scarfGroup.add(scarf2);
+  for(let i=0;i<12;i++){
+    const twig2=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.032,1.62,5),
+      new THREE.MeshLambertMaterial({color:i%2?0xf2cd7e:0xd9a84a}));
+    const ta=(i-5.5)*0.085;
+    twig2.position.set(ta*1.5,-0.20+Math.abs(ta)*0.35,2.42);
+    twig2.rotation.x=-Math.PI/2-0.18; twig2.rotation.z=ta;
+    broom.add(twig2);
+  }
+  const broomGold=new THREE.Mesh(new THREE.TorusGeometry(0.33,0.045,8,20),goldMat);
+  broomGold.position.set(0,-0.04,1.92); broom.add(broomGold);
+  walkArms.forEach(armPivot=>{
+    const thumb=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8),skin);
+    thumb.position.set(armPivot.userData.side*0.13,-0.50,-0.05);
+    armPivot.userData.elbow.add(thumb);
+  });
+  walkKnees.forEach(kneePivot=>{
+    const heel=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,0.16),
+      new THREE.MeshLambertMaterial({color:0xb8324a}));
+    heel.position.set(0,-0.66,0.10); kneePivot.add(heel);
+    const shoeShine=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
+      new THREE.MeshBasicMaterial({color:0xffffff}));
+    shoeShine.position.set(0.07,-0.47,-0.24); shoeShine.scale.set(1,0.6,1.4);
+    kneePivot.add(shoeShine);
   });
   rider.traverse(o=>{ if (o.isMesh) o.castShadow = true; });
 }

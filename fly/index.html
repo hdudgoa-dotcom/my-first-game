@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v17</title>
+<title>花海飞行 v18</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v17</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v18</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -117,7 +117,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v17 · 加速更明显（提速更快 · 风线视野拉满）</div>
+  <div class="ver">v18 · 花瓣铺满地面 · 升降由慢到快</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v17 =================
+/* ================= 花海飞行 v18 =================
+   v18：地面樱花瓣 15000→30000 片并铺满全岛陆地（草原/花海/小镇/竹海/峡谷等，
+        只避开水面），花瓣更透明一点（地面 0.62→0.50、尾流 0.50→0.42）；
+        上升/下降由慢到快（按住逐渐加速，松手逐渐减速）。
    v17：加速更明显——加速 52→68、贴地+加速约90（巡航18的5倍），按下瞬间猛提速、
         FOV扩张到约96、风线更密更亮更长、相机拉远、风声更响更高、速度数字放大变黄、按钮发光。
    v16：
@@ -654,12 +657,12 @@ const waterfallParts = [];
 }
 
 // ---------- 树（用 InstancedMesh，一次画很多棵不卡） ----------
-function scatter(count, test){
+function scatter(count, test, maxR){
   const pts = [];
   let guard = 0;
   while (pts.length < count && guard++ < count*40){
     const a = Math.random()*Math.PI*2;
-    const r = Math.sqrt(Math.random())*450;
+    const r = Math.sqrt(Math.random())*(maxR||450);
     const x = Math.cos(a)*r, z = Math.sin(a)*r;
     const h = heightAt(x,z);
     if (test(x,z,h)) pts.push({x,z,h});
@@ -820,16 +823,20 @@ function scatter(count, test){
 }
 
 // ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=15000; // v14 花瓣大增：1700 个花瓣簇 × 每簇约 9 片，草地铺得更满
+const GPETAL_N=30000; // v18 花瓣再大增：3000 个花瓣簇 × 每簇约 10 片，铺满整个地面
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
 const gPetalScale=new Float32Array(GPETAL_N);
 let groundPetals=null;
 {
-  // v12 花瓣簇中心只落在草地（翡翠草原+花海边缘），避开竹海/峡谷/小镇/河湖/雪山高处
-  const pts=scatter(1700,(x,z,h)=>h>2.2&&h<30&&riverInfo(x,z).d>12&&lakeInfo(x,z)>1.05&&canyonInfo(x,z)>30
-    &&!bambooZone(x,z)&&Math.hypot(x-TOWN.x,z-TOWN.z)>62);
+  // v18 花瓣簇铺满全岛陆地：草原、花海、小镇、竹海、峡谷和山坡都有，
+  // 只避开海面、河道与湖面；陡峭高峰少铺，避免花瓣悬在峭壁上。
+  const pts=scatter(3000,(x,z,h)=>{
+    if(h<0.75||h>58||riverInfo(x,z).d<7.5||lakeInfo(x,z)<0.94) return false;
+    const slope=Math.max(Math.abs(heightAt(x+2.2,z)-h),Math.abs(heightAt(x,z+2.2)-h));
+    return slope<2.6;
+  },525);
   // v11 樱花瓣形状：圆润瓣身 + 顶部小缺口
   const shape=new THREE.Shape();
   shape.moveTo(0,-0.62);
@@ -838,19 +845,19 @@ let groundPetals=null;
   shape.bezierCurveTo(-0.48,0.28,-0.46,-0.35,0,-0.62);
   const geo=new THREE.ShapeGeometry(shape,6); geo.rotateX(-Math.PI/2);
   groundPetals=new THREE.InstancedMesh(geo,
-    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.62,depthWrite:false}),GPETAL_N); // v12 半透明樱花，铺满草地
+    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.50,depthWrite:false}),GPETAL_N); // v18 半透明樱花更透一点，铺满整个地面
   groundPetals.frustumCulled=false;
   const cols=[0xffc9dd,0xffdce9,0xffffff,0xffb7d1,0xfff0f5].map(c=>new THREE.Color(c)); // v11 樱花粉白
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   for(let i=0;i<GPETAL_N;i++){
-    const t=pts[Math.floor(i/9)%Math.max(1,pts.length)]||{x:0,z:0,h:8};
+    const t=pts[Math.floor(i/10)%Math.max(1,pts.length)]||{x:0,z:0,h:8};
     // 簇内散开铺成一片：中心密、边缘疏，像落樱铺满草地
-    const ca=Math.random()*Math.PI*2, cr=Math.pow(Math.random(),0.6)*7.5;
+    const ca=Math.random()*Math.PI*2, cr=Math.pow(Math.random(),0.58)*9.2;
     const x=t.x+Math.cos(ca)*cr, z=t.z+Math.sin(ca)*cr;
     const y=heightAt(x,z)+0.16;
     gPetalBase.set([x,y,z],i*3); gPetalPos.set([x,y,z],i*3);
     gPetalRot[i*3+1]=Math.random()*Math.PI*2;
-    gPetalScale[i]=0.7+Math.random()*0.95; // v12 略小更密，铺满感强
+    gPetalScale[i]=0.78+Math.random()*1.05; // v18 稍大更密，整个地面都看得到落樱
     e.set(0,gPetalRot[i*3+1],0); q.setFromEuler(e);
     const sc=gPetalScale[i];
     m.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(sc,sc,sc));
@@ -870,7 +877,7 @@ function updateGroundPetals(dt){
   for(let i=0;i<GPETAL_N;i++){
     const ix=i*3;
     if(gPetalState[i]===0){
-      if(!canBlow||activated>=220) continue; // v14 花瓣大增，每帧多吹起一些
+      if(!canBlow||activated>=300) continue; // v18 花瓣铺满后，每帧吹起上限同步提高
       const dx=gPetalPos[ix]-pos.x, dz=gPetalPos[ix+2]-pos.z;
       const d2=dx*dx+dz*dz;
       if(d2>blowR*blowR) continue;
@@ -1831,7 +1838,7 @@ const sakuraTex=(()=>{
   const t=new THREE.CanvasTexture(c); return t;
 })();
 const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
-  size:0.85, map:sakuraTex, vertexColors:true, transparent:true, opacity:0.5,
+  size:0.85, map:sakuraTex, vertexColors:true, transparent:true, opacity:0.42, // v18 尾流樱花也更透明一点
   depthWrite:false, sizeAttenuation:true, alphaTest:0.02
 }));
 trail.frustumCulled = false;
@@ -2235,7 +2242,10 @@ function step(dt){
   if (playing){
     // 输入平滑：不抖、跟手
     smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13); // v11 输入平滑更稳
-    smoothClimb += (climb - smoothClimb) * Math.min(1, dt*13);
+    // v18 上升/下降由慢到快：同方向按住时输入量慢慢爬升（约1.5~2秒接近满速），
+    // 松手或反向时较快回落，避免一按就窜、松手还飘很久。
+    const climbRampRate = (Math.sign(climb)===Math.sign(smoothClimb) && Math.abs(climb)>Math.abs(smoothClimb)) ? 1.55 : 4.8;
+    smoothClimb += (climb - smoothClimb) * Math.min(1, dt*climbRampRate);
     turn = smoothTurn; climb = smoothClimb;
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
     heading -= turn * (2.0 - Math.min(0.4, speed*0.0045)) * dt; // v11 转向调慢更稳
@@ -2249,9 +2259,10 @@ function step(dt){
     const targetSpeed = (boost ? 68 : 18) + skim*(boost?22:16) - climb*3;
     speed += (targetSpeed - speed) * Math.min(1, dt*(boost?6.5:((skim>0.3)?3.8:2.0)));
     boostLevel += ((boost?1:0) - boostLevel) * Math.min(1, dt*(boost?7:3.2));
-    // 升降
+    // 升降：实际速度再跟一层渐进加速，按住越久升/降越快；松手逐渐减速。
     const targetClimb = climb * 15.5; // v11 升降调慢
-    climbVel += (targetClimb - climbVel) * Math.min(1, dt*8);
+    const climbVelRate = (Math.sign(targetClimb)===Math.sign(climbVel) && Math.abs(targetClimb)>Math.abs(climbVel)) ? 3.2 : 5.0;
+    climbVel += (targetClimb - climbVel) * Math.min(1, dt*climbVelRate);
 
     pos.x += Math.sin(heading) * speed * dt;
     pos.z += Math.cos(heading) * speed * dt;

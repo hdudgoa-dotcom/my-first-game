@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v49</title>
+<title>🌸 v50</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v49</div>
+<div class="hud" id="titleHud">🌸 v50</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v49</div>
+  <div class="ver">v50</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ⭐12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -2804,8 +2804,9 @@ renderer.domElement.addEventListener("pointermove", e=>{
   // 角度保持不回弹，拖回中间平飞。行走时只作看上下，范围收小。
   // v48 上下视角共180°：抬头封顶 1（上仰90°竖直，不翻转），低头封顶 -1（下俯90°）；
   // 往下拖封顶满下俯。行走时只作看上下，范围收小。
-  if (walkMode) viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0135, -1, 1); // v48 行走上下视角也扩到±90°共180°
-  else viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0135, -1, 1);
+  // v50 上下拖灵敏度加大：0.0135→0.020（约+48%），轻拖就明显抬头/低头
+  if (walkMode) viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.020, -1, 1);
+  else viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.020, -1, 1);
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
 renderer.domElement.addEventListener("pointerup", dragEnd);
@@ -2983,8 +2984,8 @@ function step(dt){
   if (keys["shift"]) boost = true;
   // v25 飞行升降完全跟随手动视角俯仰；电脑 W/S（或空格/C）抬头/低头
   if (playing && !walkMode){
-    if (keys["w"] || keys["arrowup"] || keys[" "]) viewPitch = Math.min(1, viewPitch + dt*3.8); // v36 键盘抬头也封顶，不翻转
-    if (keys["s"] || keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*3.8);
+    if (keys["w"] || keys["arrowup"] || keys[" "]) viewPitch = Math.min(1, viewPitch + dt*5.4) // v50 键盘上下视角灵敏度加大; // v36 键盘抬头也封顶，不翻转
+    if (keys["s"] || keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*5.4);
   }
   // v29 爬升分量按俯仰角 sin 走：抬头到竖直爬升最快，翻过顶后逐渐变平、倒飞时转下降
   let climb = walkMode ? 0 : Math.sin(viewPitch*1.571); // v48 ±90°，竖直爬升/俯冲最快
@@ -3701,12 +3702,16 @@ function step(dt){
       camHeading += cd * Math.min(1, dt*3.2); // 飞行时平滑回到人物身后
     }
   }
+  // v50 上下视角大幅环绕：相机绕人物上下转（抬头时相机降到人物下方仰拍、
+  // 低头时相机升到人物上方俯拍），幅度约108°，人物始终在画面正中间（见下方lookAt）。
+  // 低空/行走时向下环绕收一点，相机不钻地；地面保底仍在下面兜底。
+  const camOrbitK = walkMode ? 0.38 : THREE.MathUtils.clamp((altNow-2)/20, 0.30, 1);
+  const camElev = 0.28 - viewPitch*0.95*(viewPitch>0 ? camOrbitK : 1);
+  const camHoriz = camDist*Math.cos(camElev);
   const behind = _camBehind.set(
-    pos.x - Math.sin(camHeading)*camDist,
-    // v33 贴地时去掉 climbVel 抖动项（俯冲撞地速度反复变化会把相机上下甩），
-    // 高空保留一点预判；翻圈时相机高度按 sin 走不飞走
-    pos.y + (2.1+camDist*0.165) - climbVel*0.14*(1-skim) - Math.sin(pitch)*2.2,
-    pos.z - Math.cos(camHeading)*camDist); // v40 镜头位置按镜头朝向
+    pos.x - Math.sin(camHeading)*camHoriz,
+    pos.y + 1.6 + camDist*Math.sin(camElev),
+    pos.z - Math.cos(camHeading)*camHoriz); // v40 镜头位置按镜头朝向
   // v33 相机地面保底先平滑再用：地形小起伏不再把相机目标硬顶上去
   const camGroundRaw = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
   if (camGroundSmooth === null) camGroundSmooth = camGroundRaw;
@@ -3717,7 +3722,7 @@ function step(dt){
   const camK = Math.min(1, dt*(6+speed*0.12));
   camPos.x += (behind.x-camPos.x)*camK;
   camPos.z += (behind.z-camPos.z)*camK;
-  camPos.y += (behind.y-camPos.y) * (1-Math.exp(-dt*(walkMode?6:3.4)));
+  camPos.y += (behind.y-camPos.y) * (1-Math.exp(-dt*(walkMode?7.5:5.5))); // v50 纵向跟随加快，上下拖镜头跟得上
   // v14 相机防穿模：不钻地、不进房子树里；v33 贴地抬升平滑跟随，
   // 真钻地时才硬抬低保底（+0.8），正常贴地不触发硬顶
   const camFloor = Math.max(heightAt(camPos.x,camPos.z),0)+1.7;
@@ -3735,10 +3740,9 @@ function step(dt){
   const snapX=Math.round(pos.x/4)*4, snapZ=Math.round(pos.z/4)*4; // v34 吸附网格4单位，阴影游动闪烁更少
   sun.position.set(snapX+170, pos.y+230, snapZ+95);
   sun.target.position.set(snapX, pos.y, snapZ);
-  const lookAhead = THREE.MathUtils.clamp(13 - Math.max(0,speed-16)*0.04, 10, 13); // v23 注视点变化幅度也收小
-  camera.lookAt(pos.x + Math.sin(camHeading)*lookAhead,
-    pos.y + 1.6 + Math.sin(pitch)*6 + (walkMode ? Math.sin(viewPitch*1.571)*10 : Math.sin(viewPitch*1.571)*3.5), // v29 镜头俯仰按 sin 走，翻圈时视角跟着转过去不爆冲
-    pos.z + Math.cos(camHeading)*lookAhead);
+  // v50 注视点锁人物中心：上下移动视角时人物始终保持在屏幕正中间，
+  // 不再看向人物前方导致人物偏离中心。视角变化靠相机环绕实现。
+  camera.lookAt(pos.x, pos.y + 1.6, pos.z);
 
   // v8 LOD：每0.5秒查一次，远房子整组隐藏、中距离藏小细节，绘制次数大减
   lodT -= dt;

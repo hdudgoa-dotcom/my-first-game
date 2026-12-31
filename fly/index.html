@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v15</title>
+<title>花海飞行 v16</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -98,7 +98,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v15</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v16</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -115,7 +115,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v15 · 按钮拉开间距 · 模型细节提升</div>
+  <div class="ver">v16 · 贴水流水声 · 沙沙声渐入渐出 · 模型细节</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -128,7 +128,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v15 =================
+/* ================= 花海飞行 v16 =================
+   v16：贴水改流水哗哗声（连续流动+滤波扫动，不是浪花拍打/沙沙）；
+        贴地沙沙声循序渐进（渐入约1.1秒/渐出约1.6秒，随高度速度平滑增减）；
+        建模加细节（天窗、壁灯、雨桶、木柴堆、花盆、门环、地垫、山墙通风口）。
    v15：UI按钮拉开间距不紧凑（右下按钮/全屏/音效/速度/摇杆互相让开，矮屏同样拉开）；
         模型细节提升（房子门廊灯/信箱/栅栏/灌木/花环/屋顶瓦脊、树根与果实点缀、
         灯塔门窗栏杆、风车门窗叶片格栅、浮岛小屋与栈桥、主角挎包/发饰/裙褶）。
@@ -1164,6 +1167,53 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
       new THREE.MeshStandardMaterial({color:i%2?0xa89a8a:0xbfb2a2,roughness:1}));
     fstone.position.set((i-2)*1.08*scale,0.24*scale,d/2+0.34*scale); g.add(fstone);
   }
+  // v16 建模细节：天窗、门边壁灯、雨桶、木柴堆、台阶花盆、门环、地垫、山墙通风口
+  const skylight=new THREE.Mesh(new THREE.BoxGeometry(1.15*scale,0.14*scale,1.45*scale),winMat);
+  skylight.position.set(w*0.24,h+1.62*scale,d*0.22); skylight.rotation.x=-0.62; g.add(skylight);
+  const skylightFrame=new THREE.Mesh(new THREE.BoxGeometry(1.35*scale,0.1*scale,1.65*scale),trimMat);
+  skylightFrame.position.set(w*0.24,h+1.56*scale,d*0.22); skylightFrame.rotation.x=-0.62; g.add(skylightFrame);
+  [-1,1].forEach(sd=>{
+    const sconce=new THREE.Mesh(new THREE.SphereGeometry(0.16*scale,9,7),
+      new THREE.MeshStandardMaterial({color:0xfff2c0,emissive:0xffc978,emissiveIntensity:0.85,roughness:0.4}));
+    sconce.position.set(sd*0.92*scale,2.05*scale,d/2+0.3*scale); g.add(sconce);
+    const sconceArm=new THREE.Mesh(new THREE.BoxGeometry(0.08*scale,0.08*scale,0.34*scale),
+      new THREE.MeshStandardMaterial({color:0x44506b,roughness:0.6,metalness:0.35}));
+    sconceArm.position.set(sd*0.92*scale,2.22*scale,d/2+0.16*scale); g.add(sconceArm);
+    const planter=new THREE.Mesh(new THREE.CylinderGeometry(0.34*scale,0.26*scale,0.5*scale,9),
+      new THREE.MeshStandardMaterial({color:0xb06a4a,roughness:1}));
+    planter.position.set(sd*1.05*scale,0.25*scale,d/2+1.05*scale); g.add(planter);
+    const plantTop=new THREE.Mesh(new THREE.IcosahedronGeometry(0.4*scale,1),
+      new THREE.MeshStandardMaterial({color:0x5d9a52,roughness:1,flatShading:true}));
+    plantTop.position.set(sd*1.05*scale,0.72*scale,d/2+1.05*scale); plantTop.scale.y=0.8; g.add(plantTop);
+  });
+  const rainBarrel=new THREE.Mesh(new THREE.CylinderGeometry(0.42*scale,0.38*scale,1.05*scale,11),
+    new THREE.MeshStandardMaterial({color:0x6d8a7a,roughness:0.7,metalness:0.25}));
+  rainBarrel.position.set(w/2-0.25*scale,0.53*scale,d/2+0.75*scale); g.add(rainBarrel);
+  [0.25,0.62,0.99].forEach(yy=>{
+    const hoop=new THREE.Mesh(new THREE.TorusGeometry(0.43*scale,0.035*scale,6,18),
+      new THREE.MeshStandardMaterial({color:0x44506b,roughness:0.55,metalness:0.45}));
+    hoop.rotation.x=Math.PI/2; hoop.position.set(w/2-0.25*scale,yy*scale,d/2+0.75*scale); g.add(hoop);
+  });
+  for(let i=0;i<4;i++){
+    const log=new THREE.Mesh(new THREE.CylinderGeometry(0.17*scale,0.17*scale,1.25*scale,8),
+      new THREE.MeshStandardMaterial({color:i%2?0x8a5f3d:0x77502f,roughness:1}));
+    log.rotation.z=Math.PI/2;
+    log.position.set(-w/2-0.75*scale,(0.2+(i>1?0.34:0))*scale,(i%2?0.36:-0.36)*scale); g.add(log);
+  }
+  const doorRing=new THREE.Mesh(new THREE.TorusGeometry(0.17*scale,0.04*scale,6,16),
+    new THREE.MeshStandardMaterial({color:0xd8b34d,metalness:0.75,roughness:0.3}));
+  doorRing.position.set(-0.36*scale,1.05*scale,d/2+0.24); g.add(doorRing);
+  const doormat=new THREE.Mesh(new THREE.BoxGeometry(1.35*scale,0.06*scale,0.8*scale),
+    new THREE.MeshStandardMaterial({color:0x9a6b4f,roughness:1}));
+  doormat.position.set(0,0.24*scale,d/2+0.68*scale); g.add(doormat);
+  const gableVent=new THREE.Mesh(new THREE.CylinderGeometry(0.34*scale,0.34*scale,0.12,14),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.85}));
+  gableVent.rotation.x=Math.PI/2; gableVent.position.set(0,h+0.95*scale,d/2-0.62*scale); g.add(gableVent);
+  [-0.16,0,0.16].forEach(dy=>{
+    const slat=new THREE.Mesh(new THREE.BoxGeometry(0.56*scale,0.07*scale,0.06),
+      new THREE.MeshStandardMaterial({color:0x8a8a8a,roughness:0.9}));
+    slat.position.set(0,(h+0.95*scale)+dy*scale,d/2-0.54*scale); g.add(slat);
+  });
   g.position.set(x, heightAt(x,z)-0.15, z);
   g.rotation.y = rotY;
   // v8: 只有墙和屋顶投影；小零件标记为远处可隐藏的细节
@@ -1955,7 +2005,8 @@ const treasures = [];
 }
 
 // ---------- 音效（WebAudio 合成，不用下载文件） ----------
-let audioCtx = null, soundOn = true, windGain = null, splashGain = null, grassGain = null, splashFilter = null, splashLowGain = null, splashHissGain = null;
+let audioCtx = null, soundOn = true, windGain = null, splashGain = null, grassGain = null, splashFilter = null, splashFilter2 = null, splashLowGain = null, splashHissGain = null;
+let waterLevel = 0, grassLevel = 0; // v16 声音平滑电平（渐入渐出，不突兀）
 function initAudio(){
   if (audioCtx) return;
   try {
@@ -1981,11 +2032,11 @@ function initAudio(){
       s2.connect(f2).connect(g2).connect(audioCtx.destination); s2.start();
       return {gain:g2,filter:f2};
     };
-    // v12 哗啦哗啦浪花声三层：中频哗啦主体 + 低频浪涌 + 高频泡沫嘶声，
-    // 主循环里按浪的节奏一波波涌起退下，不再是恒定水声
-    const sp=mkNoise("bandpass",520,0.45,0.55); splashGain=sp.gain; splashFilter=sp.filter; // v14 哗啦主体更低沉宽频，不像沙沙
-    const sp2=mkNoise("lowpass",420,0.4,0.5);
-    const sp3=mkNoise("bandpass",1400,0.5,0.85); splashHissGain=sp3.gain; // v14 泡沫声降到中频，不再是高频沙沙
+    // v16 贴水流水声：连续流动的哗哗水流（不是浪花一波波拍打，也不是沙沙）。
+    // 三层宽频噪声 + 主循环里滤波频率缓慢扫动，听感像水流过耳边、咕嘟流动。
+    const sp=mkNoise("bandpass",750,0.35,0.7); splashGain=sp.gain; splashFilter=sp.filter;
+    const sp2=mkNoise("lowpass",380,0.4,0.55);
+    const sp3=mkNoise("bandpass",1250,0.6,0.9); splashHissGain=sp3.gain; splashFilter2=sp3.filter;
     // 把第二路低频水声并到 splashGain 控制（用恒定增益转发）
     // v10 草沙沙声：高频细噪声，贴地吹开草时响起
     const gr=mkNoise("bandpass",4300,0.8,1.35); grassGain=gr.gain;
@@ -2014,6 +2065,7 @@ document.getElementById("soundBtn").addEventListener("click", (e)=>{
   if (grassGain) grassGain.gain.value = 0;
   if (splashLowGain) splashLowGain.value = 0;
   if (splashHissGain) splashHissGain.gain.value = 0;
+  waterLevel = 0; grassLevel = 0;
 });
 
 // ---------- 输入：摇杆 / 按钮 / 拖动 / 键盘 ----------
@@ -2371,32 +2423,41 @@ function step(dt){
     speedEl.style.color = speed>45 ? "#ffd94d" : (speed>28 ? "#ffb3d9" : "#fff");
     if (windGain && soundOn)
       windGain.gain.value += ((0.015 + speed*0.0028) - windGain.gain.value) * 0.12;
-    // v12 哗啦哗啦浪花声 / 草沙沙声随贴海、贴地速度变化
+    // v16 贴水流水声 / 贴地沙沙声：都循序渐进，渐入渐出不突兀
     if (audioCtx){
-      // 浪的节奏：速度越快浪拍得越急；surge 一波波涌起(哗——)再退下(啦——)
-      const wavePhase = elapsed*(2.3+Math.min(3.4,speed*0.06));
-      const surge = Math.min(1.15, 0.32+0.78*Math.pow(0.5+0.5*Math.sin(wavePhase),1.7)
-                                 +0.16*Math.sin(wavePhase*2.63+1.3));
-      const splashBase = (soundOn&&wakeK>0.05) ? Math.min(0.36,wakeK*(0.05+speed*0.0052)) : 0;
-      const splashT = splashBase*surge;
-      // v14 沙沙声只在绿色草地区域贴地响：绿草地（非粉紫花海/沙滩/岩石陡坡/竹海/
-      // 峡谷/小镇/河湖/雪山/海面）才响；贴水时绝不响（贴水只有哗啦浪花声）
       const gh = heightAt(pos.x,pos.z);
+      // —— 流水声：连续流动感，音量随贴水程度和速度平滑增减，
+      //    滤波频率缓慢扫动模拟水流咕嘟流动，没有浪花拍打的节奏点
+      const flowMod = 0.84 + 0.10*Math.sin(elapsed*1.7) + 0.06*Math.sin(elapsed*2.9+1.4)
+                    + 0.04*Math.sin(elapsed*5.3+0.7);
+      const waterT = (soundOn&&wakeK>0.03)
+        ? Math.min(0.34, wakeK*(0.06+speed*0.0048))*flowMod : 0;
+      const wTau = waterT>waterLevel ? 0.8 : 1.4; // 渐入0.8秒 / 渐出1.4秒
+      waterLevel += (waterT-waterLevel)*(1-Math.exp(-dt/wTau));
+      if (splashGain) splashGain.gain.value = waterLevel;
+      if (splashLowGain) splashLowGain.value = waterLevel*0.75;
+      if (splashHissGain) splashHissGain.gain.value = waterLevel*0.38;
+      if (splashFilter) splashFilter.frequency.value =
+        680 + speed*5 + 190*Math.sin(elapsed*1.3) + 90*Math.sin(elapsed*2.7+1.0);
+      if (splashFilter2) splashFilter2.frequency.value =
+        1180 + speed*7 + 260*Math.sin(elapsed*1.9+2.2) + 110*Math.sin(elapsed*3.7);
+      // —— 沙沙声：只在绿色草地区域贴地响，且循序渐进——
+      //    高度越低、速度越快、越深入绿草地，声音一点点变大；离开一点点变小
       const slopeHere = Math.abs(heightAt(pos.x+3,pos.z)-gh) + Math.abs(heightAt(pos.x,pos.z+3)-gh);
-      const onGrass = wakeK<=0.05 && gh>2.4 && gh<30 && (pos.y-gh)<6.5 && skim>0.25
-        && flowerZone(pos.x,pos.z)<0.42 && slopeHere<2.6 && !bambooZone(pos.x,pos.z)
+      const clamp01 = v=>Math.max(0,Math.min(1,v));
+      const heightK = clamp01((7.5-(pos.y-gh))/5.0);          // 离地越近越强，连续变化
+      const flowerK = clamp01((0.58-flowerZone(pos.x,pos.z))/0.38); // 粉紫花海渐弱到无
+      const slopeK  = clamp01((3.4-slopeHere)/1.8);
+      const zoneOK = wakeK<=0.05 && gh>2.4 && gh<30 && !bambooZone(pos.x,pos.z)
         && canyonInfo(pos.x,pos.z)>46 && Math.hypot(pos.x-TOWN.x,pos.z-TOWN.z)>72
         && riverInfo(pos.x,pos.z).d>24 && lakeInfo(pos.x,pos.z)>1.25
         && !SNOW_PEAKS.some(pk=>Math.hypot(pos.x-pk[0],pos.z-pk[1])<110);
-      const flutter = 0.72+0.28*Math.sin(elapsed*23)+0.14*Math.sin(elapsed*37.7);
-      const grassT = (soundOn&&onGrass) ? Math.min(0.26,skim*(0.02+speed*0.0042))*flutter : 0;
-      if (splashGain) splashGain.gain.value += (splashT-splashGain.gain.value)*0.30;
-      // 低频浪涌在浪头涌起时最厚，泡沫嘶声在浪花拍碎时最响
-      if (splashLowGain) splashLowGain.value += (splashBase*(0.45+0.75*surge)-splashLowGain.value)*0.22;
-      if (splashHissGain) splashHissGain.gain.value += (splashBase*Math.max(0,surge-0.25)*0.32-splashHissGain.gain.value)*0.35; // v14 泡沫声只做点缀
-      if (splashFilter) splashFilter.frequency.value = 360+speed*6+260*surge*wakeK; // v14 浪涌起时略变亮，整体保持哗啦低沉
-      // v14 离开绿色区域/贴水时沙沙声快速切断，不拖尾到水面上
-      if (grassGain) grassGain.gain.value += (grassT-grassGain.gain.value)*(grassT>0?0.22:0.55);
+      const flutter = 0.86+0.09*Math.sin(elapsed*17)+0.05*Math.sin(elapsed*29.3);
+      const grassT = (soundOn&&zoneOK)
+        ? Math.min(0.24, skim*(0.015+speed*0.0038))*heightK*flowerK*slopeK*flutter : 0;
+      const gTau = grassT>grassLevel ? 1.1 : 1.6; // 渐入1.1秒 / 渐出1.6秒，循序渐进
+      grassLevel += (grassT-grassLevel)*(1-Math.exp(-dt/gTau));
+      if (grassGain) grassGain.gain.value = grassLevel;
     }
     updateGroundPetals(dt);
   } else {
@@ -2407,9 +2468,10 @@ function step(dt){
     speedEl.textContent = 0;
     wakeK += (0-wakeK)*Math.min(1,dt*3);
     wakeUniforms.uWake.value = wakeK;
-    if (splashGain) splashGain.gain.value *= 0.9;
-    if (splashHissGain) splashHissGain.gain.value *= 0.9;
-    if (grassGain) grassGain.gain.value *= 0.9;
+    waterLevel *= 0.92; grassLevel *= 0.92;
+    if (splashGain) splashGain.gain.value = waterLevel;
+    if (splashHissGain) splashHissGain.gain.value = waterLevel*0.38;
+    if (grassGain) grassGain.gain.value = grassLevel;
     updateGroundPetals(dt);
   }
 

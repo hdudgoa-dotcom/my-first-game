@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v18</title>
+<title>花海飞行 v19</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v18</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v19</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -130,7 +130,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v18 =================
+/* ================= 花海飞行 v19 =================
+   v19：修复画面顿闪/卡顿（动态分辨率防抖、阴影每帧+太阳位置吸附防抖动、
+        花瓣矩阵局部上传、HUD节流、逻辑步数上限防追赶冻结、LOD迟滞防弹出）；
+        飞行速度越快摄像机越近（慢速拉远看全景，加速贴近人物），平滑过渡。
    v18：地面樱花瓣 15000→30000 片并铺满全岛陆地（草原/花海/小镇/竹海/峡谷等，
         只避开水面），花瓣更透明一点（地面 0.62→0.50、尾流 0.50→0.42）；
         上升/下降由慢到快（按住逐渐加速，松手逐渐减速）。
@@ -164,11 +167,11 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.4)); // v19 上限收一档保帧率稳定，防顿闪
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // v8: 软阴影太贵，换普通阴影保帧率
-renderer.shadowMap.autoUpdate = false; // 阴影隔帧更新，肉眼看不出、省一半阴影开销
+renderer.shadowMap.autoUpdate = true; // v19 阴影每帧更新：隔帧刷新会让影子一跳一跳（顿闪感）
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.13;
@@ -868,26 +871,36 @@ let groundPetals=null;
   scene.add(groundPetals);
 }
 const _gpM=new THREE.Matrix4(),_gpQ=new THREE.Quaternion(),_gpE=new THREE.Euler(),_gpV=new THREE.Vector3(),_gpS=new THREE.Vector3();
+// v19 花瓣防卡：只遍历被吹起的活动花瓣（不再每帧扫3万片），
+// 矩阵只上传变化的那一段（不再整表1.9MB每帧上传），这是顿闪卡顿的主因之一。
+const gPetalActive=[]; let gPetalScanT=0;
 function updateGroundPetals(dt){
   if(!groundPetals) return;
-  let dirty=false, activated=0;
+  let dirtyMin=1e9, dirtyMax=-1;
   const alt=pos.y-Math.max(heightAt(pos.x,pos.z),0);
   const blowR=15+speed*0.38;
   const canBlow=playing&&skim>0.22&&alt<9.5&&heightAt(pos.x,pos.z)>1.6;
-  for(let i=0;i<GPETAL_N;i++){
-    const ix=i*3;
-    if(gPetalState[i]===0){
-      if(!canBlow||activated>=300) continue; // v18 花瓣铺满后，每帧吹起上限同步提高
+  gPetalScanT-=dt;
+  if(canBlow&&gPetalScanT<=0){
+    gPetalScanT=0.05; // 吹起扫描节流到每秒20次，肉眼无差、省一大半CPU
+    let activated=0;
+    for(let i=0;i<GPETAL_N&&activated<300;i++){
+      if(gPetalState[i]!==0) continue;
+      const ix=i*3;
       const dx=gPetalPos[ix]-pos.x, dz=gPetalPos[ix+2]-pos.z;
       const d2=dx*dx+dz*dz;
       if(d2>blowR*blowR) continue;
       const d=Math.max(0.6,Math.sqrt(d2));
       const k=(1-d/blowR)*(0.55+skim)*(6+speed*0.30);
-      gPetalState[i]=1; activated++;
+      gPetalState[i]=1; activated++; gPetalActive.push(i);
       gPetalVel[ix]=dx/d*k-Math.sin(heading)*(3+speed*0.16)+(Math.random()-0.5)*3;
       gPetalVel[ix+1]=2.2+Math.random()*2.6+speed*0.075*(1-d/blowR);
       gPetalVel[ix+2]=dz/d*k-Math.cos(heading)*(3+speed*0.16)+(Math.random()-0.5)*3;
-    } else if(gPetalState[i]===1){
+    }
+  }
+  for(let ai=gPetalActive.length-1;ai>=0;ai--){
+    const i=gPetalActive[ai], ix=i*3;
+    if(gPetalState[i]===1){
       gPetalVel[ix+1]-=dt*5.6;
       const drag=Math.max(0,1-dt*1.15);
       gPetalVel[ix]*=drag; gPetalVel[ix+2]*=drag;
@@ -902,12 +915,12 @@ function updateGroundPetals(dt){
         gPetalPos[ix+1]=gy; gPetalState[i]=2; gPetalTimer[i]=1.1+Math.random()*1.4;
         gPetalRot[ix]=0; gPetalRot[ix+2]=0;
       }
-      dirty=true;
     } else {
       gPetalTimer[i]-=dt;
       if(gPetalTimer[i]<=0){ // 落定一会儿后悄悄回到花海原位，下一圈还能再吹
         gPetalPos[ix]=gPetalBase[ix]; gPetalPos[ix+1]=gPetalBase[ix+1]; gPetalPos[ix+2]=gPetalBase[ix+2];
-        gPetalState[i]=0; dirty=true;
+        gPetalState[i]=0;
+        gPetalActive[ai]=gPetalActive[gPetalActive.length-1]; gPetalActive.pop();
       } else continue;
     }
     _gpE.set(gPetalRot[ix],gPetalRot[ix+1],gPetalRot[ix+2]); _gpQ.setFromEuler(_gpE);
@@ -915,9 +928,13 @@ function updateGroundPetals(dt){
     const sc=gPetalScale[i]; _gpS.set(sc,sc,sc);
     _gpM.compose(_gpV,_gpQ,_gpS);
     groundPetals.setMatrixAt(i,_gpM);
-    dirty=true;
+    if(i<dirtyMin)dirtyMin=i; if(i>dirtyMax)dirtyMax=i;
   }
-  if(dirty) groundPetals.instanceMatrix.needsUpdate=true;
+  if(dirtyMax>=0){
+    const attr=groundPetals.instanceMatrix;
+    if(attr.updateRange){ attr.updateRange.offset=dirtyMin*16; attr.updateRange.count=(dirtyMax-dirtyMin+1)*16; }
+    attr.needsUpdate=true;
+  }
 }
 
 // ---------- 程序贴图：墙板 / 瓦片 / 木纹（质感不靠方块色） ----------
@@ -2164,7 +2181,7 @@ const speedEl = document.getElementById("speedNum");
 const hintEl = document.getElementById("hintHud");
 const toastEl = document.getElementById("toast");
 const regionEl = document.getElementById("regionHud");
-let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0;
+let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDistSmooth=20; // v19 HUD节流+相机距离平滑量
 let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
 let toastTimer = 0;
 function toast(msg, ms){
@@ -2424,6 +2441,8 @@ function step(dt){
       clearTimeout(regionTimer);
       regionTimer=setTimeout(()=>regionEl.classList.remove("show"),3400);
     }
+    hudT-=dt; // v19 HUD每0.12秒刷一次：每帧写DOM会引起布局抖动/顿闪
+    if(hudT<=0){ hudT=0.12;
     if (gotCount >= 12){
       hintEl.textContent = "🎉 宝藏集齐！继续自由飞吧";
     } else if (nearestT){
@@ -2438,9 +2457,11 @@ function step(dt){
       const vert = dyStar > 8 ? " · 在上面⬆" : (dyStar < -8 ? " · 在下面⬇" : "");
       hintEl.textContent = `⭐ ${arrow} 最近的星星还有 ${Math.round(nearest)} 米${vert}`;
     }
-    speedEl.textContent = Math.round(speed * 3.6);
+    const spdTxt=Math.round(speed * 3.6);
+    if(speedEl.textContent!=spdTxt) speedEl.textContent = spdTxt;
     speedEl.style.color = speed>45 ? "#ffd94d" : (speed>28 ? "#ffb3d9" : "#fff");
     speedEl.style.transform = "scale(" + (1 + boostLevel*0.38).toFixed(3) + ")"; // v17 加速时速度数字放大
+    } // v19 HUD节流结束
     if (windGain && soundOn){
       // v17 风声：加速时明显更响（上限约0.34）、音调更高，像风呼啸过耳
       const windT = 0.015 + speed*0.0028 + boostLevel*0.11;
@@ -2560,10 +2581,16 @@ function step(dt){
   }
 
   // 相机跟随（平滑，不晕）
-  const camDist = 15 + speed*0.24 + boostLevel*5; // v17 加速相机拉远，速度感更强
+  // v19 速度越快摄像机越近：慢速约20（看全景）、巡航18约20、加速68约13、
+  // 贴地疾驰90约10，人物越飞越大越贴脸；距离平滑过渡不跳变。
+  const camDistTarget = playing
+    ? THREE.MathUtils.clamp(20 - Math.max(0,speed-16)*0.135 - boostLevel*1.2, 9.5, 20)
+    : 24;
+  camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*2.6);
+  const camDist = camDistSmooth;
   const behind = new THREE.Vector3(
     pos.x - Math.sin(heading)*camDist,
-    pos.y + 5.2 - climbVel*0.14 - pitch*2.2,
+    pos.y + (2.1+camDist*0.165) - climbVel*0.14 - pitch*2.2,
     pos.z - Math.cos(heading)*camDist
   );
   const camGround = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
@@ -2575,13 +2602,16 @@ function step(dt){
   camera.position.copy(camPos);
   // v17 FOV：加速时视野大幅扩张（最高约96），按下就开始胀、不用等速度爬满
   const targetFov = playing ? Math.min(96, 62 + Math.min(24, Math.max(0,speed-21)*0.55) + skim*4 + boostLevel*10) : 62;
-  if (Math.abs(camera.fov-targetFov) > 0.05){
+  if (Math.abs(camera.fov-targetFov) > 0.18){ // v19 阈值加大，少重算投影矩阵防微抖
     camera.fov += (targetFov-camera.fov)*Math.min(1,dt*(boostLevel>0.05?7:5));
     camera.updateProjectionMatrix();
   }
-  sun.position.set(pos.x+170, pos.y+230, pos.z+95);
-  sun.target.position.copy(pos);
-  camera.lookAt(pos.x + Math.sin(heading)*16, pos.y + 1.6 + pitch*7, pos.z + Math.cos(heading)*16);
+  // v19 太阳/阴影目标吸附到2单位网格：连续跟随会让阴影纹理游动闪烁
+  const snapX=Math.round(pos.x/2)*2, snapZ=Math.round(pos.z/2)*2;
+  sun.position.set(snapX+170, pos.y+230, snapZ+95);
+  sun.target.position.set(snapX, pos.y, snapZ);
+  const lookAhead = THREE.MathUtils.clamp(16 - Math.max(0,speed-16)*0.09, 7, 16); // v19 越快看得越近，人物保持画面中心
+  camera.lookAt(pos.x + Math.sin(heading)*lookAhead, pos.y + 1.6 + pitch*7, pos.z + Math.cos(heading)*lookAhead);
 
   // v8 LOD：每0.5秒查一次，远房子整组隐藏、中距离藏小细节，绘制次数大减
   lodT -= dt;
@@ -2589,10 +2619,13 @@ function step(dt){
     lodT = 0.5;
     for (const hg of houseGroups){
       const d = Math.hypot(pos.x-hg.userData.cx, pos.z-hg.userData.cz);
-      hg.visible = d < 540;
+      hg.visible = hg.visible ? d < 585 : d < 520; // v19 LOD迟滞：在边界来回飞不再弹出闪烁
       if (hg.visible){
-        const showDetail = d < 165;
-        for (const dm of hg.userData.detailMeshes) dm.visible = showDetail;
+        const showDetail = hg.userData.detailOn ? d < 190 : d < 150;
+        if(showDetail!==hg.userData.detailOn){
+          hg.userData.detailOn = showDetail;
+          for (const dm of hg.userData.detailMeshes) dm.visible = showDetail;
+        }
       }
     }
   }
@@ -2664,7 +2697,7 @@ function step(dt){
       dm.compose(dv,dq,ds);
       splashDrops.setMatrixAt(i,dm);
     }
-    splashDrops.instanceMatrix.needsUpdate = true;
+    if(splashLife.some(v=>v>0)) splashDrops.instanceMatrix.needsUpdate = true; // v19 无水花不上传
     const fq=_foamQ;
     for(let i=0;i<FOAM_N;i++){
       if(foamLife[i]<=0) continue;
@@ -2677,7 +2710,7 @@ function step(dt){
       dm.compose(dv,fq,ds);
       foamRings.setMatrixAt(i,dm);
     }
-    foamRings.instanceMatrix.needsUpdate = true;
+    if(foamLife.some(v=>v>0)) foamRings.instanceMatrix.needsUpdate = true;
   }
 
   // 花瓣粒子更新
@@ -2691,36 +2724,40 @@ function step(dt){
     trailPos[i*3+1] += trailVel[i*3+1]*dt;
     trailPos[i*3+2] += trailVel[i*3+2]*dt;
   }
-  trailGeo.attributes.position.needsUpdate = true;
+  if(trailLife.some(v=>v>0)) trailGeo.attributes.position.needsUpdate = true; // v19 无尾流不上传
 }
 
 // 主循环：固定 60 次/秒逻辑更新，渲染跟屏幕走
 let last = performance.now(), acc = 0;
-let dynRatio = Math.min(devicePixelRatio, 1.6), frameAvg = 16, dynTimer = 0, frameNo = 0;
+let dynRatio = Math.min(devicePixelRatio, 1.4), frameAvg = 16, dynTimer = 0, dynCooldown = 0;
 const STEP = 1/60;
 function loop(now){
   requestAnimationFrame(loop);
   let frame = (now - last)/1000;
   last = now;
-  if (frame > 0.25) frame = 0.25;
+  if (frame > 0.1) frame = 0.1; // v19 卡一下不追赶：最多补3步，多余时间丢掉，防冻结式顿挫
   acc += frame;
-  while (acc >= STEP){ step(STEP); acc -= STEP; }
-  frameNo++;
-  renderer.shadowMap.needsUpdate = (frameNo % 2 === 0); // 阴影隔帧刷新
+  let steps = 0;
+  while (acc >= STEP && steps < 3){ step(STEP); acc -= STEP; steps++; }
+  if (acc >= STEP) acc = 0;
   renderer.render(scene, camera);
-  // 动态分辨率：掉帧自动降、流畅再升回，画质和帧率兼顾
-  frameAvg = frameAvg*0.95 + Math.min(frame*1000,50)*0.05;
-  dynTimer += frame;
-  if (dynTimer > 0.8){
+  // v19 动态分辨率防抖：每2.5秒才评估、升降都要过冷却期、步子小，
+  // 不再0.8秒一升一降反复重建画布（那是画面顿闪的主因之一）
+  frameAvg = frameAvg*0.97 + Math.min(frame*1000,50)*0.03;
+  dynTimer += frame; dynCooldown -= frame;
+  if (dynTimer > 2.5 && dynCooldown <= 0){
     dynTimer = 0;
-    const maxR = Math.min(devicePixelRatio, 1.6);
-    if (frameAvg > 19 && dynRatio > 0.75){ dynRatio = Math.max(0.75, dynRatio-0.2); renderer.setPixelRatio(dynRatio); }
-    else if (frameAvg < 12.5 && dynRatio < maxR){ dynRatio = Math.min(maxR, dynRatio+0.15); renderer.setPixelRatio(dynRatio); }
+    const maxR = Math.min(devicePixelRatio, 1.4);
+    if (frameAvg > 20.5 && dynRatio > 0.8){ dynRatio = Math.max(0.8, dynRatio-0.12); renderer.setPixelRatio(dynRatio); dynCooldown = 4; }
+    else if (frameAvg < 11 && dynRatio < maxR){ dynRatio = Math.min(maxR, dynRatio+0.08); renderer.setPixelRatio(dynRatio); dynCooldown = 6; }
   }
 }
 requestAnimationFrame(loop);
 
+let lastW = innerWidth, lastH = innerHeight;
 addEventListener("resize", ()=>{
+  if (Math.abs(innerWidth-lastW) < 2 && Math.abs(innerHeight-lastH) < 2) return; // v19 地址栏伸缩不重建画布防闪
+  lastW = innerWidth; lastH = innerHeight;
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);

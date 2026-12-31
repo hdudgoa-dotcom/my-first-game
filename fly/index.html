@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v8</title>
+<title>花海飞行 v9</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -95,7 +95,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v8</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v9</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -111,7 +111,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v8 · 横屏疾驰版 · 俯仰80° · 流畅写实版 · 花海 / 草原 / 竹海 / 浮空岛</div>
+  <div class="ver">v9 · 横屏疾驰版 · 贴地平飞 · 海面沟壑 · 草浪版 · 花海 / 草原 / 竹海 / 浮空岛</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、翡翠草原、竹海与镜湖河谷<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -124,7 +124,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v8 =================
+/* ================= 花海飞行 v9 =================
+   v9：贴地俯仰收敛接近水平、贴海沟壑+两侧水花、风吹草浪更明显、贴地气流强力分草。
    v8：人物前倾/后仰最大80°、治卡顿（动态分辨率/LOD/减阴影与绘制）、画面更真实、建模细节质感。
    v7：向上飞身体上仰、向下飞身体下俯，俯仰平滑跟随升降。
    v6：加速/贴地疾驰大幅提速、气流吹开草与花瓣、建模精细、摇杆上移更灵敏、任务箭头与移动同向。
@@ -351,6 +352,12 @@ const ISLAND_R = 430;
 
 // ---------- 水体：透明渐变 + 波浪 + 太阳反光 + 岸边泡沫 ----------
 const waterUniformsList = [];
+// v9 海面沟壑：玩家贴海疾驰时，水面被气流撕开一道沟、两侧翻起浪花
+const wakeUniforms = {
+  uWakePlayer:{value:new THREE.Vector3(0,-100,0)},
+  uWakeHeading:{value:new THREE.Vector2(0,1)},
+  uWake:{value:0}
+};
 function makeWaterMaterial(opts){
   const o = Object.assign({ shallow:0x7fd4d8, deep:0x146b96, alpha:0.82, flow:0, edgeFoam:0 }, opts||{});
   const uniforms = {
@@ -358,26 +365,39 @@ function makeWaterMaterial(opts){
     uShallow:{value:new THREE.Color(o.shallow)},
     uDeep:{value:new THREE.Color(o.deep)},
     uAlpha:{value:o.alpha}, uFlow:{value:o.flow}, uEdgeFoam:{value:o.edgeFoam},
-    uSunDir:{value:new THREE.Vector3(0.55,0.72,0.30).normalize()}
+    uSunDir:{value:new THREE.Vector3(0.55,0.72,0.30).normalize()},
+    uWakePlayer:wakeUniforms.uWakePlayer,
+    uWakeHeading:wakeUniforms.uWakeHeading,
+    uWake:wakeUniforms.uWake
   };
   waterUniformsList.push(uniforms);
   return new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
-      uniform float uTime; varying vec3 vW; varying vec2 vUv;
+      uniform float uTime; uniform vec3 uWakePlayer; uniform vec2 uWakeHeading; uniform float uWake;
+      varying vec3 vW; varying vec2 vUv; varying float vGroove; varying float vWakeFoam;
       void main(){
         vUv=uv;
         vec4 wp=modelMatrix*vec4(position,1.0);
         float w=sin(wp.x*0.11+uTime*1.5)*0.16+cos(wp.z*0.13-uTime*1.2)*0.14
                +sin((wp.x+wp.z)*0.045+uTime*0.7)*0.20;
-        wp.y+=w;
+        // 沟壑：玩家身后一道被撕开的沟，越往后越宽越浅；沟两侧隆起浪脊
+        vec2 rel=wp.xz-uWakePlayer.xz;
+        float behind=-dot(rel,uWakeHeading);
+        float side=dot(rel,vec2(-uWakeHeading.y,uWakeHeading.x));
+        float gw=1.3+max(behind,0.0)*0.14;
+        float along=smoothstep(-2.0,3.0,behind)*exp(-max(behind,0.0)*0.035);
+        float groove=exp(-(side*side)/(gw*gw))*along*uWake;
+        float ridge=exp(-pow(abs(side)-gw*1.55,2.0)/2.6)*along*uWake;
+        vGroove=groove; vWakeFoam=ridge;
+        wp.y+=w-groove*0.85+ridge*0.55;
         vW=wp.xyz;
         gl_Position=projectionMatrix*viewMatrix*wp;
       }`,
     fragmentShader:`
       uniform float uTime,uAlpha,uFlow,uEdgeFoam;
       uniform vec3 uShallow,uDeep,uSunDir;
-      varying vec3 vW; varying vec2 vUv;
+      varying vec3 vW; varying vec2 vUv; varying float vGroove; varying float vWakeFoam;
       float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
@@ -413,14 +433,18 @@ function makeWaterMaterial(opts){
           foam=smoothstep(0.72,0.98,band)*smoothstep(390.0,300.0,r)*smoothstep(215.0,275.0,r);
         }
         col=mix(col,vec3(1.0),clamp(foam,0.0,1.0)*0.75);
-        float alpha=uAlpha*(0.62+0.38*depth)+fres*0.18+foam*0.25;
+        // v9 沟壑：沟底更深更暗，沟沿翻白浪花（带噪声破碎感）
+        col=mix(col,uDeep*0.55,clamp(vGroove,0.0,1.0)*0.75);
+        float wakeFoam=vWakeFoam*(0.55+0.65*noise(p*1.35+vec2(uTime*2.6,-uTime*1.9)));
+        col=mix(col,vec3(1.0),clamp(wakeFoam,0.0,1.0)*0.9);
+        float alpha=uAlpha*(0.62+0.38*depth)+fres*0.18+foam*0.25+clamp(vWakeFoam,0.0,1.0)*0.3;
         float dist=length(cameraPosition-vW);
         col=mix(col,vec3(0.84,0.91,0.93),smoothstep(300.0,1150.0,dist)*0.75); // 雾
         gl_FragColor=vec4(col,clamp(alpha,0.0,0.96));
       }`
   });
 }
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,56,56), makeWaterMaterial({alpha:0.88}));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000,3000,96,96), makeWaterMaterial({alpha:0.88}));
 sea.rotation.x=-Math.PI/2; sea.position.y=0; sea.renderOrder=2;
 scene.add(sea);
 // 沿真实海岸线（高度≈0 的等高线）铺一圈泡沫带
@@ -603,16 +627,21 @@ function scatter(count, test){
          vec3 iPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
          float bendK = clamp(position.y / 1.55, 0.0, 1.0);
          bendK *= bendK;
-         float sway = sin(uTime*2.1 + iPos.x*0.35 + iPos.z*0.28) * 0.16
-                    + sin(uTime*3.7 + iPos.z*0.6) * 0.06;
-         transformed.x += sway * bendK;
-         transformed.z += sway * 0.55 * bendK;
+         // v9 风吹草浪：一波波阵风扫过草地，波峰处草整片倒伏起伏
+         float gust = 0.5 + 0.5*sin(uTime*1.15 - iPos.x*0.055 - iPos.z*0.038
+                                    + sin(iPos.z*0.021 + uTime*0.4)*2.2);
+         float wave = sin(uTime*2.7 - iPos.x*0.30 - iPos.z*0.22) * (0.16 + gust*0.30)
+                    + sin(uTime*4.6 + iPos.z*0.65 + iPos.x*0.2) * 0.07;
+         transformed.x += wave * bendK;
+         transformed.z += wave * 0.62 * bendK;
+         transformed.y -= max(wave,0.0) * 0.38 * bendK;
          vec2 away = iPos.xz - uPlayer.xz;
          float distP = length(away);
-         float press = smoothstep(9.0 + uAir*9.0, 0.0, distP) * smoothstep(9.0, 1.5, uPlayer.y - iPos.y);
-         press *= 0.55 + uAir*1.5;
-         if (distP > 0.01) transformed.xz += normalize(away) * press * 1.7 * bendK;
-         transformed.y -= press * 0.8 * bendK;
+         // v9 贴地气流强力吹开：范围更大、向两侧分开更远、压得更低
+         float press = smoothstep(13.0 + uAir*15.0, 0.0, distP) * smoothstep(12.0, 1.0, uPlayer.y - iPos.y);
+         press *= 0.85 + uAir*2.6;
+         if (distP > 0.01) transformed.xz += normalize(away) * press * 2.7 * bendK;
+         transformed.y -= press * 1.05 * bendK;
        #endif`);
   };
   const grass = new THREE.InstancedMesh(bladeGeo, gMat, grassPts.length);
@@ -1226,6 +1255,78 @@ const windLines=new THREE.Points(windGeo,new THREE.PointsMaterial({
 windLines.frustumCulled=false; scene.add(windLines);
 for(let i=0;i<WIND_N;i++) windPos[i*3+1]=-200;
 
+// ---------- v9 水花：贴海疾驰时两侧浪花 + 身后水幕 ----------
+const SPLASH_N=650;
+const splashPos=new Float32Array(SPLASH_N*3), splashVel=new Float32Array(SPLASH_N*3);
+const splashLife=new Float32Array(SPLASH_N);
+let splashHead=0, splashAcc=0, wakeK=0;
+const splashGeo=new THREE.BufferGeometry();
+splashGeo.setAttribute("position",new THREE.BufferAttribute(splashPos,3));
+const splash=new THREE.Points(splashGeo,new THREE.PointsMaterial({
+  color:0xeaf7ff,size:0.62,transparent:true,opacity:0.88,depthWrite:false,sizeAttenuation:true}));
+splash.frustumCulled=false; splash.renderOrder=4; scene.add(splash);
+for(let i=0;i<SPLASH_N;i++){ splashPos[i*3+1]=-200; splashLife[i]=0; }
+// v9 沟壑尾迹带：海面网格太粗画不出沟，用一条跟随玩家的带子画撕开的沟+两侧浪脊
+const wakeRibbonUniforms={ uTime:{value:0}, uWake:wakeUniforms.uWake };
+waterUniformsList.push(wakeRibbonUniforms);
+const wakeRibbon=(()=>{
+  const g=new THREE.PlaneGeometry(32,115,28,64);
+  g.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({
+    uniforms:wakeRibbonUniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    vertexShader:`
+      uniform float uTime; uniform float uWake;
+      varying vec2 vUv; varying float vGroove; varying float vRidge;
+      void main(){
+        vUv=uv;
+        vec3 p=position;
+        float behind=(1.0-uv.y)*115.0;
+        float side=(uv.x-0.5)*32.0;
+        float gw=1.25+behind*0.135;
+        float along=smoothstep(0.0,4.0,behind)*exp(-behind*0.030);
+        float groove=exp(-(side*side)/(gw*gw))*along*uWake;
+        float ridge=exp(-pow(abs(side)-gw*1.6,2.0)/3.2)*along*uWake;
+        vGroove=groove; vRidge=ridge;
+        p.y += -groove*0.8 + ridge*0.65 + sin(behind*0.55-uTime*7.0)*0.08*along*uWake;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+      }`,
+    fragmentShader:`
+      uniform float uTime; uniform float uWake;
+      varying vec2 vUv; varying float vGroove; varying float vRidge;
+      float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+      void main(){
+        float behind=(1.0-vUv.y)*115.0;
+        float side=(vUv.x-0.5)*32.0;
+        float n=noise(vec2(side*1.5, behind*0.55-uTime*3.2));
+        float n2=noise(vec2(side*3.4+9.0, behind*1.3-uTime*5.5));
+        // 沟底：深蓝暗水，带流动纹
+        vec3 col=mix(vec3(0.03,0.30,0.46), vec3(0.10,0.52,0.66), n);
+        float a=vGroove*0.82;
+        // 两侧浪脊：翻白泡沫，噪声破碎
+        float foam=vRidge*(0.45+0.75*n2);
+        col=mix(col,vec3(1.0),clamp(foam,0.0,1.0));
+        a=max(a, clamp(foam,0.0,1.0)*0.95);
+        // 沟内零星白沫
+        float inner=vGroove*smoothstep(0.72,0.95,n2)*0.8;
+        col=mix(col,vec3(1.0),inner); a=max(a,inner*0.9);
+        a*=smoothstep(0.0,0.06,vUv.y)*uWake;
+        if(a<0.01) discard;
+        gl_FragColor=vec4(col,clamp(a,0.0,0.96));
+      }`
+  }));
+  m.renderOrder=3; m.frustumCulled=false; m.visible=false;
+  scene.add(m); return m;
+})();
+let wakeYaw=0;
+function spawnSplash(x,y,z,vx,vy,vz){
+  const i=splashHead; splashHead=(splashHead+1)%SPLASH_N;
+  splashPos[i*3]=x; splashPos[i*3+1]=y; splashPos[i*3+2]=z;
+  splashVel[i*3]=vx; splashVel[i*3+1]=vy; splashVel[i*3+2]=vz;
+  splashLife[i]=0.7+Math.random()*0.55;
+}
+
 // ---------- 12 颗星星宝藏 ----------
 const TREASURE_SPOTS = [
   [TOWN.x, TOWN.z, 18],        // 小镇上空
@@ -1519,6 +1620,44 @@ function step(dt){
       }
     }
 
+    // v9 贴海疾驰：海面撕开沟壑 + 两侧水花喷溅 + 身后水幕追随
+    {
+      const overSea = heightAt(pos.x,pos.z) < 0.6;
+      const seaAlt = pos.y;
+      const wakeTarget = (overSea && seaAlt < 9.5)
+        ? Math.min(1,(9.5-seaAlt)/7) * Math.min(1.25, 0.35+speed/42) : 0;
+      wakeK += (wakeTarget-wakeK)*Math.min(1,dt*5);
+      wakeUniforms.uWake.value = wakeK;
+      wakeUniforms.uWakePlayer.value.copy(pos);
+      wakeUniforms.uWakeHeading.value.set(Math.sin(heading), Math.cos(heading));
+      if (wakeK > 0.12){
+        splashAcc += dt * (30 + speed*2.6) * wakeK;
+        const nS = Math.floor(splashAcc); splashAcc -= nS;
+        const fx=Math.sin(heading), fz=Math.cos(heading);
+        const sx=Math.cos(heading), sz=-Math.sin(heading); // 右侧方向
+        for(let i=0;i<nS;i++){
+          const side=Math.random()<0.5?-1:1;
+          const back=Math.random()*7;
+          if (Math.random()<0.72){
+            // 两侧浪花：向外上方喷出，带一点向后
+            spawnSplash(
+              pos.x-fx*back+sx*side*(1.2+back*0.16), 0.35, pos.z-fz*back+sz*side*(1.2+back*0.16),
+              sx*side*(3.5+Math.random()*4.5+speed*0.07)-fx*(2+Math.random()*3),
+              3.2+Math.random()*4.6+speed*0.055,
+              sz*side*(3.5+Math.random()*4.5+speed*0.07)-fz*(2+Math.random()*3));
+          } else {
+            // 身后水幕：沟里翻起的水墙
+            spawnSplash(
+              pos.x-fx*(2+back*1.4)+(Math.random()-0.5)*2.4, 0.4,
+              pos.z-fz*(2+back*1.4)+(Math.random()-0.5)*2.4,
+              -fx*(3+Math.random()*4)+(Math.random()-0.5)*2,
+              4.5+Math.random()*5.5+speed*0.06,
+              -fz*(3+Math.random()*4)+(Math.random()-0.5)*2);
+          }
+        }
+      }
+    }
+
     // 收集宝藏
     let nearest = 1e9, nearestT = null;
     treasures.forEach(t=>{
@@ -1573,6 +1712,8 @@ function step(dt){
     pos.set(Math.cos(a)*215, 50+Math.sin(elapsed*0.4)*5, Math.sin(a)*215);
     heading = -a;
     speedEl.textContent = 0;
+    wakeK += (0-wakeK)*Math.min(1,dt*3);
+    wakeUniforms.uWake.value = wakeK;
   }
 
   // 主角姿态
@@ -1580,7 +1721,7 @@ function step(dt){
   if (window.__grassUniforms){
     window.__grassUniforms.uTime.value = elapsed;
     window.__grassUniforms.uPlayer.value.copy(pos);
-    window.__grassUniforms.uAir.value = playing ? skim*Math.min(1.4,speed/38) : 0;
+    window.__grassUniforms.uAir.value = playing ? skim*Math.min(1.9,speed/30) : 0;
   }
   // 风线：速度越快越密越亮，从身边向后掠过
   {
@@ -1611,11 +1752,17 @@ function step(dt){
   // pitch 用指数平滑过渡，松手后慢慢回平，不会猛地跳变。
   // v8: 前倾/后仰最大 80°（1.40 弧度）。满推上升身体几乎竖着上仰，满推下降几乎竖着下俯；
   // 半推约 40°，松手平滑回平。输入+实际升降速度一起算，拖动升降也跟随。
-  const MAX_PITCH = 1.396; // 80°
-  const targetPitch = playing
-    ? THREE.MathUtils.clamp(smoothClimb*1.18 + climbVel*0.022, -MAX_PITCH, MAX_PITCH)
-    : 0;
-  pitch += (targetPitch - pitch) * Math.min(1, dt*5.5);
+  const MAX_PITCH = 1.396; // 80°（高空满推）
+  // v9 贴地飞行俯仰收敛：越贴地/贴海，身体越接近水平疾驰，不再80°扎地；
+  // 高空仍保留80°前倾后仰。贴地时下俯最多约10°、上仰最多约16°。
+  const altNow = pos.y - Math.max(heightAt(pos.x,pos.z),0);
+  const lowK = playing ? THREE.MathUtils.clamp((10-altNow)/7.5,0,1) : 0;
+  const lowSmooth = lowK*lowK*(3-2*lowK);
+  const maxUp = MAX_PITCH*(1-lowSmooth) + 0.28*lowSmooth;
+  const maxDown = MAX_PITCH*(1-lowSmooth) + 0.17*lowSmooth;
+  let targetPitch = playing ? (smoothClimb*1.18 + climbVel*0.022) : 0;
+  targetPitch = THREE.MathUtils.clamp(targetPitch, -maxDown, maxUp);
+  pitch += (targetPitch - pitch) * Math.min(1, dt*(5.5+lowSmooth*4));
   rider.rotation.order = "YXZ";   // 先转向，再俯仰，再压弯，三个姿态互不串轴
   rider.rotation.y = heading + Math.PI;
   rider.rotation.x = pitch;
@@ -1661,6 +1808,17 @@ function step(dt){
   // 环境动画
   waterUniformsList.forEach(u=>{ u.uTime.value=elapsed; });
   seaFoam.material.opacity = 0.30 + Math.sin(elapsed*1.4)*0.13;
+  // v9 沟壑尾迹带跟随（朝向平滑，转弯时尾迹自然滞后弯曲感）
+  {
+    let dyaw=heading-wakeYaw;
+    while(dyaw>Math.PI)dyaw-=Math.PI*2;
+    while(dyaw<-Math.PI)dyaw+=Math.PI*2;
+    wakeYaw+=dyaw*Math.min(1,dt*3.2);
+    const wfx=Math.sin(wakeYaw), wfz=Math.cos(wakeYaw);
+    wakeRibbon.position.set(pos.x-wfx*50, 0.30, pos.z-wfz*50);
+    wakeRibbon.rotation.y=wakeYaw+Math.PI;
+    wakeRibbon.visible=wakeK>0.03;
+  }
   floatWaterfalls.forEach((f,i)=>{ f.material.opacity=0.34+Math.sin(elapsed*2.6+i*1.7)*0.12; });
   waterfallParts.forEach((p,i)=>{
     if (i===0) p.material.opacity = 0.62 + Math.sin(elapsed*6)*0.14;
@@ -1690,6 +1848,18 @@ function step(dt){
     const s = 1 + Math.sin(elapsed*3 + t.userData.phase)*0.12;
     t.userData.star.scale.set(s, s*1.5, s);
   });
+
+  // v9 水花粒子更新：重力落回海面
+  for (let i=0;i<SPLASH_N;i++){
+    if (splashLife[i] <= 0) continue;
+    splashLife[i] -= dt;
+    if (splashLife[i] <= 0 || splashPos[i*3+1] < -0.5){ splashPos[i*3+1]=-200; splashLife[i]=0; continue; }
+    splashVel[i*3+1] -= dt*13.5;
+    splashPos[i*3]   += splashVel[i*3]*dt;
+    splashPos[i*3+1] += splashVel[i*3+1]*dt;
+    splashPos[i*3+2] += splashVel[i*3+2]*dt;
+  }
+  splashGeo.attributes.position.needsUpdate = true;
 
   // 花瓣粒子更新
   for (let i=0;i<TRAIL_N;i++){

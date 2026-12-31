@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v23</title>
+<title>花海飞行 v24</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v23</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v24</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -117,7 +117,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v23 · 噪音降低 · 镜头距离稳定 · 贴水贴草声修回 · 升降更快 · 更流畅</div>
+  <div class="ver">v24 · 升降更快 · 下降冲刺加速 · 贴水流水声重做</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v23 =================
+/* ================= 花海飞行 v24 =================
+   v24：上升/下降整体加快；下降停滞缩短到约0.22秒，之后约0.65秒冲到约40；
+        贴水声重做为粉红噪声低频水体+咕嘟共振+极少水滴高频，不再是白噪声沙沙/嘶声。
    v23：飞行噪音大幅降低（风声上限约0.28→0.07，不再盖住贴水/贴草声）；
         镜头距离随速度变化幅度收小（巡航约17.4→满速约14.5，原20→9.5），
         FOV扩张收小、相机跟随加快，速度快镜头不再跑远；
@@ -2097,7 +2099,7 @@ const treasures = [];
 }
 
 // ---------- 音效（WebAudio 合成，不用下载文件） ----------
-let audioCtx = null, soundOn = true, windGain = null, windFilter = null, splashGain = null, grassGain = null, splashFilter = null, splashFilter2 = null, splashLowGain = null, splashHissGain = null;
+let audioCtx = null, soundOn = true, windGain = null, windFilter = null, splashGain = null, grassGain = null, splashFilter = null, splashFilter2 = null, splashLowGain = null, splashHissGain = null, splashGurgleFilter = null;
 let waterLevel = 0, grassLevel = 0; // v16 声音平滑电平（渐入渐出，不突兀）
 let audioZoneT = 0, waterProxK = 0, grassZoneK = 0; // v23 声音区域判定缓存（节流+触发放宽）
 function initAudio(){
@@ -2118,18 +2120,30 @@ function initAudio(){
     src.connect(filter).connect(windGain).connect(audioCtx.destination);
     src.start();
     // v10 水花哗啦声：低频噪声 + 咕嘟感调制，贴海越快越响
-    const mkNoise=(type,freq,q,rate)=>{
-      const s2=audioCtx.createBufferSource(); s2.buffer=buf; s2.loop=true; s2.playbackRate.value=rate;
+    const mkNoise=(type,freq,q,rate,useBuf)=>{
+      const s2=audioCtx.createBufferSource(); s2.buffer=useBuf||buf; s2.loop=true; s2.playbackRate.value=rate;
       const f2=audioCtx.createBiquadFilter(); f2.type=type; f2.frequency.value=freq; f2.Q.value=q;
       const g2=audioCtx.createGain(); g2.gain.value=0;
       s2.connect(f2).connect(g2).connect(audioCtx.destination); s2.start();
       return {gain:g2,filter:f2};
     };
-    // v16 贴水流水声：连续流动的哗哗水流（不是浪花一波波拍打，也不是沙沙）。
-    // 三层宽频噪声 + 主循环里滤波频率缓慢扫动，听感像水流过耳边、咕嘟流动。
-    const sp=mkNoise("bandpass",750,0.35,0.7); splashGain=sp.gain; splashFilter=sp.filter;
-    const sp2=mkNoise("lowpass",380,0.4,0.55);
-    const sp3=mkNoise("bandpass",1250,0.6,0.9); splashHissGain=sp3.gain; splashFilter2=sp3.filter;
+    // v24 贴水流水声重做：旧版三层都是白噪声，白噪声本身就是沙沙/嘶声，
+    // 再怎么调滤波都像噪音。改用粉红噪声（低频厚、高频弱，像真实水体）：
+    // 主体低通水体 + 中低频咕嘟共振 + 极少量水滴高频点缀。
+    const wlen = audioCtx.sampleRate * 4;
+    const wbuf = audioCtx.createBuffer(1, wlen, audioCtx.sampleRate);
+    const wdata = wbuf.getChannelData(0);
+    let pb0=0,pb1=0,pb2=0;
+    for (let i=0;i<wlen;i++){
+      const white = Math.random()*2-1;
+      pb0 = 0.997*pb0 + white*0.029;
+      pb1 = 0.985*pb1 + white*0.032;
+      pb2 = 0.950*pb2 + white*0.048;
+      wdata[i] = (pb0+pb1+pb2+white*0.05) * 3.2; // 粉红噪声近似
+    }
+    const sp=mkNoise("lowpass",620,0.5,0.85,wbuf); splashGain=sp.gain; splashFilter=sp.filter;
+    const sp2=mkNoise("bandpass",430,1.1,0.7,wbuf); splashGurgleFilter=sp2.filter;
+    const sp3=mkNoise("bandpass",2100,0.7,1.0,wbuf); splashHissGain=sp3.gain; splashFilter2=sp3.filter;
     // 把第二路低频水声并到 splashGain 控制（用恒定增益转发）
     // v10 草沙沙声：高频细噪声，贴地吹开草时响起
     const gr=mkNoise("bandpass",4300,0.8,1.35); grassGain=gr.gain;
@@ -2222,7 +2236,7 @@ renderer.domElement.addEventListener("pointermove", e=>{
   const dx = e.clientX - dragX, dy = e.clientY - dragY;
   dragX = e.clientX; dragY = e.clientY;
   heading -= dx * 0.0062; // v11 拖动灵敏度调低
-  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.08, -27, 20); // v20 拖动也够到下降冲刺/上升爆发速度
+  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.11, -40, 30); // v24 拖动升降也更快
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
 renderer.domElement.addEventListener("pointerup", dragEnd);
@@ -2331,9 +2345,9 @@ function step(dt){
     if (rawClimb > 0.08){ upHoldT += dt; downHoldT = 0; }
     else if (rawClimb < -0.08){ downHoldT += dt; upHoldT = 0; }
     else { upHoldT = 0; downHoldT = 0; }
-    const DOWN_STALL = 0.32; // v23 下降停滞转换缩短（仍先停一下，但不拖沓）
-    const climbRampRate = rawClimb > 0.08 ? 3.6
-      : (rawClimb < -0.08 ? (downHoldT < DOWN_STALL ? 0.8 : 3.2) : 5.5); // v23 单独升降身体跟随更快
+    const DOWN_STALL = 0.22; // v24 下降停滞再缩短，停一下立刻冲刺
+    const climbRampRate = rawClimb > 0.08 ? 5.2
+      : (rawClimb < -0.08 ? (downHoldT < DOWN_STALL ? 1.2 : 6.5) : 6.5); // v24 身体俯仰跟随更快
     smoothClimb += (climb - smoothClimb) * Math.min(1, dt*climbRampRate);
     turn = smoothTurn; climb = smoothClimb;
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
@@ -2347,7 +2361,7 @@ function step(dt){
     // 巡航18（约65km/h），加速52（约187km/h），贴地+加速正好冲到200km/h封顶；
     // 贴地疾驰、下降冲刺前冲都算在内，任何情况不超200。
     const MAX_SPEED = 200 / 3.6;
-    const diveBoost = Math.max(0, -climbVel - 14) * 0.45; // 下降冲刺带前冲，越俯冲飞得越快（仍受200封顶）
+    const diveBoost = Math.max(0, -climbVel - 10) * 0.55; // v24 下降冲刺前冲更早更强（仍200封顶） // 下降冲刺带前冲，越俯冲飞得越快（仍受200封顶）
     const targetSpeed = Math.min(MAX_SPEED,
       (boost ? 52 : 18) + skim*(boost?3.56:12) - climb*3 + diveBoost);
     speed += (targetSpeed - speed) * Math.min(1, dt*(boost?6.5:((skim>0.3)?3.8:2.0)));
@@ -2361,20 +2375,20 @@ function step(dt){
     let targetClimb = 0;
     if (rawClimb > 0.08){
       const speedK = Math.min(1, speed / MAX_SPEED);       // 继承当前速度
-      const climbCap = 11 + 11 * speedK;                   // v23 巡航约14.6 / 满速22，单独上升不再慢
-      const uk = Math.min(1, upHoldT / 1.05), uease = uk*uk*(3-2*uk);
-      targetClimb = rawClimb * climbCap * (0.62 + 0.38 * uease); // 继承速度、由慢到快但起步就有劲
+      const climbCap = 16 + 14 * speedK;                   // v24 巡航约20.5 / 满速30，上升明显加快
+      const uk = Math.min(1, upHoldT / 0.65), uease = uk*uk*(3-2*uk);
+      targetClimb = rawClimb * climbCap * (0.78 + 0.22 * uease); // 继承速度、由慢到快且起步就有劲
     } else if (rawClimb < -0.08){
       if (downHoldT < DOWN_STALL){
         targetClimb = 0; // 停滞转换：先停住，再开始下降
       } else {
-        const dk = Math.min(1, (downHoldT - DOWN_STALL) / 1.35), dease = dk*dk*(3-2*dk);
-        targetClimb = rawClimb * (7 + 20 * dease); // v23 停滞后起步7、由慢到最快约27
+        const dk = Math.min(1, (downHoldT - DOWN_STALL) / 0.65), dease = 1-Math.pow(1-dk,3);
+        targetClimb = rawClimb * (12 + 28 * dease); // v24 停滞后起步12、约0.65秒冲到约40
       }
     }
     const climbVelRate = rawClimb < -0.08
-      ? (downHoldT < DOWN_STALL ? 7.0 : 4.0)  // 停滞时快速归零；冲刺时渐进加速
-      : (rawClimb > 0.08 ? 4.2 : 5.5);       // v23 上升跟随更快；松手回落中等
+      ? (downHoldT < DOWN_STALL ? 9.0 : 7.5)  // v24 停滞快速归零；冲刺迅速跟上目标
+      : (rawClimb > 0.08 ? 6.5 : 6.5);       // v24 上升跟随更快；松手回落也利落
     climbVel += (targetClimb - climbVel) * Math.min(1, dt*climbVelRate);
 
     pos.x += Math.sin(heading) * speed * dt;
@@ -2590,20 +2604,22 @@ function step(dt){
         const flowerK = clamp01((0.75-fz)/0.5);              // 越深入花海越弱
         grassZoneK = (greenOK && waterProxK<0.05) ? heightK*Math.max(0.35,flowerK) : 0;
       }
-      const flowMod = 0.84 + 0.10*Math.sin(elapsed*1.7) + 0.06*Math.sin(elapsed*2.9+1.4)
-                    + 0.04*Math.sin(elapsed*5.3+0.7);
+      const flowMod = 0.80 + 0.13*Math.sin(elapsed*1.4) + 0.07*Math.sin(elapsed*2.6+1.4)
+                    + 0.03*Math.sin(elapsed*4.7+0.7); // v24 水流涌动起伏更明显
       const waterK = Math.max(wakeK, waterProxK);
       const waterT = (soundOn&&waterK>0.03)
         ? Math.min(0.26, waterK*(0.05+speed*0.0032))*flowMod : 0;
       const wTau = waterT>waterLevel ? 0.55 : 1.1; // 渐入渐出，不突兀但跟得上
       waterLevel += (waterT-waterLevel)*(1-Math.exp(-dt/wTau));
       if (splashGain) splashGain.gain.value = waterLevel;
-      if (splashLowGain) splashLowGain.value = waterLevel*0.75;
-      if (splashHissGain) splashHissGain.gain.value = waterLevel*0.38;
+      if (splashLowGain) splashLowGain.value = waterLevel*0.85; // v24 咕嘟共振层
+      if (splashHissGain) splashHissGain.gain.value = waterLevel*0.07; // v24 水滴高频只点缀，不沙沙
       if (splashFilter) splashFilter.frequency.value =
-        680 + speed*5 + 190*Math.sin(elapsed*1.3) + 90*Math.sin(elapsed*2.7+1.0);
+        560 + speed*2.2 + 130*Math.sin(elapsed*1.1) + 60*Math.sin(elapsed*2.3+1.0);
       if (splashFilter2) splashFilter2.frequency.value =
-        1180 + speed*7 + 260*Math.sin(elapsed*1.9+2.2) + 110*Math.sin(elapsed*3.7);
+        2000 + 300*Math.sin(elapsed*1.7+2.2);
+      if (splashGurgleFilter) splashGurgleFilter.frequency.value =
+        430 + 150*Math.sin(elapsed*0.9+0.5) + 70*Math.sin(elapsed*2.1); // 咕嘟共振缓慢游走
       const flutter = 0.86+0.09*Math.sin(elapsed*17)+0.05*Math.sin(elapsed*29.3);
       const grassT = soundOn
         ? Math.min(0.22, (0.30+skim*0.70)*(0.032+speed*0.0035))*grassZoneK*flutter : 0;
@@ -2623,7 +2639,7 @@ function step(dt){
     wakeUniforms.uWake.value = wakeK;
     waterLevel *= 0.92; grassLevel *= 0.92;
     if (splashGain) splashGain.gain.value = waterLevel;
-    if (splashHissGain) splashHissGain.gain.value = waterLevel*0.38;
+    if (splashHissGain) splashHissGain.gain.value = waterLevel*0.07;
     if (grassGain) grassGain.gain.value = grassLevel;
     updateGroundPetals(dt);
   }

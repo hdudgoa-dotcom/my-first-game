@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v50</title>
+<title>🌸 v51</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v50</div>
+<div class="hud" id="titleHud">🌸 v51</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v50</div>
+  <div class="ver">v51</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ⭐12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -2414,6 +2414,72 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
 }
 scene.add(rider);
 
+// ---------- v51 灰白小奶狗：始终跟随（额头白线/白胸白爪/垂耳/尾巴白尖） ----------
+const dog = new THREE.Group();
+const dogLegs = [], dogEars = [];
+let dogTail = null, dogHead = null, dogBody = null;
+const dogPos = new THREE.Vector3(174, 42, 216);
+let dogHeading = Math.PI*0.85, dogPhase = 0, dogSpeedSm = 0;
+{
+  const gray = new THREE.MeshStandardMaterial({color:0x8d857c, roughness:0.95});   // 灰棕毛
+  const grayD = new THREE.MeshStandardMaterial({color:0x5f5850, roughness:0.95});  // 深灰耳/眼圈
+  const white = new THREE.MeshStandardMaterial({color:0xf7f3ec, roughness:0.95});  // 白胸/白爪/白线
+  const black = new THREE.MeshStandardMaterial({color:0x1c1a18, roughness:0.45});
+  dogBody = new THREE.Group(); dog.add(dogBody);
+  // 圆滚滚身体（模型前方 -Z，与主角一致）
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.52,24,18), gray);
+  body.scale.set(0.92,0.88,1.25); body.position.set(0,0.62,0.05); dogBody.add(body);
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.42,20,16), white); // 白胸
+  chest.scale.set(0.82,0.95,0.75); chest.position.set(0,0.55,-0.42); dogBody.add(chest);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.44,20,16), white);
+  belly.scale.set(0.85,0.7,1.1); belly.position.set(0,0.42,0.02); dogBody.add(belly);
+  // 头
+  dogHead = new THREE.Group(); dogHead.position.set(0,0.98,-0.62); dogBody.add(dogHead);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.44,26,20), gray);
+  head.scale.set(1,0.94,0.95); dogHead.add(head);
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.26,20,16), white); // 白口鼻
+  muzzle.scale.set(0.95,0.78,0.9); muzzle.position.set(0,-0.13,-0.34); dogHead.add(muzzle);
+  const blaze = new THREE.Mesh(new THREE.SphereGeometry(0.20,16,12), white); // 额头白线
+  blaze.scale.set(0.38,1.55,0.55); blaze.position.set(0,0.16,-0.36); blaze.rotation.x=0.35; dogHead.add(blaze);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.085,14,12), black);
+  nose.scale.set(1.15,0.85,0.8); nose.position.set(0,-0.08,-0.58); dogHead.add(nose);
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.07,12,10),
+    new THREE.MeshStandardMaterial({color:0xf2a0b5,roughness:0.7}));
+  tongue.scale.set(0.9,0.45,1.1); tongue.position.set(0,-0.27,-0.50); dogHead.add(tongue);
+  [-1,1].forEach(sd=>{
+    const patch = new THREE.Mesh(new THREE.SphereGeometry(0.17,16,12), grayD); // 深色眼圈
+    patch.scale.set(1,1.05,0.55); patch.position.set(sd*0.20,0.08,-0.34); dogHead.add(patch);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075,14,12), black);
+    eye.position.set(sd*0.20,0.09,-0.46); dogHead.add(eye);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.025,8,8),
+      new THREE.MeshBasicMaterial({color:0xffffff}));
+    shine.position.set(sd*0.20+0.03,0.14,-0.52); dogHead.add(shine);
+    const earPivot = new THREE.Group(); earPivot.position.set(sd*0.34,0.34,0.02); dogHead.add(earPivot);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.24,18,14), grayD); // 垂耳
+    ear.scale.set(0.55,1.15,0.85); ear.position.set(sd*0.08,-0.22,0); earPivot.add(ear);
+    earPivot.userData.side = sd; dogEars.push(earPivot);
+  });
+  // 四条小短腿（白爪），枢轴在肩/髋方便小跑摆动
+  [[-0.30,-0.38],[0.30,-0.38],[-0.32,0.42],[0.32,0.42]].forEach((lp,i)=>{
+    const pivot = new THREE.Group(); pivot.position.set(lp[0],0.48,lp[1]); dogBody.add(pivot);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.10,0.42,12), i<2?gray:gray);
+    leg.position.y=-0.20; pivot.add(leg);
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.13,14,12), white); // 白爪
+    paw.scale.set(1,0.72,1.25); paw.position.set(0,-0.42,-0.04); pivot.add(paw);
+    pivot.userData.phase = (i===0||i===3)?0:Math.PI; // 对角小跑
+    dogLegs.push(pivot);
+  });
+  // 竖起的尾巴，白尖
+  dogTail = new THREE.Group(); dogTail.position.set(0,0.78,0.62); dogBody.add(dogTail);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.11,0.62,12), gray);
+  tail.position.y=0.28; tail.rotation.x=0.35; dogTail.add(tail);
+  const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.10,12,10), white);
+  tailTip.position.set(0,0.58,0.11); dogTail.add(tailTip);
+  dog.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  dog.scale.setScalar(1.15);
+}
+scene.add(dog);
+
 // ---------- 飞行尾流：花瓣粒子 ----------
 const TRAIL_N = 450;
 const trailPos = new Float32Array(TRAIL_N*3);
@@ -2805,7 +2871,7 @@ renderer.domElement.addEventListener("pointermove", e=>{
   // v48 上下视角共180°：抬头封顶 1（上仰90°竖直，不翻转），低头封顶 -1（下俯90°）；
   // 往下拖封顶满下俯。行走时只作看上下，范围收小。
   // v50 上下拖灵敏度加大：0.0135→0.020（约+48%），轻拖就明显抬头/低头
-  if (walkMode) viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.020, -1, 1);
+  if (walkMode) viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.020, -1, 2); // v51 行走视角向上可移动180度（上拖封顶2=180°，下拖-1）
   else viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.020, -1, 1);
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
@@ -2986,6 +3052,11 @@ function step(dt){
   if (playing && !walkMode){
     if (keys["w"] || keys["arrowup"] || keys[" "]) viewPitch = Math.min(1, viewPitch + dt*5.4) // v50 键盘上下视角灵敏度加大; // v36 键盘抬头也封顶，不翻转
     if (keys["s"] || keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*5.4);
+  }
+  // v51 行走键盘上下视角：上可到180度（viewPitch=2）
+  if (playing && walkMode){
+    if (keys["arrowup"] || keys[" "]) viewPitch = Math.min(2, viewPitch + dt*5.4);
+    if (keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*5.4);
   }
   // v29 爬升分量按俯仰角 sin 走：抬头到竖直爬升最快，翻过顶后逐渐变平、倒飞时转下降
   let climb = walkMode ? 0 : Math.sin(viewPitch*1.571); // v48 ±90°，竖直爬升/俯冲最快
@@ -3477,6 +3548,58 @@ function step(dt){
 
   // 主角姿态
   rider.position.copy(pos);
+
+  // v51 小狗始终跟随：飞行时在右侧稍后陪飞（划水蹬腿/耳朵飘/摇尾巴），
+  // 行走时在身侧小跑跟随；离太远加速追赶，太远直接跟上，永不掉队
+  {
+    const sideX = Math.cos(heading), sideZ = -Math.sin(heading);
+    const backX = -Math.sin(heading), backZ = -Math.cos(heading);
+    let tx, ty, tz;
+    if (walkMode){
+      tx = pos.x + sideX*2.6 + backX*1.2;
+      tz = pos.z + sideZ*2.6 + backZ*1.2;
+      ty = groundYAt(tx,tz);
+    } else {
+      tx = pos.x + sideX*3.4 + backX*2.2;
+      tz = pos.z + sideZ*3.4 + backZ*2.2;
+      ty = pos.y + 0.4 + Math.sin(elapsed*3.2)*0.35; // 陪飞上下浮动
+    }
+    const dx = tx-dogPos.x, dy = ty-dogPos.y, dz = tz-dogPos.z;
+    const dist = Math.hypot(dx,dy,dz);
+    if (dist > 90){ dogPos.set(tx,ty,tz); } // 太远直接跟上，不消失
+    else {
+      const k = 1 - Math.exp(-dt*(walkMode ? (dist>8?7:4.5) : (dist>14?5.5:3.2)));
+      dogPos.x += dx*k; dogPos.y += dy*k; dogPos.z += dz*k;
+    }
+    if (walkMode){ const gy = groundYAt(dogPos.x,dogPos.z); if (dogPos.y < gy) dogPos.y = gy; }
+    const dogSpd = dist; dogSpeedSm += (dogSpd-dogSpeedSm)*Math.min(1,dt*5);
+    // 朝向：移动方向优先，停下时面朝主人方向
+    let targetYaw;
+    if (dist > 0.6) targetYaw = Math.atan2(dx,dz);
+    else targetYaw = heading;
+    let yd = targetYaw - dogHeading;
+    while (yd>Math.PI) yd-=Math.PI*2; while (yd<-Math.PI) yd+=Math.PI*2;
+    dogHeading += yd*Math.min(1,dt*6);
+    dogPhase += dt*(walkMode ? (4+Math.min(10,dogSpeedSm*1.6)) : 7); // 小跑/划水步频
+    const legAmpD = walkMode ? Math.min(0.85, 0.25+dogSpeedSm*0.12) : 0.55;
+    dogLegs.forEach(leg=>{
+      leg.rotation.x = Math.sin(dogPhase + leg.userData.phase)*legAmpD;
+    });
+    dogTail.rotation.z = Math.sin(elapsed*9)*0.45; // 开心摇尾巴
+    dogTail.rotation.x = walkMode ? -0.15 : -0.55; // 飞行尾巴向后飘
+    dogEars.forEach(ear=>{
+      ear.rotation.z = ear.userData.side*(walkMode?0.12:0.45) + Math.sin(elapsed*7+ear.userData.side)*0.08;
+      ear.rotation.x = walkMode?0:0.5; // 飞行耳朵向后飘
+    });
+    dogHead.rotation.y = Math.sin(elapsed*1.7)*0.18; // 东张西望
+    dogHead.rotation.x = walkMode ? Math.sin(dogPhase*2)*0.05 : -0.12;
+    dogBody.position.y = walkMode ? Math.abs(Math.sin(dogPhase))*0.09 : Math.sin(elapsed*3.2)*0.08;
+    dogBody.rotation.x = walkMode ? Math.sin(dogPhase*2)*0.04 : pitch*0.55; // 飞行跟随俯仰
+    dogBody.rotation.z = walkMode ? 0 : bank*0.6;
+    dog.position.copy(dogPos);
+    dog.rotation.order = "YXZ";
+    dog.rotation.y = dogHeading + Math.PI;
+  }
   if (window.__grassUniforms){
     window.__grassUniforms.uTime.value = elapsed;
     window.__grassUniforms.uPlayer.value.copy(pos);
@@ -3686,7 +3809,7 @@ function step(dt){
   // v23 镜头切换距离不要那么大：巡航约17.4→满速约14.5（原20→9.5），
   // 仍保留越快略近，但幅度收小；跟随加快，高速时相机不滞后跑远。
   const camDistTarget = !playing ? 20
-    : walkMode ? 10.5 // v25 行走相机拉近，看清人物走路
+    : walkMode ? 10.5 - Math.max(0, Math.min(viewPitch,2)-1)*4.0 // v51 行走抬头到180度时相机收近仰拍
     : THREE.MathUtils.clamp(17.5 - Math.max(0,speed-16)*0.07 - boostLevel*0.5, 14.5, 17.5);
   camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*3.2);
   const camDist = camDistSmooth;
@@ -3705,15 +3828,19 @@ function step(dt){
   // v50 上下视角大幅环绕：相机绕人物上下转（抬头时相机降到人物下方仰拍、
   // 低头时相机升到人物上方俯拍），幅度约108°，人物始终在画面正中间（见下方lookAt）。
   // 低空/行走时向下环绕收一点，相机不钻地；地面保底仍在下面兜底。
-  const camOrbitK = walkMode ? 0.38 : THREE.MathUtils.clamp((altNow-2)/20, 0.30, 1);
-  const camElev = 0.28 - viewPitch*0.95*(viewPitch>0 ? camOrbitK : 1);
+  const camOrbitK = walkMode ? 1 : THREE.MathUtils.clamp((altNow-2)/20, 0.30, 1);
+  // v51 行走向上180度：viewPitch 0→2 时相机绕到人物下方仰拍（elev 0.28→-1.16），
+  // 距离同步收近+相机可贴近地面，抬头能看到大片天空，人物仍在正中间
+  const camElev = walkMode
+    ? (viewPitch>0 ? 0.28 - Math.min(viewPitch,2)*0.72 : 0.28 - viewPitch*0.95)
+    : 0.28 - viewPitch*0.95*(viewPitch>0 ? camOrbitK : 1);
   const camHoriz = camDist*Math.cos(camElev);
   const behind = _camBehind.set(
     pos.x - Math.sin(camHeading)*camHoriz,
     pos.y + 1.6 + camDist*Math.sin(camElev),
     pos.z - Math.cos(camHeading)*camHoriz); // v40 镜头位置按镜头朝向
   // v33 相机地面保底先平滑再用：地形小起伏不再把相机目标硬顶上去
-  const camGroundRaw = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
+  const camGroundRaw = Math.max(heightAt(behind.x, behind.z), 0) + ((walkMode && viewPitch>0.5) ? 0.4 : 2.0); // v51 行走抬头相机可贴近地面仰拍
   if (camGroundSmooth === null) camGroundSmooth = camGroundRaw;
   else camGroundSmooth += (camGroundRaw-camGroundSmooth) * (1-Math.exp(-dt*3.2));
   if (behind.y < camGroundSmooth) behind.y = camGroundSmooth;
@@ -3725,9 +3852,9 @@ function step(dt){
   camPos.y += (behind.y-camPos.y) * (1-Math.exp(-dt*(walkMode?7.5:5.5))); // v50 纵向跟随加快，上下拖镜头跟得上
   // v14 相机防穿模：不钻地、不进房子树里；v33 贴地抬升平滑跟随，
   // 真钻地时才硬抬低保底（+0.8），正常贴地不触发硬顶
-  const camFloor = Math.max(heightAt(camPos.x,camPos.z),0)+1.7;
+  const camFloor = Math.max(heightAt(camPos.x,camPos.z),0)+((walkMode && viewPitch>0.5)?0.35:1.7);
   if (camPos.y < camFloor) camPos.y += (camFloor-camPos.y)*(1-Math.exp(-dt*7));
-  camPos.y = Math.max(camPos.y, Math.max(heightAt(camPos.x,camPos.z),0)+0.8);
+  camPos.y = Math.max(camPos.y, Math.max(heightAt(camPos.x,camPos.z),0)+((walkMode && viewPitch>0.5)?0.3:0.8));
   resolveCollisions(camPos,0.8,false);
   camera.position.copy(camPos);
   // v23 FOV扩张收小（最高约78，原96）：FOV太大人物显得变小跑远

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v54</title>
+<title>🌸 v55</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">❤️ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v54</div>
+<div class="hud" id="titleHud">🌸 v55</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v54</div>
+  <div class="ver">v55</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -2466,6 +2466,7 @@ let dogTail = null, dogHead = null, dogBody = null;
 const dogPos = new THREE.Vector3(174, 42, 216);
 let dogHeading = Math.PI*0.85, dogPhase = 0, dogSpeedSm = 0;
 let dogIdleT = 0, dogBarkT = 1.6, dogBarkAnim = 0; // v53 待机围转+汪汪叫
+let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // v55 地面待机跳跃：倒计时+单跳时长
 {
   const gray = new THREE.MeshStandardMaterial({color:0x8d857c, roughness:0.92});
   const grayL = new THREE.MeshStandardMaterial({color:0xa79c90, roughness:0.95});
@@ -3719,8 +3720,14 @@ function step(dt){
     if (circling){
       dogBarkT -= dt;
       if (dogBarkT <= 0){ dogBark(); dogBarkAnim = 0.45; dogBarkT = 2.6 + Math.random()*1.9; }
-    } else dogBarkT = Math.min(dogBarkT, 1.6);
+      // v55 地面待机跳跃：围转中每隔约2~3.8秒蹦一下（蹲伏→腾空→落地）
+      dogJumpT -= dt;
+      if (dogJumpT <= 0 && dogJumpAnim <= 0){ dogJumpAnim = DOG_JUMP_DUR; dogJumpT = 2.0 + Math.random()*1.8; }
+    } else { dogBarkT = Math.min(dogBarkT, 1.6); dogJumpT = Math.min(dogJumpT, 0.9); }
     dogBarkAnim = Math.max(0, dogBarkAnim-dt);
+    dogJumpAnim = Math.max(0, dogJumpAnim-dt);
+    const dogJumpP = dogJumpAnim > 0 ? 1 - dogJumpAnim/DOG_JUMP_DUR : -1; // -1=没在跳，0~1=起跳到落地
+    const dogJumpH = dogJumpP >= 0 ? Math.sin(dogJumpP*Math.PI)*0.62 : 0; // 腾空高度（抛物线）
     let tx, ty, tz;
     if (circling){
       const ca = elapsed*1.5;
@@ -3756,19 +3763,26 @@ function step(dt){
     dogHeading += yd*Math.min(1,dt*6);
     dogPhase += dt*(walkMode ? (4+Math.min(10,dogSpeedSm*1.6)) : 7); // 小跑/划水步频
     const legAmpD = walkMode ? Math.min(0.85, 0.25+dogSpeedSm*0.12) : 0.55;
-    dogLegs.forEach(leg=>{
+    dogLegs.forEach((leg,i)=>{
       leg.rotation.x = Math.sin(dogPhase + leg.userData.phase)*legAmpD;
+      if (dogJumpP >= 0){ // v55 跳跃时前腿向前收、后腿向后蹬，落地前伸直
+        const tuck = Math.sin(dogJumpP*Math.PI);
+        leg.rotation.x = (i<2 ? 0.75 : -0.75)*tuck;
+      }
     });
-    dogTail.rotation.z = Math.sin(elapsed*9)*0.45; // 开心摇尾巴
+    dogTail.rotation.z = Math.sin(elapsed*(dogJumpP>=0?16:9))*(dogJumpP>=0?0.65:0.45); // 开心摇尾巴，跳跃时摇更快
     dogTail.rotation.x = walkMode ? -0.15 : -0.55; // 飞行尾巴向后飘
     dogEars.forEach(ear=>{
-      ear.rotation.z = ear.userData.side*(walkMode?0.12:0.45) + Math.sin(elapsed*7+ear.userData.side)*0.08;
+      ear.rotation.z = ear.userData.side*(walkMode?0.12:0.45) + Math.sin(elapsed*7+ear.userData.side)*0.08 + (dogJumpP>=0 ? ear.userData.side*Math.sin(dogJumpP*Math.PI)*0.35 : 0); // v55 跳跃时耳朵向外飘
       ear.rotation.x = walkMode?0:0.5; // 飞行耳朵向后飘
     });
     dogHead.rotation.y = Math.sin(elapsed*1.7)*0.18; // 东张西望
-    dogHead.rotation.x = (walkMode ? Math.sin(dogPhase*2)*0.05 : -0.12) - dogBarkAnim*0.55; // v53 叫时仰头
-    dogBody.position.y = walkMode ? Math.abs(Math.sin(dogPhase))*0.09 : Math.sin(elapsed*3.2)*0.08;
-    dogBody.rotation.x = walkMode ? Math.sin(dogPhase*2)*0.04 : pitch*0.55; // 飞行跟随俯仰
+    dogHead.rotation.x = (walkMode ? Math.sin(dogPhase*2)*0.05 : -0.12) - dogBarkAnim*0.55 - (dogJumpP>=0 ? Math.sin(dogJumpP*Math.PI)*0.22 : 0); // v53 叫时仰头，v55 跳跃时抬头
+    dogBody.position.y = (walkMode ? Math.abs(Math.sin(dogPhase))*0.09 : Math.sin(elapsed*3.2)*0.08) + dogJumpH; // v55 待机跳跃腾空
+    // v55 蹲伏/落地压扁、腾空拉伸（果冻感），没跳时恢复原样
+    if (dogJumpP >= 0){ const sq = Math.cos(dogJumpP*Math.PI*2); dogBody.scale.set(1+0.06*sq, 1-0.10*sq, 1+0.06*sq); }
+    else dogBody.scale.set(1,1,1);
+    dogBody.rotation.x = (walkMode ? Math.sin(dogPhase*2)*0.04 : pitch*0.55) + (dogJumpP>=0 ? -0.16*Math.cos(dogJumpP*Math.PI*2) : 0); // 飞行跟随俯仰，v55 起跳仰、落地俯
     dogBody.rotation.z = walkMode ? 0 : bank*0.6;
     dog.position.copy(dogPos);
     dog.rotation.order = "YXZ";

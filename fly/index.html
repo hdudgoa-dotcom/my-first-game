@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v58</title>
+<title>🌸 v59</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -118,7 +118,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v58 =================
+/* ================= 花海飞行 v59 =================
+   v59：山顶增加秋千（油菜花田后高山丘顶+西北高山顶，面朝花田/海景）；
+        加大秋千幅度（封顶约56°→72°、泵荡更强、阻尼更小）；
+        减小飞行音量（风声上限0.07→0.035）。不动开始按钮逻辑。
    v58：删除声音按键、删除右上角版本号（开始界面版本号一并删除，
         浏览器标题保留 v58 确认新版）；声音默认开。不动开始按钮逻辑。
    v57：小狗建模换回 v52 版（保留跟随/待机围转跳跃/汪汪叫/抚摸行为，
@@ -2636,7 +2639,7 @@ let dogJumpT = 0.9, dogJumpAnim = 0; const DOG_JUMP_DUR = 0.62; // 地面待机�
 }
 scene.add(dog);
 
-// ---------- v56 秋千：三处可坐（小镇边/湖边/花海边），走近点🪑坐下荡 ----------
+// ---------- v56 秋千可坐（小镇边/湖边/花海边+v59两处山顶），走近点🪑坐下荡 ----------
 const swings = [];
 let swingSit = null; // 正在坐的秋千，null=没坐
 {
@@ -2716,6 +2719,8 @@ let swingSit = null; // 正在坐的秋千，null=没坐
   makeSwing(66, 44, 0.7);    // 小镇边
   makeSwing(152, 66, -0.9);  // 湖边
   makeSwing(-36, 172, 2.4);  // 花海边
+  makeSwing(-215, 298, 0.15); // v59 山顶：油菜花田后高山丘顶，面朝南边花田+沙滩海
+  makeSwing(-165, -132, 2.6); // v59 山顶：西北高山顶（瀑布源头旁），俯瞰全岛
 }
 // 秋千座椅世界坐标（angle=0 时座面约离地0.95）
 function swingSeatPos(sw){
@@ -3367,7 +3372,7 @@ function toggleSwing(){
   if(!walkMode){ toast("🚶🪑", 2200); return; }
   const {sw,d}=nearestSwing();
   if(!sw || d>6.5){ toast("🪑👉🌸", 2200); return; }
-  swingSit=sw; sw.angle=0.30; sw.vel=0;
+  swingSit=sw; sw.angle=0.45; sw.vel=0;
   heading=Math.atan2(-Math.sin(sw.yaw),-Math.cos(sw.yaw));
   camHeading=heading;
   walkSpeed=0; speed=0;
@@ -3418,12 +3423,13 @@ function step(dt){
    if (walkMode && swingSit){
     // v56 坐秋千：单摆物理，摇杆上下/加速键泵荡，越荡越高（封顶不翻）
     const sw=swingSit;
-    const pump=(boost?1.15:0)*Math.sign(sw.vel||1) + input.jy*1.7;
-    const acc=-(9.8/2.62)*Math.sin(sw.angle) - 0.10*sw.vel + pump*Math.cos(sw.angle);
+    // v59 加大秋千幅度：泵荡更强、阻尼更小，封顶0.98→1.26弧度（约72°，不翻）
+    const pump=(boost?1.7:0)*Math.sign(sw.vel||1) + input.jy*2.4;
+    const acc=-(9.8/2.62)*Math.sin(sw.angle) - 0.055*sw.vel + pump*Math.cos(sw.angle);
     sw.vel+=acc*dt;
     sw.angle+=sw.vel*dt;
-    if(sw.angle>0.98){ sw.angle=0.98; sw.vel=Math.min(sw.vel,0); }
-    if(sw.angle<-0.98){ sw.angle=-0.98; sw.vel=Math.max(sw.vel,0); }
+    if(sw.angle>1.26){ sw.angle=1.26; sw.vel=Math.min(sw.vel,0); }
+    if(sw.angle<-1.26){ sw.angle=-1.26; sw.vel=Math.max(sw.vel,0); }
     sw.pivot.rotation.x=sw.angle;
     const seat=swingSeatPos(sw);
     pos.x=seat.x; pos.z=seat.z; pos.y=seat.y-0.98;
@@ -3851,9 +3857,9 @@ function step(dt){
     speedEl.style.transform = "scale(" + (1 + boostLevel*0.38).toFixed(3) + ")"; // v17 加速时速度数字放大
     } // v19 HUD节流结束
     if (windGain && soundOn){
-      // v23 风声噪音大幅降低：上限约0.28→0.07，巡航几乎只是轻风，
-      // 不再盖住贴水流水声和贴草沙沙声；音调也压低不刺耳
-      const windT = Math.min(0.07, 0.003 + speed*0.00075 + boostLevel*0.028);
+      // v59 减小飞行音量：风声上限0.07→0.035，巡航轻风、加速也不吵，
+      // 不盖住贴水流水声和贴草沙沙声；音调也压低不刺耳
+      const windT = Math.min(0.035, 0.0015 + speed*0.00038 + boostLevel*0.014);
       windGain.gain.value += (windT - windGain.gain.value) * Math.min(1, dt*5);
       if (windFilter) windFilter.frequency.value = 380 + speed*3 + boostLevel*180;
     }

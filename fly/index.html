@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v57</title>
+<title>🌸 v58</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -14,8 +14,6 @@
   .hud{position:fixed;z-index:10;pointer-events:none;text-shadow:0 2px 8px rgba(60,30,90,.45)}
   #treasureHud{top:calc(12px + env(safe-area-inset-top));left:14px;font-size:24px;font-weight:800;
     background:rgba(255,255,255,.28);border-radius:999px;padding:7px 16px 8px}
-  #titleHud{top:calc(14px + env(safe-area-inset-top));right:14px;font-size:15px;font-weight:700;opacity:.95;
-    background:rgba(255,255,255,.22);border-radius:999px;padding:8px 14px}
   #hintHud{top:calc(62px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
     font-size:14px;font-weight:600;white-space:nowrap;opacity:.95}
   #regionHud{top:calc(88px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
@@ -54,17 +52,16 @@
     justify-content:flex-start;text-align:center;padding:24px;pointer-events:none;
     background:linear-gradient(180deg,rgba(90,60,160,.18),rgba(255,150,200,.10) 55%,rgba(60,30,90,.28))}
   #startScreen h1{margin:0;font-size:52px;letter-spacing:4px;text-shadow:0 4px 22px rgba(90,30,120,.55)}
-  #startScreen .ver{font-size:16px;font-weight:700;opacity:.95;margin-top:4px}
   #startScreen p{font-size:16px;line-height:1.75;margin:18px 0 26px;font-weight:600;
     text-shadow:0 2px 10px rgba(60,30,90,.6)}
   #startButton{pointer-events:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;border:none;cursor:pointer;
     font-size:34px;font-weight:800;color:#7a2458;background:linear-gradient(180deg,#fff,#ffd7ec);
     border-radius:999px;padding:18px 58px;box-shadow:0 14px 36px rgba(120,40,90,.45)}
   #startButton:active{transform:translate(-50%,-50%) scale(.96)}
-  #soundBtn,#fullscreenBtn{position:fixed;z-index:40;right:26px;bottom:calc(180px + env(safe-area-inset-bottom));
+  #fullscreenBtn{position:fixed;z-index:40;right:26px;bottom:calc(180px + env(safe-area-inset-bottom));
     pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);
     color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;}
-  #fullscreenBtn{bottom:calc(242px + env(safe-area-inset-bottom));font-weight:800}
+  #fullscreenBtn{font-weight:800}
   #fullscreenBtn:active{background:rgba(255,255,255,.55)}
   .hidden{display:none!important}
   /* 横屏提示：竖屏时显示，不挡点击 */
@@ -75,7 +72,7 @@
   /* 横屏矮屏：控件缩小不遮画面，避开刘海安全区 */
   #stick{left:calc(46px + env(safe-area-inset-left))}
   #buttons{right:calc(26px + env(safe-area-inset-right))}
-  #soundBtn,#fullscreenBtn{right:calc(26px + env(safe-area-inset-right))}
+  #fullscreenBtn{right:calc(26px + env(safe-area-inset-right))}
   #speedHud{right:calc(158px + env(safe-area-inset-right))}
   @media (max-height:500px){
     #stick{width:104px;height:104px;left:calc(38px + env(safe-area-inset-left));bottom:calc(62px + env(safe-area-inset-bottom))}
@@ -84,10 +81,8 @@
     .flyBtn{font-size:15px;padding:11px 18px;min-width:96px}
     #speedHud{right:calc(140px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
     #speedNum{font-size:28px}
-    #soundBtn{bottom:calc(152px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
-    #fullscreenBtn{bottom:calc(206px + env(safe-area-inset-bottom))};right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
+    #fullscreenBtn{bottom:calc(152px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
     #treasureHud{font-size:18px;padding:5px 12px 6px}
-    #titleHud{font-size:13px;padding:6px 11px}
     #hintHud{top:calc(50px + env(safe-area-inset-top));font-size:13px}
     #startScreen h1{font-size:36px}
     #startScreen p{font-size:14px;line-height:1.55;margin:10px 0 16px}
@@ -100,7 +95,6 @@
 <div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">❤️ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v57</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -113,12 +107,10 @@
   <button class="flyBtn" id="modeBtn">🚶</button>
   <button class="flyBtn" id="boostBtn">💨</button>
 </div>
-<button id="soundBtn">🔊</button>
 <button id="fullscreenBtn">⛶</button>
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v57</div>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶 🪑 🖐️🐶</p>
   <button id="startButton">▶️🧹</button>
 </div>
@@ -126,7 +118,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v57 =================
+/* ================= 花海飞行 v58 =================
+   v58：删除声音按键、删除右上角版本号（开始界面版本号一并删除，
+        浏览器标题保留 v58 确认新版）；声音默认开。不动开始按钮逻辑。
    v57：小狗建模换回 v52 版（保留跟随/待机围转跳跃/汪汪叫/抚摸行为，
         v52 本身白肚皮保留）；新增南岸油菜花田——花田后面（北）是
         高高的山丘、花田下面（南）降到沙滩海边。不动开始按钮逻辑。
@@ -3110,16 +3104,6 @@ function dogBark(){
     o.start(t); o2.start(t); o.stop(t+0.2); o2.stop(t+0.2);
   });
 }
-document.getElementById("soundBtn").addEventListener("click", (e)=>{
-  soundOn = !soundOn;
-  e.currentTarget.textContent = soundOn ? "🔊" : "🔇";
-  if (windGain) windGain.gain.value = 0;
-  if (splashGain) splashGain.gain.value = 0;
-  if (grassGain) grassGain.gain.value = 0;
-  if (splashLowGain) splashLowGain.value = 0;
-  if (splashHissGain) splashHissGain.gain.value = 0;
-  waterLevel = 0; grassLevel = 0;
-});
 
 // ---------- 输入：摇杆 / 按钮 / 拖动 / 键盘 ----------
 const input = { turn:0, climb:0, move:0, boost:false, jx:0, jy:0 }; // v46 jx/jy=摇杆原始方向（右+/上+），行走人物面朝此方向

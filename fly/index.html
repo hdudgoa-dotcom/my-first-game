@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v16</title>
+<title>花海飞行 v17</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -46,7 +46,9 @@
     text-shadow:0 1px 4px rgba(60,30,90,.4)}
   .flyBtn:active,.flyBtn.on{background:rgba(255,110,180,.9)}
   #boostBtn{background:rgba(255,180,80,.6)}
-  #boostBtn:active,#boostBtn.on{background:rgba(255,150,40,.95)}
+  #boostBtn:active,#boostBtn.on{background:rgba(255,150,40,.98);transform:scale(1.10);box-shadow:0 0 26px rgba(255,170,40,.95),0 0 8px rgba(255,220,120,.9)}
+  #boostBtn{transition:transform .12s,box-shadow .12s,background .12s}
+  #speedNum{transition:transform .15s,color .15s;transform-origin:right center}
   /* 开始界面 */
   #startScreen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;
     justify-content:center;text-align:center;padding:24px;pointer-events:none;
@@ -98,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v16</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v17</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -115,7 +117,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v16 · 贴水流水声 · 沙沙声渐入渐出 · 模型细节</div>
+  <div class="ver">v17 · 加速更明显（提速更快 · 风线视野拉满）</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -128,7 +130,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v16 =================
+/* ================= 花海飞行 v17 =================
+   v17：加速更明显——加速 52→68、贴地+加速约90（巡航18的5倍），按下瞬间猛提速、
+        FOV扩张到约96、风线更密更亮更长、相机拉远、风声更响更高、速度数字放大变黄、按钮发光。
+   v16：
    v16：贴水改流水哗哗声（连续流动+滤波扫动，不是浪花拍打/沙沙）；
         贴地沙沙声循序渐进（渐入约1.1秒/渐出约1.6秒，随高度速度平滑增减）；
         建模加细节（天窗、壁灯、雨桶、木柴堆、花盆、门环、地垫、山墙通风口）。
@@ -1852,7 +1857,7 @@ const WIND_N=110, windPos=new Float32Array(WIND_N*3), windLife=new Float32Array(
 const windGeo=new THREE.BufferGeometry();
 windGeo.setAttribute("position",new THREE.BufferAttribute(windPos,3));
 const windLines=new THREE.Points(windGeo,new THREE.PointsMaterial({
-  color:0xffffff,size:0.32,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true}));
+  color:0xffffff,size:0.42,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true}));
 windLines.frustumCulled=false; scene.add(windLines);
 for(let i=0;i<WIND_N;i++) windPos[i*3+1]=-200;
 
@@ -2005,7 +2010,7 @@ const treasures = [];
 }
 
 // ---------- 音效（WebAudio 合成，不用下载文件） ----------
-let audioCtx = null, soundOn = true, windGain = null, splashGain = null, grassGain = null, splashFilter = null, splashFilter2 = null, splashLowGain = null, splashHissGain = null;
+let audioCtx = null, soundOn = true, windGain = null, windFilter = null, splashGain = null, grassGain = null, splashFilter = null, splashFilter2 = null, splashLowGain = null, splashHissGain = null;
 let waterLevel = 0, grassLevel = 0; // v16 声音平滑电平（渐入渐出，不突兀）
 function initAudio(){
   if (audioCtx) return;
@@ -2019,7 +2024,7 @@ function initAudio(){
     const src = audioCtx.createBufferSource();
     src.buffer = buf; src.loop = true;
     const filter = audioCtx.createBiquadFilter();
-    filter.type = "bandpass"; filter.frequency.value = 520; filter.Q.value = 0.55;
+    filter.type = "bandpass"; filter.frequency.value = 520; filter.Q.value = 0.55; windFilter = filter;
     windGain = audioCtx.createGain();
     windGain.gain.value = 0;
     src.connect(filter).connect(windGain).connect(audioCtx.destination);
@@ -2153,6 +2158,7 @@ const hintEl = document.getElementById("hintHud");
 const toastEl = document.getElementById("toast");
 const regionEl = document.getElementById("regionHud");
 let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0;
+let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
 let toastTimer = 0;
 function toast(msg, ms){
   toastEl.textContent = msg;
@@ -2238,9 +2244,11 @@ function step(dt){
     const altBefore = pos.y - Math.max(heightAt(pos.x,pos.z),0);
     const skimTarget = altBefore < 7.5 ? Math.min(1,(7.5-altBefore)/5) : 0;
     skim += (skimTarget-skim)*Math.min(1,dt*4.5);
-    // 速度：巡航 18，加速 52（明显提速），贴地疾驰再 +16~18，爬升略慢、俯冲略快
-    const targetSpeed = (boost ? 52 : 18) + skim*(boost?18:16) - climb*3;
-    speed += (targetSpeed - speed) * Math.min(1, dt*((boost||skim>0.3)?3.8:2.2));
+    // v17 速度：巡航 18，加速 68（巡航近4倍），贴地疾驰再 +16/+22，贴地+加速约90（巡航5倍）
+    // 按下加速瞬间猛提速（响应 3.8→6.5，约0.35秒窜到大半），松开较慢回落，推背感明显
+    const targetSpeed = (boost ? 68 : 18) + skim*(boost?22:16) - climb*3;
+    speed += (targetSpeed - speed) * Math.min(1, dt*(boost?6.5:((skim>0.3)?3.8:2.0)));
+    boostLevel += ((boost?1:0) - boostLevel) * Math.min(1, dt*(boost?7:3.2));
     // 升降
     const targetClimb = climb * 15.5; // v11 升降调慢
     climbVel += (targetClimb - climbVel) * Math.min(1, dt*8);
@@ -2304,7 +2312,7 @@ function step(dt){
     }
 
     // 尾流花瓣：减少数量，半透明轻盈（加速时稍多）
-    trailAcc += dt * (boost ? 14 : 8);
+    trailAcc += dt * (boost ? 18 : 8); // v17 加速尾流稍多，仍半透明不遮眼
     const spawnN = Math.floor(trailAcc);
     trailAcc -= spawnN;
     for (let i=0;i<spawnN;i++){
@@ -2421,8 +2429,13 @@ function step(dt){
     }
     speedEl.textContent = Math.round(speed * 3.6);
     speedEl.style.color = speed>45 ? "#ffd94d" : (speed>28 ? "#ffb3d9" : "#fff");
-    if (windGain && soundOn)
-      windGain.gain.value += ((0.015 + speed*0.0028) - windGain.gain.value) * 0.12;
+    speedEl.style.transform = "scale(" + (1 + boostLevel*0.38).toFixed(3) + ")"; // v17 加速时速度数字放大
+    if (windGain && soundOn){
+      // v17 风声：加速时明显更响（上限约0.34）、音调更高，像风呼啸过耳
+      const windT = 0.015 + speed*0.0028 + boostLevel*0.11;
+      windGain.gain.value += (windT - windGain.gain.value) * Math.min(1, dt*7);
+      if (windFilter) windFilter.frequency.value = 520 + speed*7 + boostLevel*520;
+    }
     // v16 贴水流水声 / 贴地沙沙声：都循序渐进，渐入渐出不突兀
     if (audioCtx){
       const gh = heightAt(pos.x,pos.z);
@@ -2466,6 +2479,7 @@ function step(dt){
     pos.set(Math.cos(a)*215, 50+Math.sin(elapsed*0.4)*5, Math.sin(a)*215);
     heading = -a;
     speedEl.textContent = 0;
+    boostLevel += (0-boostLevel)*Math.min(1,dt*3);
     wakeK += (0-wakeK)*Math.min(1,dt*3);
     wakeUniforms.uWake.value = wakeK;
     waterLevel *= 0.92; grassLevel *= 0.92;
@@ -2484,21 +2498,24 @@ function step(dt){
   }
   // 风线：速度越快越密越亮，从身边向后掠过
   {
-    const windK = playing ? Math.max(0, Math.min(1,(speed-24)/30)) : 0;
-    windLines.material.opacity = windK*0.75;
+    // v17 风线：加速时更早出现、更密更亮更粗（boostLevel直接拉满），掠过速度更快
+    const windK = playing ? Math.max(0, Math.min(1,(speed-20)/26 + boostLevel*0.55)) : 0;
+    windLines.material.opacity = windK*0.92;
+    windLines.material.size = 0.34 + windK*0.30;
     if (windK > 0){
       for (let i=0;i<WIND_N;i++){
         windLife[i] -= dt;
         if (windLife[i] <= 0){
           if (Math.random() > windK){ windPos[i*3+1]=-200; continue; }
-          const side=(Math.random()-0.5)*26, up2=(Math.random()-0.5)*13;
-          windPos[i*3]  = pos.x + Math.sin(heading)*14 + Math.cos(heading)*side;
+          const side=(Math.random()-0.5)*(26+boostLevel*10), up2=(Math.random()-0.5)*(13+boostLevel*5);
+          windPos[i*3]  = pos.x + Math.sin(heading)*(14+boostLevel*8) + Math.cos(heading)*side;
           windPos[i*3+1]= pos.y + up2;
-          windPos[i*3+2]= pos.z + Math.cos(heading)*14 - Math.sin(heading)*side;
+          windPos[i*3+2]= pos.z + Math.cos(heading)*(14+boostLevel*8) - Math.sin(heading)*side;
           windLife[i]=0.45;
         } else {
-          windPos[i*3]   -= Math.sin(heading)*speed*1.5*dt;
-          windPos[i*3+2] -= Math.cos(heading)*speed*1.5*dt;
+          const windSpd = speed*(1.5+boostLevel*0.9);
+          windPos[i*3]   -= Math.sin(heading)*windSpd*dt;
+          windPos[i*3+2] -= Math.cos(heading)*windSpd*dt;
         }
       }
       windGeo.attributes.position.needsUpdate = true;
@@ -2527,12 +2544,12 @@ function step(dt){
   rider.rotation.x = pitch;
   rider.rotation.z = bank;
   if (scarf){
-    scarf.rotation.x = Math.sin(elapsed*9)*0.28 - speed*0.012;
+    scarf.rotation.x = Math.sin(elapsed*(9+boostLevel*7))*(0.28+boostLevel*0.25) - speed*0.012; // v17 加速围巾飘得更猛
     scarf.rotation.y = Math.sin(elapsed*7.3)*0.2;
   }
 
   // 相机跟随（平滑，不晕）
-  const camDist = 15 + speed*0.24;
+  const camDist = 15 + speed*0.24 + boostLevel*5; // v17 加速相机拉远，速度感更强
   const behind = new THREE.Vector3(
     pos.x - Math.sin(heading)*camDist,
     pos.y + 5.2 - climbVel*0.14 - pitch*2.2,
@@ -2545,9 +2562,10 @@ function step(dt){
   camPos.y = Math.max(camPos.y, Math.max(heightAt(camPos.x,camPos.z),0)+1.7);
   resolveCollisions(camPos,0.8,false);
   camera.position.copy(camPos);
-  const targetFov = playing && speed > 21 ? 62 + Math.min(21,(speed-21)*0.55) + skim*4 : 62;
+  // v17 FOV：加速时视野大幅扩张（最高约96），按下就开始胀、不用等速度爬满
+  const targetFov = playing ? Math.min(96, 62 + Math.min(24, Math.max(0,speed-21)*0.55) + skim*4 + boostLevel*10) : 62;
   if (Math.abs(camera.fov-targetFov) > 0.05){
-    camera.fov += (targetFov-camera.fov)*Math.min(1,dt*5);
+    camera.fov += (targetFov-camera.fov)*Math.min(1,dt*(boostLevel>0.05?7:5));
     camera.updateProjectionMatrix();
   }
   sun.position.set(pos.x+170, pos.y+230, pos.z+95);

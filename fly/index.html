@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v32</title>
+<title>花海飞行 v33</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v32</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v33</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,7 +116,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v32 · 画质流畅双升 · 贴地速度回原设定 · 走路细节</div>
+  <div class="ver">v33 · 贴地飞行不弹跳 · 人物相机平稳滑行</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -130,7 +130,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v32 =================
+/* ================= 花海飞行 v33 =================
+   v33：贴地飞行不要一直弹跳——地面高度改预判式加权采样（中心+前方两点
+        按速度提前看坡，两侧只取平均不再取最大值跳变）+临界阻尼二阶平滑；
+        进入贴地滑行后人物高度由阻尼弹簧连续跟随滑行面（上坡下坡都跟，
+        不再每帧硬贴 minY、俯冲速度不再反复撞地清零重建）；相机纵向独立
+        平滑、贴地时去掉 climbVel 抖动项、相机地面保底也平滑，人物和
+        相机都不上下弹。真地形只作低保底防穿模，正常贴地不触发硬抬。
    v32：提高画质（像素比上限1.35/阴影1024收窄范围更锐/各向异性8/曝光微调，
         动态分辨率保底流畅）；贴地飞行人物始终面朝前保持（俯仰收敛水平）；
         取消贴地会一直加速——去掉v30滑行动量保持与俯冲撞地转速，贴地速度
@@ -2429,7 +2435,11 @@ let viewPitch = 0; // v25 手动视角俯仰：正=抬头爬升，负=低头下�
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
 let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
 let landingToWalk = false; // v27 飞行移动中点行走：自动边飞边落地，触地自动切换
-let smoothGroundY = null; // v26 贴地平滑地面高度（防弹跳）
+let smoothGroundY = null; // v33 预判式平滑滑行面高度（防弹跳）
+let smoothGroundVel = 0;  // v33 滑行面二阶平滑速度（临界阻尼，不振荡）
+let groundSlopeFF = 0;    // v33 地形升速前馈：上坡提前抬升，不硬追不弹跳
+let glideMode = false, glideVel = 0; // v33 贴地滑行状态：高度弹簧跟随滑行面
+let camGroundSmooth = null; // v33 相机地面保底平滑量，相机不被地形硬顶弹跳
 let groundGlide = 0;    // v30 贴地滑行动量：撞地/拉平不减速，只极缓慢衰减
 let groundContact = false; // v30 上一帧是否贴地滑行
 let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
@@ -2515,7 +2525,7 @@ function enterWalk(g, inheritSpeed){
   // v31 收扫把背在背上：扫帚不消失，animate 里按 walkBlend 平滑转到后背斜背
   modeBtn.textContent = "🧹 骑扫把飞行";
   document.getElementById("boostBtn").textContent = "🏃 疾跑";
-  viewPitch = 0; normalizePitchTo(0); climbVel = 0; skim = 0; boostLevel = 0; groundGlide = 0; groundContact = false;
+  viewPitch = 0; normalizePitchTo(0); climbVel = 0; skim = 0; boostLevel = 0; groundGlide = 0; groundContact = false; glideMode = false; glideVel = 0;
   // v27 继承飞行前进速度落地：太快先以疾跑速度滑行，摇杆没推就慢慢减速停下
   walkSpeed = Math.max(0, Math.min(11, inheritSpeed || 0));
   speed = walkSpeed;
@@ -2540,6 +2550,7 @@ function toggleMode(){
     modeBtn.textContent = "🚶 收扫把行走";
     document.getElementById("boostBtn").textContent = "💨 加速";
     viewPitch = 0.38; normalizePitchTo(0.38);
+    glideMode = false; glideVel = 0;
     climbVel = 6 + Math.abs(ws) * 0.4;
     speed = Math.max(15, Math.min(27, 15 + Math.abs(ws) * 1.1));
     pos.y += 0.7;
@@ -2636,7 +2647,7 @@ function step(dt){
     heading -= turn * (2.0 - Math.min(0.4, speed*0.0045)) * dt; // v11 转向调慢更稳
     bank += ((-turn*0.75) - bank) * Math.min(1, dt*8);
     // 地面疾驰：贴地/贴水低空时气流托举，速度与视野一起拉满
-    const altBefore = pos.y - Math.max(heightAt(pos.x,pos.z),0);
+    const altBefore = pos.y - (smoothGroundY!==null ? smoothGroundY : Math.max(heightAt(pos.x,pos.z),0)); // v33 用平滑滑行面算贴地程度，不随地形小起伏抖
     const skimTarget = altBefore < 7.5 ? Math.min(1,(7.5-altBefore)/5) : 0;
     skim += (skimTarget-skim)*Math.min(1,dt*4.5);
     // v28 速度上限分开算（总速度=水平speed与垂直climbVel的合成）：
@@ -2713,10 +2724,16 @@ function step(dt){
     // v14 防穿模：地形多点采样（中心+前方+两侧，陡坡不扎进山体），
     // 河湖按水面高度托住（不穿水面），浮岛顶面可贴着疾驰、锥体侧面推出
     const pfx=Math.sin(heading), pfz=Math.cos(heading);
-    let groundY = Math.max(heightAt(pos.x,pos.z), 0,
-      heightAt(pos.x+pfx*3.2,pos.z+pfz*3.2),
-      heightAt(pos.x+pfz*1.7,pos.z-pfx*1.7),
-      heightAt(pos.x-pfz*1.7,pos.z+pfx*1.7));
+    // v33 预判式加权采样：中心+前方两点（越快看得越远，上坡提前抬升），
+    // 两侧只取平均——旧版四点取最大值，任一点扫到小丘滑行面就跳变弹跳
+    const rawGroundY = Math.max(heightAt(pos.x,pos.z), 0); // 真地形（只作低保底防穿模）
+    const ahead1 = 4 + speed*0.16, ahead2 = 9 + speed*0.34;
+    let groundY = rawGroundY*0.40
+      + Math.max(heightAt(pos.x+pfx*ahead1,pos.z+pfz*ahead1),0)*0.34
+      + Math.max(heightAt(pos.x+pfx*ahead2,pos.z+pfz*ahead2),0)*0.26;
+    const sideAvg = (Math.max(heightAt(pos.x+pfz*2.2,pos.z-pfx*2.2),0)
+      + Math.max(heightAt(pos.x-pfz*2.2,pos.z+pfx*2.2),0)) * 0.5;
+    groundY = groundY*0.86 + sideAvg*0.14;
     { const ri2=riverInfo(pos.x,pos.z); if(ri2.d<10) groundY=Math.max(groundY,ri2.level); }
     if(lakeInfo(pos.x,pos.z)<1) groundY=Math.max(groundY,EAST_LAKE.level);
     for(const f of FLOAT_ISLANDS){
@@ -2728,25 +2745,49 @@ function step(dt){
         if(fd<coneR && fd>0.01){ pos.x=f.x+(pos.x-f.x)/fd*coneR; pos.z=f.z+(pos.z-f.z)/fd*coneR; }
       }
     }
-    // v26 贴地不弹跳：原始地面取多点采样最大值，地形一起伏就跳变，
-    // 人物被硬贴着上下弹。改平滑跟随——地面升高时跟得快（防扎进坡里，
-    // 滞后最多1.2），地面降低时跟得慢（滑过凹坑不跟着掉下去弹回来）。
-    if (smoothGroundY === null || pos.y - groundY > 14){
-      smoothGroundY = groundY;
+    // v33 滑行面二阶临界阻尼平滑+地形升速前馈：速度连续、无过冲振荡；
+    // 上坡靠前方预判采样和升速前馈提前抬升（不用硬追），下坡缓降
+    const aheadGround = Math.max(heightAt(pos.x+pfx*ahead2,pos.z+pfz*ahead2),0);
+    groundSlopeFF += (((aheadGround-rawGroundY)/ahead2)*speed - groundSlopeFF)
+      * (1-Math.exp(-dt*3.5));
+    if (smoothGroundY === null || pos.y - groundY > 20){
+      smoothGroundY = groundY; smoothGroundVel = 0;
     } else {
-      const gRate = groundY > smoothGroundY ? 11 : 4.2;
-      smoothGroundY += (groundY - smoothGroundY) * Math.min(1, dt*gRate);
-      if (groundY - smoothGroundY > 1.2) smoothGroundY = groundY - 1.2;
+      const omega = groundY > smoothGroundY ? 4.6 : 3.0;
+      smoothGroundVel += ((groundY-smoothGroundY)*omega*omega
+        + 2*omega*(groundSlopeFF-smoothGroundVel)) * dt;
+      const gVelCap = 8 + speed*0.45;
+      smoothGroundVel = Math.max(-gVelCap, Math.min(gVelCap, smoothGroundVel));
+      smoothGroundY += smoothGroundVel * dt;
+      // 防穿模滞后上限：预判+前馈已提前抬升，正常贴地很少触发
+      if (rawGroundY - smoothGroundY > 2.2){ smoothGroundY = rawGroundY - 2.2; smoothGroundVel = Math.max(smoothGroundVel, groundSlopeFF); }
     }
     groundY = smoothGroundY;
-    const minY = groundY + 2.6;
+    const minY = groundY + 3.2;          // 滑行高度（留足余量吸收地形小起伏）
+    const hardY = rawGroundY + 1.2;      // 真地形低保底：只防深穿模，不参与正常贴地
+    // v33 贴地滑行状态机：进入后人物高度由阻尼弹簧连续跟随滑行面
+    // （上坡下坡都跟，不再硬贴/掉下去再弹回来）；往上拖视角即退出爬升
+    if (!landingToWalk && !glideMode && pos.y <= minY + 0.7 && rawClimb < 0.12){
+      glideMode = true; glideVel = Math.max(-6, Math.min(6, climbVel));
+    }
+    if (glideMode && (rawClimb > 0.42 || landingToWalk || pos.y > minY + 6)){
+      glideMode = false;
+    }
     groundContact = false;
-    if (pos.y < minY){
-      pos.y = minY;
+    if (glideMode){
+      groundContact = true;
+      const gOmega = 5.2; // 临界阻尼弹簧：跟得上滑行面但不振荡弹跳
+      const glideTargetY = minY + Math.max(0, rawClimb)*7; // v33 轻抬视角先柔和离地，抬多一点退出滑行爬升
+      glideVel += ((glideTargetY-pos.y)*gOmega*gOmega + 2*gOmega*(smoothGroundVel-glideVel)) * dt; // 前馈滑行面升速，上下坡都贴合不滞后弹跳
+      pos.y += glideVel * dt;
+      climbVel = glideVel; // 俯冲撞地速度被弹簧吸收，不再反复清零重建
+      if (pos.y < hardY){ pos.y = hardY; if (glideVel < 0) glideVel = 0; climbVel = glideVel; }
+    } else if (pos.y < minY){
+      // 非滑行状态（刚俯冲下来/往上拖）：连续弹簧捕获，不硬设高度
+      pos.y += (minY - pos.y) * (1 - Math.exp(-dt*9));
+      if (pos.y < hardY) pos.y = hardY;
       groundContact = !landingToWalk;
-      // v32 取消贴地一直加速：俯冲撞地不再把垂直速度转成前进速度，
-      // 只压小负值贴地滑行，水平速度按原设定正常回落
-      if (climbVel < -1.2) climbVel = -1.2;
+      if (climbVel < -1.2) climbVel += (-1.2 - climbVel) * Math.min(1, dt*10);
       // 贴地俯冲：花瓣被大量溅起卷成浪
       if (groundY > 2){
         const n = flowerZone(pos.x,pos.z) > 0.4 ? 6 : 3;
@@ -2763,10 +2804,10 @@ function step(dt){
     if (pos.y > 145){ pos.y = 145; if (climbVel>0) climbVel = 0; }
     // v14 房子/树/竹/岩石等碰撞推出，推完再保底不低于地面
     resolveCollisions(pos,1.15,true);
-    if (pos.y < minY) pos.y = minY;
+    if (pos.y < hardY) pos.y = hardY; // v33 碰撞推出后只保真地形低保底，不硬贴滑行面弹跳
     // v27 自动落地完成：触到陆地（或浮岛顶）就直接切换行走，继承前进速度；
     // 落在水面上不切换，继续贴水滑行到陆地再落
-    if (landingToWalk && groundY >= 1.2 && pos.y - groundY <= 3.1){
+    if (landingToWalk && groundY >= 1.2 && pos.y - groundY <= 3.7){ // v33 滑行高度3.2，落地判定同步放宽
       enterWalk(groundY, speed);
     }
 
@@ -3061,7 +3102,7 @@ function step(dt){
     rider.position.y += Math.abs(Math.cos(walkPhase)) * (0.10 + runK*0.10) * wk;
   }
   if (!walkMode){
-    rider.position.y += Math.sin(elapsed*2.6)*0.16*Math.max(0,1-skim*1.15); // v30 贴地浮动归零，始终平稳向前
+    rider.position.y += Math.sin(elapsed*2.6)*0.16*Math.max(0,1-skim*2.2); // v33 低空浮动完全归零，贴地不上下晃
   }
   // 俯仰跟随升降（v8 幅度80°）：模型前方是 -Z，rotation.x 为正时鼻尖/身体上仰。
   // 向上飞（smoothClimb/climbVel 为正）→ 身体上仰；向下飞 → 身体下俯。
@@ -3072,7 +3113,7 @@ function step(dt){
   const MAX_PITCH = 1.396; // 80°（高空满推）
   // v9 贴地飞行俯仰收敛：越贴地/贴海，身体越接近水平疾驰，不再80°扎地；
   // 高空仍保留80°前倾后仰。贴地时下俯最多约10°、上仰最多约16°。
-  const altNow = pos.y - Math.max(heightAt(pos.x,pos.z),0);
+  const altNow = pos.y - (smoothGroundY!==null ? smoothGroundY : Math.max(heightAt(pos.x,pos.z),0)); // v33 俯仰收敛按平滑面算，不随小丘抖
   const lowK = playing ? THREE.MathUtils.clamp((13-altNow)/9,0,1) : 0; // v30 向前姿态过渡带拉宽，离地不突然仰头/扎头
   const lowSmooth = lowK*lowK*(3-2*lowK);
   // v30 贴地始终向前：贴地时上仰最多约3°、下俯最多约2°，身体基本水平
@@ -3178,15 +3219,25 @@ function step(dt){
   const camDist = camDistSmooth;
   const behind = _camBehind.set(
     pos.x - Math.sin(heading)*camDist,
-    pos.y + (2.1+camDist*0.165) - climbVel*0.14 - Math.sin(pitch)*2.2, // v29 翻圈时相机高度按 sin 走不飞走
+    // v33 贴地时去掉 climbVel 抖动项（俯冲撞地速度反复变化会把相机上下甩），
+    // 高空保留一点预判；翻圈时相机高度按 sin 走不飞走
+    pos.y + (2.1+camDist*0.165) - climbVel*0.14*(1-skim) - Math.sin(pitch)*2.2,
     pos.z - Math.cos(heading)*camDist); // v32 复用向量
-  const camGround = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
-  if (behind.y < camGround) behind.y = camGround;
-  camPos.lerp(behind, Math.min(1, dt*(6+speed*0.12))); // v23 高速跟随更快，镜头不被甩远
-  // v14 相机防穿模：不钻地、不进房子树里；v26 贴地抬升改平滑跟随，
-  // 地形一起伏相机不再被硬顶上去弹跳（真钻地时才硬抬保底）
+  // v33 相机地面保底先平滑再用：地形小起伏不再把相机目标硬顶上去
+  const camGroundRaw = Math.max(heightAt(behind.x, behind.z), 0) + 2.0;
+  if (camGroundSmooth === null) camGroundSmooth = camGroundRaw;
+  else camGroundSmooth += (camGroundRaw-camGroundSmooth) * (1-Math.exp(-dt*3.2));
+  if (behind.y < camGroundSmooth) behind.y = camGroundSmooth;
+  // v33 相机纵向独立慢平滑、横向快跟随：贴地时人物高度的小变化被相机吸收，
+  // 画面不上下弹；横向仍跟得紧，高速镜头不被甩远
+  const camK = Math.min(1, dt*(6+speed*0.12));
+  camPos.x += (behind.x-camPos.x)*camK;
+  camPos.z += (behind.z-camPos.z)*camK;
+  camPos.y += (behind.y-camPos.y) * (1-Math.exp(-dt*(walkMode?6:3.4)));
+  // v14 相机防穿模：不钻地、不进房子树里；v33 贴地抬升平滑跟随，
+  // 真钻地时才硬抬低保底（+0.8），正常贴地不触发硬顶
   const camFloor = Math.max(heightAt(camPos.x,camPos.z),0)+1.7;
-  if (camPos.y < camFloor) camPos.y += (camFloor-camPos.y)*Math.min(1,dt*13);
+  if (camPos.y < camFloor) camPos.y += (camFloor-camPos.y)*(1-Math.exp(-dt*7));
   camPos.y = Math.max(camPos.y, Math.max(heightAt(camPos.x,camPos.z),0)+0.8);
   resolveCollisions(camPos,0.8,false);
   camera.position.copy(camPos);

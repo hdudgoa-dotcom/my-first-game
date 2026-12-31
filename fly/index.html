@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v24</title>
+<title>花海飞行 v25</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -61,10 +61,10 @@
     font-size:24px;font-weight:800;color:#7a2458;background:linear-gradient(180deg,#fff,#ffd7ec);
     border-radius:999px;padding:18px 58px;box-shadow:0 14px 36px rgba(120,40,90,.45)}
   #startButton:active{transform:scale(.96)}
-  #soundBtn,#fullscreenBtn{position:fixed;z-index:40;right:26px;bottom:calc(252px + env(safe-area-inset-bottom));
+  #soundBtn,#fullscreenBtn{position:fixed;z-index:40;right:26px;bottom:calc(180px + env(safe-area-inset-bottom));
     pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);
     color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;}
-  #fullscreenBtn{bottom:calc(318px + env(safe-area-inset-bottom));font-weight:800}
+  #fullscreenBtn{bottom:calc(242px + env(safe-area-inset-bottom));font-weight:800}
   #fullscreenBtn:active{background:rgba(255,255,255,.55)}
   .hidden{display:none!important}
   /* 横屏提示：竖屏时显示，不挡点击 */
@@ -84,8 +84,8 @@
     .flyBtn{font-size:15px;padding:11px 18px;min-width:96px}
     #speedHud{right:calc(140px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom))}
     #speedNum{font-size:28px}
-    #soundBtn{bottom:calc(206px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
-    #fullscreenBtn{bottom:calc(262px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
+    #soundBtn{bottom:calc(152px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
+    #fullscreenBtn{bottom:calc(206px + env(safe-area-inset-bottom))};right:calc(22px + env(safe-area-inset-right));width:42px;height:42px;font-size:17px}
     #treasureHud{font-size:18px;padding:5px 12px 6px}
     #titleHud{font-size:13px;padding:6px 11px}
     #hintHud{top:calc(50px + env(safe-area-inset-top));font-size:13px}
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v24</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v25</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -108,8 +108,7 @@
 
 <div id="stick"><div id="stickKnob">🧹</div></div>
 <div id="buttons">
-  <button class="flyBtn" id="upBtn">⬆ 上升</button>
-  <button class="flyBtn" id="downBtn">⬇ 下降</button>
+  <button class="flyBtn" id="modeBtn">🚶 收扫把行走</button>
   <button class="flyBtn" id="boostBtn">💨 加速</button>
 </div>
 <button id="soundBtn" title="音效开关">🔊</button>
@@ -117,20 +116,26 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v24 · 升降更快 · 下降冲刺加速 · 贴水流水声重做</div>
+  <div class="ver">v25 · 拖动视角飞行 · 可收扫把行走 · 沙沙声调小</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
-     请横屏游玩 · 左摇杆转向 · 右边按钮升降加速<br>
-     电脑：A/D 转向 · W/S 升降 · Shift 加速</p>
+     请横屏游玩 · 在画面上拖动转动视角，往上拖爬升、往下拖下降<br>
+     左摇杆左右转向 · 右边加速 · 贴地后点「收扫把行走」可步行<br>
+     电脑：拖动鼠标转视角 · A/D 转向 · W/S 抬头低头 · Shift 加速 · F 切换行走</p>
   <button id="startButton">开始飞行 🧹</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v24 =================
+/* ================= 花海飞行 v25 =================
+   v25：取消上升/下降按钮，改为在画面上手动拖动转动视角——左右拖转向、
+        上下拖抬头/低头，飞行方向跟随视角俯仰（往上拖爬升、往下拖下降，
+        视角角度保持，拖回中间平飞）；贴草沙沙声调小（上限约0.22→0.07）；
+        增加走路模式：贴地后点「收扫把行走」收起扫把步行（摇杆上下前进/后退、
+        左右转向，加速键变疾跑，腿脚摆动），再点「骑扫把飞行」起飞。
    v24：上升/下降整体加快；下降停滞缩短到约0.22秒，之后约0.65秒冲到约40；
         贴水声重做为粉红噪声低频水体+咕嘟共振+极少水滴高频，不再是白噪声沙沙/嘶声。
    v23：飞行噪音大幅降低（风声上限约0.28→0.07，不再盖住贴水/贴草声）；
@@ -1702,6 +1707,7 @@ const birds = [];
 // ---------- 主角：骑扫帚的小女巫（简单几何体拼） ----------
 const rider = new THREE.Group();
 let scarf;
+let broomGroup = null; const walkLegs = [], walkArms = []; // v25 行走模式引用
 {
   const skin = new THREE.MeshStandardMaterial({ color:0xf2c9a4, roughness:0.65 });
   const dressMat = new THREE.MeshStandardMaterial({ color:0x6d55b8, roughness:0.85 });
@@ -1722,6 +1728,7 @@ let scarf;
   band.position.set(0, -0.02, 1.75);
   broom.add(band);
   broom.position.y = 0;
+  broomGroup = broom;
   rider.add(broom);
   // 裙子（坐在扫帚上）
   const dress = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.5, 12), dressMat);
@@ -1767,6 +1774,7 @@ let scarf;
     arm.position.set(side*0.48, 1.35, -0.55);
     arm.rotation.z = side*0.55;
     arm.rotation.x = -0.75;
+    walkArms.push(arm);
     rider.add(arm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), skin);
     hand.position.set(side*0.22, 0.95, -0.95);
@@ -1775,6 +1783,7 @@ let scarf;
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 1.0, 8), skin);
     leg.position.set(side*0.42, 0.35, -0.25);
     leg.rotation.z = side*0.35;
+    walkLegs.push(leg);
     rider.add(leg);
     const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8),
       new THREE.MeshLambertMaterial({ color:0xe84a5f }));
@@ -2176,7 +2185,7 @@ document.getElementById("soundBtn").addEventListener("click", (e)=>{
 });
 
 // ---------- 输入：摇杆 / 按钮 / 拖动 / 键盘 ----------
-const input = { turn:0, climb:0, boost:false };
+const input = { turn:0, climb:0, move:0, boost:false }; // v25 move=行走前进/后退
 const keys = {};
 addEventListener("keydown", e=>{ keys[e.key.toLowerCase()] = true; });
 addEventListener("keyup",   e=>{ keys[e.key.toLowerCase()] = false; });
@@ -2194,7 +2203,8 @@ function stickMove(e){
   knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
   const curve = v=>{ const a=Math.abs(v); return a<0.07?0:Math.sign(v)*Math.min(0.85,Math.pow((a-0.07)/0.93,1.35)*0.85); }; // v11 灵敏度调低：死区加大、曲线更缓、满推也稳
   input.turn = curve(dx/max);          // 左右 = 转向（死区+曲线，微调更稳）
-  input.climb = curve(-dy/max); // 上推 = 爬升，下拉 = 下降
+  input.move = curve(-dy/max); // v25 摇杆上下=行走前进/后退；飞行升降改拖动视角
+  input.climb = 0;
 }
 stick.addEventListener("pointerdown", e=>{
   stickId = e.pointerId;
@@ -2207,7 +2217,7 @@ function stickEnd(e){
   if (e.pointerId !== stickId) return;
   stickId = null;
   knob.style.transform = "translate(-50%,-50%)";
-  input.turn = 0; input.climb = 0;
+  input.turn = 0; input.climb = 0; input.move = 0;
 }
 stick.addEventListener("pointerup", stickEnd);
 stick.addEventListener("pointercancel", stickEnd);
@@ -2221,12 +2231,10 @@ function holdButton(id, on, off){
   el.addEventListener("pointercancel", end);
   el.addEventListener("pointerleave", end);
 }
-const btn = { up:false, down:false, boost:false };
-holdButton("upBtn",    ()=>btn.up=true,    ()=>btn.up=false);
-holdButton("downBtn",  ()=>btn.down=true,  ()=>btn.down=false);
+const btn = { boost:false }; // v25 已取消上升/下降按钮
 holdButton("boostBtn", ()=>btn.boost=true, ()=>btn.boost=false);
 
-// 在画面上拖动也能转向/升降
+// v25 手动转动视角：在画面上拖动，左右转方向、上下抬头/低头，飞行方向跟视角
 let dragId = null, dragX = 0, dragY = 0;
 renderer.domElement.addEventListener("pointerdown", e=>{
   dragId = e.pointerId; dragX = e.clientX; dragY = e.clientY;
@@ -2235,8 +2243,11 @@ renderer.domElement.addEventListener("pointermove", e=>{
   if (e.pointerId !== dragId || !playing) return;
   const dx = e.clientX - dragX, dy = e.clientY - dragY;
   dragX = e.clientX; dragY = e.clientY;
-  heading -= dx * 0.0062; // v11 拖动灵敏度调低
-  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.11, -40, 30); // v24 拖动升降也更快
+  heading -= dx * 0.0062; // 左右拖 = 转动视角方向
+  // 上下拖 = 抬头/低头：往上拖（dy<0）视角上仰→爬升，往下拖视角下俯→下降；
+  // 角度保持不回弹，拖回中间平飞。行走时只作看上下，范围收小。
+  const vpLim = walkMode ? 0.55 : 1;
+  viewPitch = THREE.MathUtils.clamp(viewPitch - dy*0.0055, -vpLim, vpLim);
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
 renderer.domElement.addEventListener("pointerup", dragEnd);
@@ -2261,6 +2272,8 @@ const hintEl = document.getElementById("hintHud");
 const toastEl = document.getElementById("toast");
 const regionEl = document.getElementById("regionHud");
 let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDistSmooth=17.5; // v19 HUD节流+相机距离平滑量
+let viewPitch = 0; // v25 手动视角俯仰：正=抬头爬升，负=低头下降，拖动保持角度
+let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
 let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
 let toastTimer = 0;
 function toast(msg, ms){
@@ -2321,21 +2334,98 @@ document.getElementById("startButton").addEventListener("click", ()=>{
   chime([659, 880, 1046]);
 });
 
+// v25 走路/飞行切换：贴地才能收扫把行走；行走中再点就骑扫把起飞
+const modeBtn = document.getElementById("modeBtn");
+function groundYAt(x,z){
+  let g = Math.max(heightAt(x,z), 0);
+  const ri = riverInfo(x,z); if (ri.d < 10) g = Math.max(g, ri.level);
+  if (lakeInfo(x,z) < 1) g = Math.max(g, EAST_LAKE.level);
+  for (const f of FLOAT_ISLANDS){
+    if (Math.hypot(x-f.x,z-f.z) < f.r && pos.y > f.y-7) g = Math.max(g, f.y);
+  }
+  return g;
+}
+function toggleMode(){
+  if (!playing) return;
+  if (walkMode){
+    walkMode = false;
+    if (broomGroup) broomGroup.visible = true;
+    modeBtn.textContent = "🚶 收扫把行走";
+    document.getElementById("boostBtn").textContent = "💨 加速";
+    viewPitch = 0.38; climbVel = 7; speed = Math.max(speed, 15);
+    pos.y += 1.2;
+    toast("🧹 骑上扫把，起飞啦！拖动画面控制方向", 2400);
+    chime([659, 880]);
+    return;
+  }
+  const g = groundYAt(pos.x, pos.z);
+  const alt = pos.y - g;
+  if (g < 1.2){ toast("🌊 这里是水面，先飞到陆地上再行走吧", 2400); return; }
+  if (alt > 11){
+    viewPitch = -0.55; // 自动低头下降，贴地后再点一次
+    toast("🛬 先贴地降落，再点一次就能收扫把行走", 2600);
+    return;
+  }
+  walkMode = true;
+  if (broomGroup) broomGroup.visible = false; // 收回扫把
+  modeBtn.textContent = "🧹 骑扫把飞行";
+  document.getElementById("boostBtn").textContent = "🏃 疾跑";
+  viewPitch = 0; climbVel = 0; walkSpeed = 0; skim = 0; boostLevel = 0;
+  pos.y = g + 0.25;
+  toast("🚶 收起扫把啦！摇杆上下走路，拖动画面转视角", 2800);
+  chime([523, 659]);
+}
+modeBtn.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); toggleMode(); });
+addEventListener("keydown", e=>{ if (e.key.toLowerCase() === "f") toggleMode(); });
+
 // ---------- 固定时间步长更新（高刷新率手机也不会变快） ----------
 function step(dt){
   elapsed += dt;
 
   // 汇总输入
-  let turn = input.turn, climb = input.climb, boost = btn.boost;
+  let turn = input.turn, boost = btn.boost;
   if (keys["a"] || keys["arrowleft"])  turn = -1;
   if (keys["d"] || keys["arrowright"]) turn = 1;
-  if (keys["w"] || keys["arrowup"] || keys[" "]) climb = 1;
-  if (keys["s"] || keys["arrowdown"] || keys["c"]) climb = -1;
   if (keys["shift"]) boost = true;
-  if (btn.up) climb = 1;
-  if (btn.down) climb = -1;
+  // v25 飞行升降完全跟随手动视角俯仰；电脑 W/S（或空格/C）抬头/低头
+  if (playing && !walkMode){
+    if (keys["w"] || keys["arrowup"] || keys[" "]) viewPitch = Math.min(1, viewPitch + dt*1.7);
+    if (keys["s"] || keys["arrowdown"] || keys["c"]) viewPitch = Math.max(-1, viewPitch - dt*1.7);
+  }
+  let climb = walkMode ? 0 : viewPitch;
 
   if (playing){
+   if (walkMode){
+    // v25 走路模式：摇杆上下前进/后退、左右转向（拖动画面也可转视角），
+    // 加速键=疾跑；贴着地面走，收起扫把，腿脚摆动
+    smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13);
+    heading -= smoothTurn * 1.9 * dt;
+    bank += (0 - bank) * Math.min(1, dt*8);
+    smoothClimb += (0 - smoothClimb) * Math.min(1, dt*8);
+    climbVel = 0; skim = 0; upHoldT = 0; downHoldT = 0;
+    let move = input.move;
+    if (keys["w"] || keys["arrowup"]) move = 1;
+    if (keys["s"] || keys["arrowdown"]) move = -1;
+    const targetWalk = move * (boost ? 11 : 6);
+    walkSpeed += (targetWalk - walkSpeed) * Math.min(1, dt*7);
+    speed = Math.abs(walkSpeed);
+    boostLevel += (((boost && Math.abs(move)>0.1) ? 1 : 0) - boostLevel) * Math.min(1, dt*5);
+    const prevWX = pos.x, prevWZ = pos.z;
+    pos.x += Math.sin(heading) * walkSpeed * dt;
+    pos.z += Math.cos(heading) * walkSpeed * dt;
+    // 行走不能走进海里（浮岛顶面除外）：到水边停住
+    if (heightAt(pos.x,pos.z) < 0.6 && !FLOAT_ISLANDS.some(f=>Math.hypot(pos.x-f.x,pos.z-f.z)<f.r && pos.y>f.y-7)){
+      pos.x = prevWX; pos.z = prevWZ; walkSpeed = 0;
+    }
+    const distW = Math.hypot(pos.x, pos.z);
+    if (distW > 845){ pos.x *= 845/distW; pos.z *= 845/distW; }
+    resolveCollisions(pos, 0.9, false); // 走路不爬屋顶，撞墙/树干绕开
+    const gy = groundYAt(pos.x, pos.z);
+    pos.y += ((gy + 0.25) - pos.y) * Math.min(1, dt*14); // 贴合地形起伏
+    walkPhase += Math.abs(walkSpeed) * dt * 1.55;
+    wakeK += (0 - wakeK) * Math.min(1, dt*4);
+    wakeUniforms.uWake.value = wakeK;
+   } else {
     // 输入平滑：不抖、跟手
     smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13); // v11 输入平滑更稳
     // v22 上升继承当前速度由慢到快；下降先停滞转换再由慢到最快：
@@ -2521,6 +2611,7 @@ function step(dt){
       }
     }
 
+   } // v25 飞行物理结束（行走模式跳过）
     // 收集宝藏
     let nearest = 1e9, nearestT = null;
     treasures.forEach(t=>{
@@ -2622,7 +2713,7 @@ function step(dt){
         430 + 150*Math.sin(elapsed*0.9+0.5) + 70*Math.sin(elapsed*2.1); // 咕嘟共振缓慢游走
       const flutter = 0.86+0.09*Math.sin(elapsed*17)+0.05*Math.sin(elapsed*29.3);
       const grassT = soundOn
-        ? Math.min(0.22, (0.30+skim*0.70)*(0.032+speed*0.0035))*grassZoneK*flutter : 0;
+        ? Math.min(0.07, (0.30+skim*0.70)*(0.011+speed*0.0012))*grassZoneK*flutter : 0; // v25 沙沙声调小：上限0.22→0.07
       const gTau = grassT>grassLevel ? 0.8 : 1.3; // 循序渐进，但不再慢到听不见
       grassLevel += (grassT-grassLevel)*(1-Math.exp(-dt/gTau));
       if (grassGain) grassGain.gain.value = grassLevel;
@@ -2649,12 +2740,12 @@ function step(dt){
   if (window.__grassUniforms){
     window.__grassUniforms.uTime.value = elapsed;
     window.__grassUniforms.uPlayer.value.copy(pos);
-    window.__grassUniforms.uAir.value = playing ? skim*Math.min(1.9,speed/30) : 0;
+    window.__grassUniforms.uAir.value = (playing && !walkMode) ? skim*Math.min(1.9,speed/30) : 0;
   }
   // 风线：速度越快越密越亮，从身边向后掠过
   {
     // v17 风线：加速时更早出现、更密更亮更粗（boostLevel直接拉满），掠过速度更快
-    const windK = playing ? Math.max(0, Math.min(1,(speed-20)/26 + boostLevel*0.55)) : 0;
+    const windK = (playing && !walkMode) ? Math.max(0, Math.min(1,(speed-20)/26 + boostLevel*0.55)) : 0;
     windLines.material.opacity = windK*0.92;
     windLines.material.size = 0.34 + windK*0.30;
     if (windK > 0){
@@ -2676,7 +2767,17 @@ function step(dt){
       windGeo.attributes.position.needsUpdate = true;
     }
   }
-  rider.position.y += Math.sin(elapsed*2.6)*0.16;          // 轻轻浮动
+  if (walkMode){
+    // v25 行走姿态：身体直立，走动时上下起伏+腿脚前后摆
+    const wk = Math.min(1, Math.abs(walkSpeed)/6);
+    rider.position.y += Math.abs(Math.sin(walkPhase))*0.14*wk;
+    walkLegs.forEach((leg,i)=>{ leg.rotation.x = Math.sin(walkPhase + i*Math.PI)*0.75*wk; });
+    walkArms.forEach((arm,i)=>{ arm.rotation.x = -0.25 + Math.sin(walkPhase + (1-i)*Math.PI)*0.55*wk; });
+  } else {
+    rider.position.y += Math.sin(elapsed*2.6)*0.16;          // 轻轻浮动
+    walkLegs.forEach(leg=>{ leg.rotation.x = 0; });
+    walkArms.forEach(arm=>{ arm.rotation.x = -0.75; });
+  }
   // 俯仰跟随升降（v8 幅度80°）：模型前方是 -Z，rotation.x 为正时鼻尖/身体上仰。
   // 向上飞（smoothClimb/climbVel 为正）→ 身体上仰；向下飞 → 身体下俯。
   // 输入和实际升降速度一起算：贴地按住下降身体也下俯，拖动升降也跟随；
@@ -2691,7 +2792,7 @@ function step(dt){
   const lowSmooth = lowK*lowK*(3-2*lowK);
   const maxUp = MAX_PITCH*(1-lowSmooth) + 0.28*lowSmooth;
   const maxDown = MAX_PITCH*(1-lowSmooth) + 0.17*lowSmooth;
-  let targetPitch = playing ? (smoothClimb*1.18 + climbVel*0.022) : 0;
+  let targetPitch = (playing && !walkMode) ? (smoothClimb*1.18 + climbVel*0.022) : 0; // v25 行走身体直立
   targetPitch = THREE.MathUtils.clamp(targetPitch, -maxDown, maxUp);
   pitch += (targetPitch - pitch) * Math.min(1, dt*(5.5+lowSmooth*4));
   rider.rotation.order = "YXZ";   // 先转向，再俯仰，再压弯，三个姿态互不串轴
@@ -2699,16 +2800,17 @@ function step(dt){
   rider.rotation.x = pitch;
   rider.rotation.z = bank;
   if (scarf){
-    scarf.rotation.x = Math.sin(elapsed*(9+boostLevel*7))*(0.28+boostLevel*0.25) - speed*0.012; // v17 加速围巾飘得更猛
+    scarf.rotation.x = walkMode ? Math.sin(elapsed*3)*0.12
+      : Math.sin(elapsed*(9+boostLevel*7))*(0.28+boostLevel*0.25) - speed*0.012; // v17 加速围巾飘得更猛
     scarf.rotation.y = Math.sin(elapsed*7.3)*0.2;
   }
 
   // 相机跟随（平滑，不晕）
   // v23 镜头切换距离不要那么大：巡航约17.4→满速约14.5（原20→9.5），
   // 仍保留越快略近，但幅度收小；跟随加快，高速时相机不滞后跑远。
-  const camDistTarget = playing
-    ? THREE.MathUtils.clamp(17.5 - Math.max(0,speed-16)*0.07 - boostLevel*0.5, 14.5, 17.5)
-    : 20;
+  const camDistTarget = !playing ? 20
+    : walkMode ? 10.5 // v25 行走相机拉近，看清人物走路
+    : THREE.MathUtils.clamp(17.5 - Math.max(0,speed-16)*0.07 - boostLevel*0.5, 14.5, 17.5);
   camDistSmooth += (camDistTarget-camDistSmooth)*Math.min(1,dt*3.2);
   const camDist = camDistSmooth;
   const behind = new THREE.Vector3(
@@ -2734,7 +2836,9 @@ function step(dt){
   sun.position.set(snapX+170, pos.y+230, snapZ+95);
   sun.target.position.set(snapX, pos.y, snapZ);
   const lookAhead = THREE.MathUtils.clamp(13 - Math.max(0,speed-16)*0.04, 10, 13); // v23 注视点变化幅度也收小
-  camera.lookAt(pos.x + Math.sin(heading)*lookAhead, pos.y + 1.6 + pitch*7, pos.z + Math.cos(heading)*lookAhead);
+  camera.lookAt(pos.x + Math.sin(heading)*lookAhead,
+    pos.y + 1.6 + pitch*7 + viewPitch*(walkMode?6:3.5), // v25 手动视角俯仰带进镜头
+    pos.z + Math.cos(heading)*lookAhead);
 
   // v8 LOD：每0.5秒查一次，远房子整组隐藏、中距离藏小细节，绘制次数大减
   lodT -= dt;

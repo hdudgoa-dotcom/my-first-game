@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v46</title>
+<title>🌸 v47</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -51,16 +51,16 @@
   #speedNum{transition:transform .15s,color .15s;transform-origin:right center}
   /* 开始界面 */
   #startScreen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;text-align:center;padding:24px;pointer-events:none;
+    justify-content:flex-start;text-align:center;padding:24px;pointer-events:none;
     background:linear-gradient(180deg,rgba(90,60,160,.18),rgba(255,150,200,.10) 55%,rgba(60,30,90,.28))}
   #startScreen h1{margin:0;font-size:52px;letter-spacing:4px;text-shadow:0 4px 22px rgba(90,30,120,.55)}
   #startScreen .ver{font-size:16px;font-weight:700;opacity:.95;margin-top:4px}
   #startScreen p{font-size:16px;line-height:1.75;margin:18px 0 26px;font-weight:600;
     text-shadow:0 2px 10px rgba(60,30,90,.6)}
-  #startButton{pointer-events:auto;position:relative;z-index:40;border:none;cursor:pointer;
-    font-size:24px;font-weight:800;color:#7a2458;background:linear-gradient(180deg,#fff,#ffd7ec);
+  #startButton{pointer-events:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;border:none;cursor:pointer;
+    font-size:34px;font-weight:800;color:#7a2458;background:linear-gradient(180deg,#fff,#ffd7ec);
     border-radius:999px;padding:18px 58px;box-shadow:0 14px 36px rgba(120,40,90,.45)}
-  #startButton:active{transform:scale(.96)}
+  #startButton:active{transform:translate(-50%,-50%) scale(.96)}
   #soundBtn,#fullscreenBtn{position:fixed;z-index:40;right:26px;bottom:calc(180px + env(safe-area-inset-bottom));
     pointer-events:auto;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.25);
     color:#fff;border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;}
@@ -97,10 +97,10 @@
 </head>
 <body>
 <div id="game"></div>
-<div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
+<div id="rotateTip">📱↔️</div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v46</div>
+<div class="hud" id="titleHud">🌸 v47</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -108,23 +108,17 @@
 
 <div id="stick"><div id="stickKnob">🧹</div></div>
 <div id="buttons">
-  <button class="flyBtn" id="modeBtn">🚶 收扫把行走</button>
-  <button class="flyBtn" id="boostBtn">💨 加速</button>
+  <button class="flyBtn" id="modeBtn">🚶</button>
+  <button class="flyBtn" id="boostBtn">💨</button>
 </div>
-<button id="soundBtn" title="音效开关">🔊</button>
-<button id="fullscreenBtn" title="全屏开关" aria-label="全屏开关">⛶</button>
+<button id="soundBtn">🔊</button>
+<button id="fullscreenBtn">⛶</button>
 
 <div id="startScreen">
-  <h1>🌸 花海飞行</h1>
-  <div class="ver">v46 · 摇杆推哪边人物朝哪边 · 摇杆不转视角 · 更流畅</div>
-  <p>骑上扫帚，在海岛上自由飞翔<br>
-     穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
-     贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
-     岛上藏着 12 颗星星宝藏，找找看！<br>
-     请横屏游玩 · 在画面上拖动转动视角，往上拖爬升（抬头有上限、不会翻转）、往下拖下降；贴地时摇杆向下可降低高度<br>
-     左摇杆左右转向 · 行走时摇杆推哪个方向人物就面朝哪个方向走（摇杆不转视角）· 拖动画面转镜头、身体不跟随 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
-     电脑：拖动鼠标转视角 · A/D 转向 · W/S 抬头低头 · Shift 加速 · F 切换行走</p>
-  <button id="startButton">开始飞行 🧹</button>
+  <h1>🌸</h1>
+  <div class="ver">v47</div>
+  <p>🧹 🌸🎋🏜️🏔️ ☁️ ⭐12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
+  <button id="startButton">▶️🧹</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
@@ -413,18 +407,18 @@ const FLOAT_ISLANDS = [
   {x:395,z:-290,y:120,r:40},{x:-410,z:290,y:108,r:38}
 ];
 function regionAt(x,y,z){
-  for(const f of FLOAT_ISLANDS) if(Math.hypot(x-f.x,z-f.z)<f.r+16 && y>f.y-22) return "☁️ 云端浮岛";
-  if(canyonInfo(x,z)<46) return "🏜️ 大峡谷";
-  for(const pk of SNOW_PEAKS) if(Math.hypot(x-pk[0],z-pk[1])<110) return "🏔️ 雪山群峰";
-  if(y>72) return "☁️ 云海之上";
-  if(Math.hypot(x-TOWN.x,z-TOWN.z)<72) return "🏡 海滨小镇";
-  if(Math.hypot(x+165,z+132)<105) return "🏔️ 雪山瀑布";
-  if(riverInfo(x,z).d<30 || lakeInfo(x,z)<1.25) return "💧 镜湖河谷";
-  if(bambooZone(x,z)) return "🎋 竹海峡谷";
-  if(flowerZone(x,z)>0.55 && heightAt(x,z)>2) return "🌸 粉紫花海";
+  for(const f of FLOAT_ISLANDS) if(Math.hypot(x-f.x,z-f.z)<f.r+16 && y>f.y-22) return "☁️";
+  if(canyonInfo(x,z)<46) return "🏜️";
+  for(const pk of SNOW_PEAKS) if(Math.hypot(x-pk[0],z-pk[1])<110) return "🏔️";
+  if(y>72) return "☁️";
+  if(Math.hypot(x-TOWN.x,z-TOWN.z)<72) return "🏡";
+  if(Math.hypot(x+165,z+132)<105) return "🏔️💧";
+  if(riverInfo(x,z).d<30 || lakeInfo(x,z)<1.25) return "💧";
+  if(bambooZone(x,z)) return "🎋";
+  if(flowerZone(x,z)>0.55 && heightAt(x,z)>2) return "🌸";
   const g=heightAt(x,z);
-  if(g<1.6) return "🌊 星光海岸";
-  return "🌿 翡翠草原";
+  if(g<1.6) return "🌊";
+  return "🌿";
 }
 // ---------- v14 防穿模：圆柱碰撞体空间网格（房子/树/竹/岩石等） ----------
 const COLLIDERS=new Map(); const COLL_CELL=24;
@@ -2799,12 +2793,12 @@ function lockLandscape(){
 function enterFullscreen(){
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!req){ toast("当前浏览器不支持网页全屏，可添加到主屏幕再打开", 2800); return; }
+  if (!req){ toast("⛶❌📱", 2800); return; }
   try{
     const r = req.call(el);
-    if (r && r.then) r.then(lockLandscape).catch(()=>toast("全屏没打开成功，再点一次试试", 2200));
+    if (r && r.then) r.then(lockLandscape).catch(()=>toast("⛶❌👆", 2200));
     else setTimeout(lockLandscape, 60);
-  }catch(e){ toast("全屏没打开成功，再点一次试试", 2200); }
+  }catch(e){ toast("⛶❌👆", 2200); }
 }
 function exitFullscreen(){
   try{
@@ -2815,7 +2809,7 @@ function exitFullscreen(){
 }
 function syncFullscreenBtn(){
   fullscreenBtn.textContent = isFullscreen() ? "🗗" : "⛶";
-  fullscreenBtn.title = isFullscreen() ? "退出全屏" : "全屏开关";
+  fullscreenBtn.title = isFullscreen() ? "🗗" : "⛶";
   setTimeout(()=>dispatchEvent(new Event("resize")), 80);
 }
 fullscreenBtn.addEventListener("click", e=>{
@@ -2832,7 +2826,7 @@ document.getElementById("startButton").addEventListener("click", ()=>{
   document.getElementById("startScreen").classList.add("hidden");
   playing = true;
   speed = 18;
-  toast("🧹 起飞啦！去找星星宝藏吧", 2600);
+  toast("🧹⭐", 2600);
   chime([659, 880, 1046]);
 });
 
@@ -2857,23 +2851,23 @@ function enterWalk(g, inheritSpeed){
   landingToWalk = false;
   walkMode = true; // v43 进入行走
   // v31 收扫把背在背上：扫帚不消失，animate 里按 walkBlend 平滑转到后背斜背
-  modeBtn.textContent = "🧹 骑扫把飞行";
-  document.getElementById("boostBtn").textContent = "🏃 疾跑";
+  modeBtn.textContent = "🧹";
+  document.getElementById("boostBtn").textContent = "🏃";
   viewPitch = 0; normalizePitchTo(0); climbVel = 0; skim = 0; boostLevel = 0; groundGlide = 0; groundContact = false; glideMode = false; glideVel = 0;
   // v27 继承飞行前进速度落地：太快先以疾跑速度滑行，摇杆没推就慢慢减速停下
   walkSpeed = Math.max(0, Math.min(11, inheritSpeed || 0));
   speed = walkSpeed;
   if (pos.y > g + 1.6) pos.y = g + 1.6; // 不瞬移砸到地面，行走物理再平滑贴地
-  toast("🚶 扫把背在背上啦！摇杆推哪个方向人物就朝哪个方向走，拖动画面转视角", 2800);
+  toast("🚶🕹️👆", 2800);
   chime([523, 659]);
 }
 function toggleMode(){
   if (!playing) return;
   if (landingToWalk){ // v27 落地中再点一次：取消落地，继续飞行
     landingToWalk = false;
-    modeBtn.textContent = "🚶 收扫把行走";
+    modeBtn.textContent = "🚶";
     viewPitch = 0.25; normalizePitchTo(0.25);
-    toast("🧹 取消落地，继续飞行", 2000);
+    toast("🧹↩️", 2000);
     return;
   }
   if (walkMode){
@@ -2881,25 +2875,25 @@ function toggleMode(){
     const ws = walkSpeed;
     walkMode = false; // v43 起飞
     // v31 起飞时扫帚从背上平滑转回胯下（animate 按 walkBlend 过渡）
-    modeBtn.textContent = "🚶 收扫把行走";
-    document.getElementById("boostBtn").textContent = "💨 加速";
+    modeBtn.textContent = "🚶";
+    document.getElementById("boostBtn").textContent = "💨";
     viewPitch = 0.38; normalizePitchTo(0.38);
     glideMode = false; glideVel = 0;
     climbVel = 6 + Math.abs(ws) * 0.4;
     speed = Math.max(15, Math.min(27, 15 + Math.abs(ws) * 1.1));
     pos.y += 0.7;
-    toast("🧹 骑上扫把，起飞啦！拖动画面控制方向", 2400);
+    toast("🧹👆", 2400);
     chime([659, 880]);
     return;
   }
   const g = groundYAt(pos.x, pos.z);
   const alt = pos.y - g;
-  if (g < 1.2 && alt <= 4.5){ toast("🌊 这里是水面，先飞到陆地上再行走吧", 2400); return; }
+  if (g < 1.2 && alt <= 4.5){ toast("🌊🚶❌", 2400); return; }
   if (alt <= 4.5){ enterWalk(g, speed); return; } // v27 低空移动中直接收扫把落地
   // v27 高空移动中点行走：自动边飞边下降落地，触地自动切换，不用再点第二次
   landingToWalk = true; normalizePitchTo(-0.4); // v29 翻圈中点落地先把俯仰折回最近等价角
-  modeBtn.textContent = "🛬 正在落地…点取消";
-  toast("🛬 正在边飞边落地，落地自动收扫把行走", 2600);
+  modeBtn.textContent = "🛬✖️";
+  toast("🛬🚶", 2600);
   chime([659, 523]);
 }
 modeBtn.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); toggleMode(); });
@@ -3205,7 +3199,7 @@ function step(dt){
       heading += diff * Math.min(1, dt*0.9);
       if (!step.warned || elapsed - step.warned > 8){
         step.warned = elapsed;
-        toast("🌊 飞太远啦，掉头回岛上吧", 2200);
+        toast("🌊↩️🏝️", 2200);
       }
     }
 
@@ -3295,10 +3289,10 @@ function step(dt){
         countEl.textContent = gotCount;
         for (let i=0;i<10;i++) spawnPetal(t.position.x, t.position.y, t.position.z, 3, 2.5);
         if (gotCount >= 12){
-          toast("🎉 12 颗星星全找到啦！你是最棒的飞行员！", 5200);
+          toast("🎉⭐12/12", 5200);
           chime([523,659,784,1046,1318,1568]);
         } else {
-          toast(`⭐ 找到星星啦！还剩 ${12-gotCount} 颗`, 2200);
+          toast(`⭐ ${gotCount}/12`, 2200);
           chime([880, 1174, 1568]);
         }
       }
@@ -3315,7 +3309,7 @@ function step(dt){
     hudT-=dt; // v19 HUD每0.12秒刷一次：每帧写DOM会引起布局抖动/顿闪
     if(hudT<=0){ hudT=0.12;
     if (gotCount >= 12){
-      hintEl.textContent = "🎉 宝藏集齐！继续自由飞吧";
+      hintEl.textContent = "🎉⭐12/12 🧹";
     } else if (nearestT){
       // 箭头方向与移动方向一致：↑=正前方，摇杆往箭头那边推就对了
       const bearing = Math.atan2(nearestT.position.x-pos.x, nearestT.position.z-pos.z);
@@ -3325,8 +3319,8 @@ function step(dt){
       const arrows = ["↑","↗","→","↘","↓","↙","←","↖"];
       const arrow = arrows[Math.round(-rel/(Math.PI/4)+8)%8];
       const dyStar = nearestT.position.y - pos.y;
-      const vert = dyStar > 8 ? " · 在上面⬆" : (dyStar < -8 ? " · 在下面⬇" : "");
-      hintEl.textContent = `⭐ ${arrow} 最近的星星还有 ${Math.round(nearest)} 米${vert}`;
+      const vert = dyStar > 8 ? " ⬆" : (dyStar < -8 ? " ⬇" : "");
+      hintEl.textContent = `⭐ ${arrow} ${Math.round(nearest)}m${vert}`;
     }
     // v28 速度数字显示总速度（水平+垂直合成）：平飞最高200，俯冲最高250
     const totalSpeed = walkMode ? speed : Math.hypot(speed, climbVel);

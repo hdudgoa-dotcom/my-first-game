@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v64</title>
+<title>🌸 v65</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -268,7 +268,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v64 =================
+/* ================= 花海飞行 v65 =================
+   v65：飞行时切换行走直接垂直落地——点🚶后水平速度刹停、原地竖直下降
+        （不边飞边降、不再向前滑），触地自动切换行走；深水上方点行走不落水；
+        落地中再点一次取消并恢复飞行速度。不动开始按钮逻辑。
    v64：UI全圆形（按钮/爱心计数/时速表/提示/开始键仅形状）；时速表挪到中下方；
         水面波光粼粼细碎闪光；小草8500→12500（草叶减面）；花瓣/海面减面保流畅。
    v63：右边每个UI（🪑🖐️🐶🚶💨⛶☀️⚙️）可独立拖动位置、独立滑杆调大小并保存；
@@ -3535,7 +3538,8 @@ let viewPitch = 0; // v48 手动视角俯仰：正=抬头爬升（封顶1=90°�
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
 let camHeading = heading, prevHeadingForCam = heading; // v40 镜头朝向独立；v43 已取消向下转身
 let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
-let landingToWalk = false; // v27 飞行移动中点行走：自动边飞边落地，触地自动切换
+let landingToWalk = false; // v65 飞行中点行走：原地垂直下降落地，触地自动切换行走
+let landingPrevY = 0, landingStuckT = 0; // v65 垂直落地卡在屋顶/树冠顶的检测
 let smoothGroundY = null; // v33 预判式平滑滑行面高度（防弹跳）
 let smoothGroundVel = 0;  // v33 滑行面二阶平滑速度（临界阻尼，不振荡）
 let groundSlopeFF = 0;    // v33 地形升速前馈：上坡提前抬升，不硬追不弹跳
@@ -3631,7 +3635,7 @@ function normalizePitchTo(vp){
   pitch = target + Math.atan2(Math.sin(pitch-target), Math.cos(pitch-target));
 }
 function enterWalk(g, inheritSpeed){
-  landingToWalk = false;
+  landingToWalk = false; landingStuckT = 0;
   walkMode = true; // v43 进入行走
   // v31 收扫把背在背上：扫帚不消失，animate 里按 walkBlend 平滑转到后背斜背
   modeBtn.textContent = "🧹";
@@ -3647,9 +3651,10 @@ function enterWalk(g, inheritSpeed){
 function toggleMode(){
   if (!playing) return;
   if (swingSit){ exitSwing(); return; } // v56 坐秋千时点模式键先下来
-  if (landingToWalk){ // v27 落地中再点一次：取消落地，继续飞行
-    landingToWalk = false;
+  if (landingToWalk){ // v65 垂直落地中再点一次：取消落地，恢复飞行速度继续飞
+    landingToWalk = false; landingStuckT = 0;
     modeBtn.textContent = "🚶";
+    speed = Math.max(speed, 16); climbVel = Math.max(climbVel, 2); // v65 垂直落地已刹停，取消时把速度还回来不掉下去
     viewPitch = 0.25; normalizePitchTo(0.25);
     toast("🧹↩️", 2000);
     return;
@@ -3672,10 +3677,13 @@ function toggleMode(){
   }
   const g = groundYAt(pos.x, pos.z);
   const alt = pos.y - g;
-  if (g < 1.2 && alt <= 4.5){ toast("🌊🚶❌", 2400); return; }
-  if (alt <= 4.5){ enterWalk(g, speed); return; } // v27 低空移动中直接收扫把落地
-  // v27 高空移动中点行走：自动边飞边下降落地，触地自动切换，不用再点第二次
-  landingToWalk = true; normalizePitchTo(-0.4); // v29 翻圈中点落地先把俯仰折回最近等价角
+  // v65 垂直落地落点就是脚下：深水上方不落水（浅滩可落、浮岛顶可落）
+  const onFloat = FLOAT_ISLANDS.some(f=>Math.hypot(pos.x-f.x,pos.z-f.z)<f.r && pos.y>f.y-7);
+  if (!onFloat && heightAt(pos.x,pos.z) < -0.75){ toast("🌊🚶❌", 2400); return; }
+  if (alt <= 1.8){ enterWalk(g, 0); return; } // v65 已经贴地：直接收扫把行走，不带前冲
+  // v65 飞行中点行走：原地垂直下降落地（水平刹停、不向前滑），触地自动切换
+  landingToWalk = true; landingPrevY = pos.y; landingStuckT = 0;
+  normalizePitchTo(-0.22); // 俯仰折回最近等价角，下降时身体不翻转
   modeBtn.textContent = "🛬✖️";
   toast("🛬🚶", 2600);
   chime([659, 523]);
@@ -3851,12 +3859,12 @@ function step(dt){
     wakeK += (0 - wakeK) * Math.min(1, dt*4);
     wakeUniforms.uWake.value = wakeK;
    } else {
-    // v27 自动落地：视角自动低头、下降速度随高度收敛，仍可左右转向选落点
+    // v65 垂直落地：落点锁定脚下，视角缓到微低头看地面，身体摆正竖直下降
     let landingAlt = 0;
     if (landingToWalk){
       landingAlt = pos.y - groundYAt(pos.x, pos.z);
-      viewPitch = Math.max(-0.8, Math.min(-0.16, -landingAlt / 30));
-      climb = viewPitch;
+      viewPitch += (-0.22 - viewPitch) * Math.min(1, dt*4);
+      climb = 0; turn = 0; boost = false; // v65 下降中摇杆/加速不改变落点
     }
     // 输入平滑：不抖、跟手
     smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13); // v11 输入平滑更稳
@@ -3904,9 +3912,9 @@ function step(dt){
     const diveBoost = Math.max(0, -climbVel - 10) * 0.55; // v24 下降冲刺前冲更早更强（v28 俯冲总速度250封顶）
     let targetSpeed = Math.min(capHoriz,
       (boost ? 52 : 18) + skim*(boost?3.56:12) - climb*3 + diveBoost);
-    if (landingToWalk) targetSpeed = Math.min(targetSpeed, landingAlt > 26 ? 30 : 19); // v27 落地中逐渐减速但保持前进
+    if (landingToWalk) targetSpeed = 0; // v65 垂直落地：水平速度刹停，不向前滑
     // v32 减速响应回原设定：贴地不再极缓慢回落，正常减速
-    const speedRate = targetSpeed >= speed ? (boost?6.5:3.8) : 2.0;
+    const speedRate = landingToWalk ? 6.0 : targetSpeed >= speed ? (boost?6.5:3.8) : 2.0; // v65 落地刹停更快
     speed += (targetSpeed - speed) * Math.min(1, dt*speedRate);
     if (speed > MAX_DIVE_SPEED) speed = MAX_DIVE_SPEED; // 绝对硬上限：水平分量也不超250km/h
     boostLevel += ((boost?1:0) - boostLevel) * Math.min(1, dt*(boost?7:3.2));
@@ -3917,7 +3925,7 @@ function step(dt){
     // 之后由慢到最快：约2秒从约2加速到约27俯冲冲刺。松手逐渐减速回平。
     let targetClimb = 0;
     if (landingToWalk){
-      targetClimb = Math.max(-15, Math.min(-2.5, -landingAlt * 0.5)); // v27 高空降得快、近地轻轻落
+      targetClimb = Math.max(-30, Math.min(-3.0, -landingAlt * 0.8)); // v65 垂直下降：高空降得快、近地轻轻落
     } else if (rawClimb > 0.08){
       const speedK = Math.min(1, speed / MAX_SPEED);       // 继承当前速度
       const climbCap = 16 + 14 * speedK;                   // v24 巡航约20.5 / 满速30，上升明显加快
@@ -3931,7 +3939,7 @@ function step(dt){
         targetClimb = rawClimb * (12 + 28 * dease); // v24 停滞后起步12、约0.65秒冲到约40
       }
     }
-    const climbVelRate = landingToWalk ? 5.5 : rawClimb < -0.08
+    const climbVelRate = landingToWalk ? 7.0 : rawClimb < -0.08
       ? (downHoldT < DOWN_STALL ? 9.0 : 7.5)  // v24 停滞快速归零；冲刺迅速跟上目标
       : (rawClimb > 0.08 ? 6.5 : 6.5);       // v24 上升跟随更快；松手回落也利落
     climbVel += (targetClimb - climbVel) * Math.min(1, dt*climbVelRate);
@@ -3953,8 +3961,10 @@ function step(dt){
     let horizK = Math.cos(viewPitch*1.571); // v48 ±90°时水平分量为0
     if (viewPitch >= -1 && viewPitch <= 1) horizK += (1 - horizK) * skim;
     else horizK += (1 - horizK) * skim * 0.85;
-    pos.x += Math.sin(heading) * speed * horizK * dt;
-    pos.z += Math.cos(heading) * speed * horizK * dt;
+    if (!landingToWalk){ // v65 垂直落地不做水平位移，x/z 保持落点（仅碰撞可轻推）
+      pos.x += Math.sin(heading) * speed * horizK * dt;
+      pos.z += Math.cos(heading) * speed * horizK * dt;
+    }
     pos.y += climbVel * dt;
 
     // v14 防穿模：地形多点采样（中心+前方+两侧，陡坡不扎进山体），
@@ -4018,7 +4028,7 @@ function step(dt){
       pos.y += glideVel * dt;
       climbVel = glideVel; // 俯冲撞地速度被弹簧吸收，不再反复清零重建
       if (pos.y < hardY){ pos.y = hardY; if (glideVel < 0) glideVel = 0; climbVel = glideVel; }
-    } else if (pos.y < minY){
+    } else if (pos.y < minY && !landingToWalk){ // v65 垂直落地不被滑行面弹簧顶住，要能降到地面
       // 非滑行状态（刚俯冲下来/往上拖）：连续弹簧捕获，不硬设高度
       pos.y += (minY - pos.y) * (1 - Math.exp(-dt*9));
       if (pos.y < hardY) pos.y = hardY;
@@ -4041,10 +4051,28 @@ function step(dt){
     // v14 房子/树/竹/岩石等碰撞推出，推完再保底不低于地面
     resolveCollisions(pos,1.15,true);
     if (pos.y < hardY) pos.y = hardY; // v33 碰撞推出后只保真地形低保底，不硬贴滑行面弹跳
-    // v27 自动落地完成：触到陆地（或浮岛顶）就直接切换行走，继承前进速度；
-    // 落在水面上不切换，继续贴水滑行到陆地再落
-    if (landingToWalk && groundY >= 1.2 && pos.y - groundY <= 3.7){ // v33 滑行高度3.2，落地判定同步放宽
-      enterWalk(groundY, speed);
+    // v65 垂直落地完成：降到脚下地面（陆地/浅滩/浮岛顶）就切换行走，不带前冲
+    if (landingToWalk){
+      const lg = groundYAt(pos.x, pos.z);
+      const lAlt = pos.y - lg;
+      const onFloatL = FLOAT_ISLANDS.some(f=>Math.hypot(pos.x-f.x,pos.z-f.z)<f.r && pos.y>f.y-7);
+      if (!onFloatL && heightAt(pos.x,pos.z) < -0.75 && lAlt <= 1.8){
+        // v65 被碰撞轻推进深水边：取消落地恢复飞行，不落进水里
+        landingToWalk = false; landingStuckT = 0;
+        modeBtn.textContent = "🚶";
+        speed = Math.max(speed, 16); climbVel = Math.max(climbVel, 3);
+        viewPitch = 0.25; normalizePitchTo(0.25);
+        toast("🌊🚶❌", 2400);
+      } else if (lAlt <= 1.8){
+        enterWalk(lg, 0);
+      } else {
+        // v65 卡在屋顶/树冠顶降不下去（碰撞一直把人抬在顶上）：停滞够久就
+        // 在原地切换行走，行走物理会贴地并被墙体推出，不悬空卡死
+        if (Math.abs(pos.y - landingPrevY) < dt*0.5) landingStuckT += dt;
+        else landingStuckT = 0;
+        landingPrevY = pos.y;
+        if (landingStuckT > 0.6) enterWalk(pos.y - 0.25, 0);
+      }
     }
 
     // 飞太远：温柔地把方向掰回岛上

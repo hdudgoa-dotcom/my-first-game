@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v10</title>
+<title>花海飞行 v11</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -95,7 +95,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v10</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v11</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -111,7 +111,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v10 · 大峡谷雪山版 · 动画水花 · 草沙沙声 · 地面花瓣可吹开</div>
+  <div class="ver">v11 · 灵敏度调低 · 半透明樱花 · 水花更透明真实</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -124,7 +124,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v10 =================
+/* ================= 花海飞行 v11 =================
+   v11：移动灵敏度调低更稳、沙沙声只在贴地草地响、模型加细节、
+        花瓣改半透明樱花（地面+尾流）、水花增加透明度与真实感。
    v10：贴海水花改几何水滴+泡沫环动画并加哗啦声、贴地吹草加沙沙声、地图扩大、
         新增大峡谷与雪山群峰、建模细节质感提升、地面大量花瓣可被气流吹开卷起。
    v9：贴地俯仰收敛接近水平、贴海沟壑+两侧水花、风吹草浪更明显、贴地气流强力分草。
@@ -745,15 +747,17 @@ let groundPetals=null;
 {
   const pts=scatter(GPETAL_N,(x,z,h)=>h>2.0&&h<36&&riverInfo(x,z).d>10&&lakeInfo(x,z)>1.02&&canyonInfo(x,z)>22
     &&(flowerZone(x,z)>0.30||Math.random()<0.35));
+  // v11 樱花瓣形状：圆润瓣身 + 顶部小缺口
   const shape=new THREE.Shape();
   shape.moveTo(0,-0.62);
-  shape.quadraticCurveTo(0.42,-0.18,0,0.62);
-  shape.quadraticCurveTo(-0.42,-0.18,0,-0.62);
+  shape.bezierCurveTo(0.46,-0.35,0.48,0.28,0.16,0.58);
+  shape.lineTo(0,0.42); shape.lineTo(-0.16,0.58);
+  shape.bezierCurveTo(-0.48,0.28,-0.46,-0.35,0,-0.62);
   const geo=new THREE.ShapeGeometry(shape,6); geo.rotateX(-Math.PI/2);
   groundPetals=new THREE.InstancedMesh(geo,
-    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),GPETAL_N);
+    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.55,depthWrite:false}),GPETAL_N); // v11 半透明樱花
   groundPetals.frustumCulled=false;
-  const cols=[0xffa8d2,0xffc9e3,0xd9b8ff,0xffffff,0xffe9a8,0xff8fc7].map(c=>new THREE.Color(c));
+  const cols=[0xffc9dd,0xffdce9,0xffffff,0xffb7d1,0xfff0f5].map(c=>new THREE.Color(c)); // v11 樱花粉白
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   for(let i=0;i<GPETAL_N;i++){
     const t=pts[i%Math.max(1,pts.length)]||{x:0,z:0,h:8};
@@ -994,6 +998,36 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
       new THREE.MeshStandardMaterial({color:0xd8cbb8,roughness:1}));
     stone.position.set((i%2?0.28:-0.28)*scale,0.06,d/2+(1.5+i*0.95)*scale);
     stone.receiveShadow=true; g.add(stone);
+  }
+  // v11 模型细节：门板凹格、窗帘、门廊栏杆、屋顶尖饰、墙边藤蔓、门牌
+  [-0.28,0.28].forEach(dx=>[-0.45,0.45].forEach(dy=>{
+    const panel=new THREE.Mesh(new THREE.BoxGeometry(0.38*scale,0.72*scale,0.05),
+      new THREE.MeshStandardMaterial({color:0x6b4026,roughness:0.9}));
+    panel.position.set(dx*scale,(1.05+dy)*scale,d/2+0.17); g.add(panel);
+  }));
+  [-w/4,w/4].forEach(wx=>[-1,1].forEach(sd=>{
+    const curtain=new THREE.Mesh(new THREE.BoxGeometry(0.26*scale,0.92*scale,0.06),
+      new THREE.MeshStandardMaterial({color:0xfff4e0,roughness:1}));
+    curtain.position.set(wx+sd*0.34*scale,h*0.62,d/2+0.15); g.add(curtain);
+  }));
+  [-1,1].forEach(sd=>{
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(1.05*scale,0.09*scale,0.09*scale),trimMat);
+    rail.position.set(sd*0.85*scale,0.78*scale,d/2+1.15*scale); g.add(rail);
+    for(let i=0;i<3;i++){
+      const bal=new THREE.Mesh(new THREE.CylinderGeometry(0.035*scale,0.035*scale,0.72*scale,6),trimMat);
+      bal.position.set(sd*(0.45+i*0.4)*scale,0.4*scale,d/2+1.15*scale); g.add(bal);
+    }
+  });
+  const finial=new THREE.Mesh(new THREE.SphereGeometry(0.22*scale,10,8),
+    new THREE.MeshStandardMaterial({color:0xffd94d,metalness:0.65,roughness:0.35}));
+  finial.position.y=h+2.85*scale; g.add(finial);
+  const plaque=new THREE.Mesh(new THREE.BoxGeometry(0.42*scale,0.3*scale,0.06),
+    new THREE.MeshStandardMaterial({color:0x44506b,roughness:0.6}));
+  plaque.position.set(0.95*scale,1.75*scale,d/2+0.14); g.add(plaque);
+  for(let i=0;i<6;i++){
+    const vine=new THREE.Mesh(new THREE.IcosahedronGeometry(0.3*scale,0),
+      new THREE.MeshLambertMaterial({color:i%2?0x5d8a4a:0x6fa055}));
+    vine.position.set(-w/2-0.08,0.6+i*0.55*scale,d/2-0.4-i*0.22*scale); g.add(vine);
   }
   g.position.set(x, heightAt(x,z)-0.15, z);
   g.rotation.y = rotY;
@@ -1436,6 +1470,22 @@ let scarf;
       new THREE.MeshLambertMaterial({color:0x8a5a3b}));
     rope.position.set(0,-0.05,dz); rider.add(rope);
   });
+  // v11 主角细节：蝴蝶结、裙子纽扣、围巾流苏、扫帚枝条绑带
+  [-1,1].forEach(sd=>{
+    const bow=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.34,8),
+      new THREE.MeshStandardMaterial({color:0xff8fc7,roughness:0.7}));
+    bow.position.set(sd*0.2,2.86,-0.18); bow.rotation.z=sd*1.25; rider.add(bow);
+  });
+  for(let i=0;i<3;i++){
+    const btn2=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
+      new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.4}));
+    btn2.position.set(0,1.72-i*0.22,-0.42+i*0.05); rider.add(btn2);
+  }
+  for(let i=-2;i<=2;i++){
+    const fringe=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.3,5),
+      new THREE.MeshStandardMaterial({color:0xffb3d9,roughness:1}));
+    fringe.position.set(i*0.09,1.78,0.92); fringe.rotation.x=0.35; rider.add(fringe);
+  }
   rider.traverse(o=>{ if (o.isMesh) o.castShadow = true; });
 }
 scene.add(rider);
@@ -1450,13 +1500,29 @@ let trailHead = 0;
 const trailGeo = new THREE.BufferGeometry();
 trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos,3));
 trailGeo.setAttribute("color", new THREE.BufferAttribute(trailCol,3));
+// v11 尾流樱花瓣贴图：粉白渐变瓣身 + 顶部缺口，半透明
+const sakuraTex=(()=>{
+  const c=document.createElement('canvas'); c.width=c.height=64;
+  const g=c.getContext('2d');
+  const grad=g.createRadialGradient(32,42,4,32,32,30);
+  grad.addColorStop(0,'rgba(255,255,255,0.95)');
+  grad.addColorStop(0.55,'rgba(255,205,226,0.85)');
+  grad.addColorStop(1,'rgba(255,150,195,0.55)');
+  g.fillStyle=grad; g.beginPath();
+  g.moveTo(32,58);
+  g.bezierCurveTo(54,44,54,16,40,6); g.lineTo(32,16); g.lineTo(24,6);
+  g.bezierCurveTo(10,16,10,44,32,58); g.fill();
+  g.strokeStyle='rgba(230,120,165,0.5)'; g.lineWidth=2;
+  g.beginPath(); g.moveTo(32,56); g.quadraticCurveTo(30,34,32,18); g.stroke();
+  const t=new THREE.CanvasTexture(c); return t;
+})();
 const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
-  size:0.45, vertexColors:true, transparent:true, opacity:0.22,
-  depthWrite:false, sizeAttenuation:true
+  size:0.85, map:sakuraTex, vertexColors:true, transparent:true, opacity:0.5,
+  depthWrite:false, sizeAttenuation:true, alphaTest:0.02
 }));
 trail.frustumCulled = false;
 scene.add(trail);
-const petalCols = [0xffa8d2,0xffc9e3,0xd9b8ff,0xffffff,0xffe9a8].map(c=>new THREE.Color(c));
+const petalCols = [0xffffff,0xffe3ee,0xffc9dd,0xfff5f8].map(c=>new THREE.Color(c)); // v11 樱花粉白
 function spawnPetal(x,y,z, spread, up, vx, vz){
   const i = trailHead; trailHead = (trailHead+1)%TRAIL_N;
   trailPos[i*3]=x+(Math.random()-0.5)*spread;
@@ -1489,7 +1555,7 @@ let splashHead=0, splashAcc=0, wakeK=0;
 const splashGeo=new THREE.BufferGeometry();
 splashGeo.setAttribute("position",new THREE.BufferAttribute(splashPos,3));
 const splash=new THREE.Points(splashGeo,new THREE.PointsMaterial({
-  color:0xeaf7ff,size:0.62,transparent:true,opacity:0.88,depthWrite:false,sizeAttenuation:true}));
+  color:0xdff4ff,size:0.62,transparent:true,opacity:0.42,depthWrite:false,sizeAttenuation:true}));
 splash.frustumCulled=false; splash.renderOrder=4; splash.visible=false; scene.add(splash); // v10 不用点贴图，改几何水滴动画
 for(let i=0;i<SPLASH_N;i++){ splashPos[i*3+1]=-200; splashLife[i]=0; }
 // v9 沟壑尾迹带：海面网格太粗画不出沟，用一条跟随玩家的带子画撕开的沟+两侧浪脊
@@ -1529,17 +1595,17 @@ const wakeRibbon=(()=>{
         float n2=noise(vec2(side*3.4+9.0, behind*1.3-uTime*5.5));
         // 沟底：深蓝暗水，带流动纹
         vec3 col=mix(vec3(0.03,0.30,0.46), vec3(0.10,0.52,0.66), n);
-        float a=vGroove*0.82;
+        float a=vGroove*0.55; // v11 沟壑更透
         // 两侧浪脊：翻白泡沫，噪声破碎
         float foam=vRidge*(0.45+0.75*n2);
         col=mix(col,vec3(1.0),clamp(foam,0.0,1.0));
-        a=max(a, clamp(foam,0.0,1.0)*0.95);
+        a=max(a, clamp(foam,0.0,1.0)*0.68);
         // 沟内零星白沫
         float inner=vGroove*smoothstep(0.72,0.95,n2)*0.8;
         col=mix(col,vec3(1.0),inner); a=max(a,inner*0.9);
         a*=smoothstep(0.0,0.06,vUv.y)*uWake;
         if(a<0.01) discard;
-        gl_FragColor=vec4(col,clamp(a,0.0,0.96));
+        gl_FragColor=vec4(col,clamp(a,0.0,0.78));
       }`
   }));
   m.renderOrder=3; m.frustumCulled=false; m.visible=false;
@@ -1549,11 +1615,11 @@ let wakeYaw=0;
 // v10 动画水花：几何水滴（拉伸成水珠、沿速度方向飞、重力落回）+ 扩张泡沫环
 const splashDrops=new THREE.InstancedMesh(
   new THREE.SphereGeometry(0.17,7,6),
-  new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.15,metalness:0.05,transparent:true,opacity:0.92}),
+  new THREE.MeshPhysicalMaterial({color:0xcfeeff,roughness:0.06,metalness:0,transparent:true,opacity:0.46,clearcoat:0.7,clearcoatRoughness:0.15,depthWrite:false}), // v11 水滴更透明、带清漆高光更真实
   SPLASH_N);
 splashDrops.frustumCulled=false; splashDrops.renderOrder=4;
 {
-  const dc=[0xffffff,0xd8f2ff,0xaedeff,0xeaf7ff].map(c=>new THREE.Color(c));
+  const dc=[0xeaf9ff,0xcfeeff,0xbfe6ff,0xffffff].map(c=>new THREE.Color(c));
   const m0=new THREE.Matrix4().makeScale(0,0,0);
   for(let i=0;i<SPLASH_N;i++){ splashDrops.setMatrixAt(i,m0); splashDrops.setColorAt(i,dc[i%dc.length]); }
 }
@@ -1563,7 +1629,7 @@ const foamPos=new Float32Array(FOAM_N*3), foamLife=new Float32Array(FOAM_N), foa
 let foamHead=0, foamAcc=0;
 const foamRings=new THREE.InstancedMesh(
   new THREE.RingGeometry(0.72,1.0,22),
-  new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false}),
+  new THREE.MeshBasicMaterial({color:0xf4fcff,transparent:true,opacity:0.36,side:THREE.DoubleSide,depthWrite:false}), // v11 泡沫环更透
   FOAM_N);
 foamRings.frustumCulled=false; foamRings.renderOrder=4;
 {
@@ -1704,7 +1770,7 @@ function stickMove(e){
   const d = Math.hypot(dx,dy);
   if (d > max){ dx *= max/d; dy *= max/d; }
   knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-  const curve = v=>{ const a=Math.abs(v); return a<0.03?0:Math.sign(v)*Math.min(1,Math.pow((a-0.03)/0.97,0.8)*1.18); };
+  const curve = v=>{ const a=Math.abs(v); return a<0.07?0:Math.sign(v)*Math.min(0.85,Math.pow((a-0.07)/0.93,1.35)*0.85); }; // v11 灵敏度调低：死区加大、曲线更缓、满推也稳
   input.turn = curve(dx/max);          // 左右 = 转向（死区+曲线，微调更稳）
   input.climb = curve(-dy/max); // 上推 = 爬升，下拉 = 下降
 }
@@ -1747,8 +1813,8 @@ renderer.domElement.addEventListener("pointermove", e=>{
   if (e.pointerId !== dragId || !playing) return;
   const dx = e.clientX - dragX, dy = e.clientY - dragY;
   dragX = e.clientX; dragY = e.clientY;
-  heading -= dx * 0.0115;
-  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.15, -24, 24);
+  heading -= dx * 0.0062; // v11 拖动灵敏度调低
+  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.08, -16, 16);
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
 renderer.domElement.addEventListener("pointerup", dragEnd);
@@ -1813,12 +1879,12 @@ function step(dt){
 
   if (playing){
     // 输入平滑：不抖、跟手
-    smoothTurn += (turn - smoothTurn) * Math.min(1, dt*30);
-    smoothClimb += (climb - smoothClimb) * Math.min(1, dt*30);
+    smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13); // v11 输入平滑更稳
+    smoothClimb += (climb - smoothClimb) * Math.min(1, dt*13);
     turn = smoothTurn; climb = smoothClimb;
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
-    heading -= turn * (3.05 - Math.min(0.55, speed*0.006)) * dt;
-    bank += ((-turn*0.95) - bank) * Math.min(1, dt*13);
+    heading -= turn * (2.0 - Math.min(0.4, speed*0.0045)) * dt; // v11 转向调慢更稳
+    bank += ((-turn*0.75) - bank) * Math.min(1, dt*8);
     // 地面疾驰：贴地/贴水低空时气流托举，速度与视野一起拉满
     const altBefore = pos.y - Math.max(heightAt(pos.x,pos.z),0);
     const skimTarget = altBefore < 7.5 ? Math.min(1,(7.5-altBefore)/5) : 0;
@@ -1827,8 +1893,8 @@ function step(dt){
     const targetSpeed = (boost ? 52 : 18) + skim*(boost?18:16) - climb*3;
     speed += (targetSpeed - speed) * Math.min(1, dt*((boost||skim>0.3)?3.8:2.2));
     // 升降
-    const targetClimb = climb * 23;
-    climbVel += (targetClimb - climbVel) * Math.min(1, dt*13);
+    const targetClimb = climb * 15.5; // v11 升降调慢
+    climbVel += (targetClimb - climbVel) * Math.min(1, dt*8);
 
     pos.x += Math.sin(heading) * speed * dt;
     pos.z += Math.cos(heading) * speed * dt;
@@ -1995,9 +2061,14 @@ function step(dt){
     // v10 水花声 / 草沙沙声随贴海、贴地速度变化
     if (audioCtx){
       const splashT = (soundOn&&wakeK>0.05) ? Math.min(0.34,wakeK*(0.05+speed*0.0052)) : 0;
-      const overLand = heightAt(pos.x,pos.z)>1.6;
+      // v11 沙沙声严格只在贴地草地响：草原地形、非花海/竹海/峡谷/小镇/河湖/雪山/海面，高空不响
+      const gh = heightAt(pos.x,pos.z);
+      const onGrass = gh>2.2 && gh<30 && (pos.y-gh)<7.5 && skim>0.25
+        && flowerZone(pos.x,pos.z)<0.35 && !bambooZone(pos.x,pos.z)
+        && canyonInfo(pos.x,pos.z)>46 && Math.hypot(pos.x-TOWN.x,pos.z-TOWN.z)>72
+        && riverInfo(pos.x,pos.z).d>24 && lakeInfo(pos.x,pos.z)>1.25;
       const flutter = 0.72+0.28*Math.sin(elapsed*23)+0.14*Math.sin(elapsed*37.7);
-      const grassT = (soundOn&&overLand&&skim>0.18) ? Math.min(0.26,skim*(0.02+speed*0.0042))*flutter : 0;
+      const grassT = (soundOn&&onGrass) ? Math.min(0.26,skim*(0.02+speed*0.0042))*flutter : 0;
       if (splashGain) splashGain.gain.value += (splashT-splashGain.gain.value)*0.16;
       if (splashLowGain) splashLowGain.value += (splashT*0.8-splashLowGain.value)*0.16;
       if (splashFilter) splashFilter.frequency.value = 650+speed*17+Math.sin(elapsed*9)*130*wakeK;

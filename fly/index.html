@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v41</title>
+<title>花海飞行 v42</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v41</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v42</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,13 +116,13 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v41 · 花瓣更小、更明显</div>
+  <div class="ver">v42 · 蓝色拖尾 · 行走转镜头身体不跟随</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
      请横屏游玩 · 在画面上拖动转动视角，往上拖爬升（抬头有上限、不会翻转）、往下拖下降；贴地时摇杆向下可降低高度<br>
-     左摇杆左右转向 · 行走时向后拉摇杆转身朝后走 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
+     左摇杆左右转向 · 行走时拖动只转镜头、身体不跟随 · 向后拉摇杆转身朝后走 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
      电脑：拖动鼠标转视角 · A/D 转向 · W/S 抬头低头 · Shift 加速 · F 切换行走</p>
   <button id="startButton">开始飞行 🧹</button>
 </div>
@@ -130,7 +130,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v41 =================
+/* ================= 花海飞行 v42 =================
+   v42：拖尾变成蓝色——飞行尾流花瓣贴图与粒子色由粉色改蓝色系
+        （浅蓝到深蓝渐变，仍半透明不遮眼；地面樱花瓣保持粉色）。
+        行走状态时转动镜头身体不跟随——行走时左右拖动只改镜头朝向
+        camHeading，不改人物 heading，人物身体朝向与行走方向保持不变；
+        飞行时拖动仍转方向。
    v41：花瓣再小一点、再明显一点——地面樱花瓣缩放约0.78~1.83→0.45~0.95
         （约小四成），顺手修瓣形 rotateX 被注释吞掉导致花瓣竖立的问题，
         改回平铺地面；颜色改更鲜明的粉（不再柔和浅粉到看不清），不透明度
@@ -2197,14 +2202,14 @@ const sakuraTex=(()=>{
   const c=document.createElement('canvas'); c.width=c.height=64;
   const g=c.getContext('2d');
   const grad=g.createRadialGradient(32,42,4,32,32,30);
-  grad.addColorStop(0,'rgba(255,214,230,0.98)'); // v41 尾流樱花更鲜明
-  grad.addColorStop(0.55,'rgba(255,130,175,0.95)');
-  grad.addColorStop(1,'rgba(247,95,152,0.88)');
+  grad.addColorStop(0,'rgba(214,242,255,0.98)'); // v42 拖尾变蓝色：浅蓝瓣心
+  grad.addColorStop(0.55,'rgba(110,190,255,0.95)');
+  grad.addColorStop(1,'rgba(45,125,255,0.88)');
   g.fillStyle=grad; g.beginPath();
   g.moveTo(32,58);
   g.bezierCurveTo(54,44,54,16,40,6); g.lineTo(32,16); g.lineTo(24,6);
   g.bezierCurveTo(10,16,10,44,32,58); g.fill();
-  g.strokeStyle='rgba(200,60,115,0.85)'; g.lineWidth=2;
+  g.strokeStyle='rgba(25,85,195,0.85)'; g.lineWidth=2;
   g.beginPath(); g.moveTo(32,56); g.quadraticCurveTo(30,34,32,18); g.stroke();
   const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; t.needsUpdate=true; return t;
 })();
@@ -2214,7 +2219,7 @@ const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
 }));
 trail.frustumCulled = false;
 scene.add(trail);
-const petalCols = [0xff7fae,0xff8fb8,0xffa8c8,0xf96a9e,0xff9ec0].map(c=>new THREE.Color(c)); // v41 尾流花瓣更鲜明粉
+const petalCols = [0x6ec1ff,0x4da3ff,0x8fd4ff,0x2f7fff,0x5eb8ff].map(c=>new THREE.Color(c)); // v42 拖尾花瓣改蓝色系
 function spawnPetal(x,y,z, spread, up, vx, vz){
   const i = trailHead; trailHead = (trailHead+1)%TRAIL_N;
   trailPos[i*3]=x+(Math.random()-0.5)*spread;
@@ -2529,7 +2534,8 @@ renderer.domElement.addEventListener("pointermove", e=>{
   if (e.pointerId !== dragId || !playing) return;
   const dx = e.clientX - dragX, dy = e.clientY - dragY;
   dragX = e.clientX; dragY = e.clientY;
-  heading -= dx * 0.0062; // 左右拖 = 转动视角方向
+  if (walkMode) camHeading -= dx * 0.0062; // v42 行走时拖动只转镜头，身体朝向不跟随
+  else heading -= dx * 0.0062; // 飞行时左右拖 = 转动飞行方向
   // 上下拖 = 抬头/低头：往上拖（dy<0）视角上仰→爬升，往下拖视角下俯→下降；
   // 角度保持不回弹，拖回中间平飞。行走时只作看上下，范围收小。
   // v36 向上滑动屏幕人物不会翻转：抬头封顶 1（上仰80°），取消 v29 翻圈；

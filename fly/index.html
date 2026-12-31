@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v33</title>
+<title>花海飞行 v34</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v33</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v34</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -130,7 +130,17 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v33 =================
+/* ================= 花海飞行 v34 =================
+   v34：画质太糊修复——找到主因：动态分辨率旧阈值在60Hz屏幕上降档后
+        永远升不回（升回要帧时<10.5ms，60Hz一帧就是16.7ms），像素比
+        一路降到0.6后整局糊着。改像素比上限1.35→1.8、下限0.6→1.0，
+        降档只在帧时持续>20.5ms时小步降、流畅(<17.6ms)就小步升回，
+        评估间隔拉长+冷却，setPixelRatio不再频繁重建画布（屏闪主因）；
+        阴影范围再收窄更锐、各向异性8→16、地形/墙面贴图256→512。
+        卡顿/屏闪：动态分辨率防抖如上，阴影吸附网格2→4单位减少游动。
+        头发跟随建模动——头部组枢轴从脚下改到脖子（头/脸/头发/帽子/
+        眼睛/发夹同组），双马尾改发根枢轴+后脑发束，飞行时随速度
+        向后飘、转弯压弯滞后甩动、俯仰跟随，行走/疾跑随步伐摆动。
    v33：贴地飞行不要一直弹跳——地面高度改预判式加权采样（中心+前方两点
         按速度提前看坡，两侧只取平均不再取最大值跳变）+临界阻尼二阶平滑；
         进入贴地滑行后人物高度由阻尼弹簧连续跟随滑行面（上坡下坡都跟，
@@ -243,7 +253,8 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35)); // v32 画质：像素比上限1.35，掉帧由动态分辨率降档保流畅
+const MAX_RATIO = Math.min(devicePixelRatio||1, 1.8); // v34 画质：像素比上限1.8（旧1.35在高分屏上糊）
+renderer.setPixelRatio(MAX_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // v8: 软阴影太贵，换普通阴影保帧率
@@ -265,8 +276,8 @@ const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024); // v32 阴影1024更锐，范围收窄抵消开销
-sun.shadow.camera.left = -78; sun.shadow.camera.right = 78;
-sun.shadow.camera.top = 78;  sun.shadow.camera.bottom = -78; // v32 阴影范围收窄，近处影子更清晰
+sun.shadow.camera.left = -64; sun.shadow.camera.right = 64;
+sun.shadow.camera.top = 64;  sun.shadow.camera.bottom = -64; // v34 阴影范围再收窄，近处影子更锐
 sun.shadow.camera.far = 800;
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.6;
@@ -518,7 +529,7 @@ const ISLAND_R = 565; // v10 扩大地图
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
-  const detailC=document.createElement('canvas'); detailC.width=detailC.height=256;
+  const detailC=document.createElement('canvas'); detailC.width=detailC.height=512; // v34 地形细节贴图512更清晰
   const dg=detailC.getContext('2d'); dg.fillStyle='#f2f2f2'; dg.fillRect(0,0,256,256);
   for(let i=0;i<9000;i++){ const v=205+Math.floor(Math.random()*50);
     dg.fillStyle=`rgb(${v-18},${v},${v-24})`;
@@ -527,7 +538,7 @@ const ISLAND_R = 565; // v10 扩大地图
     dg.fillRect(Math.random()*256,Math.random()*256,3,2); }
   const detailTex=new THREE.CanvasTexture(detailC);
   detailTex.wrapS=detailTex.wrapT=THREE.RepeatWrapping; detailTex.repeat.set(118,118);
-  detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  detailTex.encoding=THREE.sRGBEncoding; detailTex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
   const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors:true, map:detailTex,
     bumpMap:detailTex, bumpScale:0.35, roughness:0.96, metalness:0 }));
   ground.receiveShadow = true;
@@ -1055,11 +1066,11 @@ function updateGroundPetals(dt){
 
 // ---------- 程序贴图：墙板 / 瓦片 / 木纹（质感不靠方块色） ----------
 function canvasTexture(draw, rx, ry){
-  const c=document.createElement('canvas'); c.width=c.height=256;
-  draw(c.getContext('2d'));
+  const c=document.createElement('canvas'); c.width=c.height=512; // v34 墙面/屋顶贴图512
+  const _g=c.getContext('2d'); _g.scale(2,2); draw(_g); // v34 按256坐标绘制、512输出更锐
   const t=new THREE.CanvasTexture(c);
   t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rx||2,ry||2);
-  t.encoding=THREE.sRGBEncoding; t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  t.encoding=THREE.sRGBEncoding; t.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
   return t;
 }
 const wallTex = canvasTexture(g=>{
@@ -1795,7 +1806,7 @@ let scarf;
 let dressGroup, scarfGroup, satchelGroup, torsoMesh, beltMesh; // v29 衣服枢轴组：行走贴身跟随带动
 const ribbonChains = []; let broomStrap = null; // v31 腰间飘带分段链 + 背扫把斜背带
 let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], flightOnlyParts = []; // v26 行走关节枢轴（肩/髋/膝）+飞行专属小件
-let headParts = null; const twinTails = []; // v32 头部组（脸/头发/帽子）+双马尾，走路随步伐滞后摆动
+let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组（脖子枢轴）+双马尾发根枢轴+后脑发束，头发随身体动
 {
   const skin = new THREE.MeshStandardMaterial({ color:0xf2c9a4, roughness:0.65 });
   const dressMat = new THREE.MeshStandardMaterial({ color:0x6d55b8, roughness:0.85 });
@@ -1834,31 +1845,33 @@ let headParts = null; const twinTails = []; // v32 头部组（脸/头发/帽子
   rider.add(torso); torsoMesh = torso; // v29 上衣随行走起伏/前倾微动贴合身体
   // 头 + 头发
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), skin);
-  head.position.set(0, 2.32, -0.32);
+  head.position.set(0, 0.02, 0);
   head.castShadow = true;
-  rider.add(head);
-  headParts = new THREE.Group(); rider.add(headParts); // v32 头部组
+  // v34 头部组枢轴在脖子（旧版枢轴在脚下，头/头发绕脚转、看起来不动）；
+  // 头/脸/头发/帽子/眼睛/发夹全部同组，坐标相对脖子
+  headParts = new THREE.Group(); headParts.position.set(0, 2.30, -0.32);
+  rider.add(headParts); headParts.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10),
     new THREE.MeshLambertMaterial({ color:0x8a4a2b }));
-  hair.position.set(0, 2.38, -0.16);
+  hair.position.set(0, 0.08, 0.16);
   hair.scale.set(1, 1.05, 1);
   headParts.add(hair); // v32
   const face = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), skin);
-  face.position.set(0, 2.3, -0.42);
+  face.position.set(0, 0, -0.10);
   headParts.add(face); // v32
   // 女巫帽：帽檐 + 尖顶（稍微歪一点更可爱）
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.09, 16), hatMat);
-  brim.position.set(0, 2.72, -0.3);
+  brim.position.set(0, 0.42, 0.02);
   brim.rotation.x = 0.18;
   headParts.add(brim); // v32
   const hatTop = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.35, 14), hatMat);
-  hatTop.position.set(0.08, 3.35, -0.18);
+  hatTop.position.set(0.08, 1.05, 0.14);
   hatTop.rotation.z = -0.22;
   hatTop.rotation.x = 0.15;
   headParts.add(hatTop); // v32
   const hatBand = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.1, 8, 16),
     new THREE.MeshLambertMaterial({ color:0xff8fc7 }));
-  hatBand.position.set(0.02, 2.82, -0.26);
+  hatBand.position.set(0.02, 0.52, 0.06);
   hatBand.rotation.x = Math.PI/2 + 0.15;
   headParts.add(hatBand); // v32
   // v26 手臂/腿改关节枢轴：枢轴在肩/髋，肢体向下挂在枢轴里，
@@ -1912,17 +1925,17 @@ let headParts = null; const twinTails = []; // v32 头部组（脸/头发/帽子
   [-1,1].forEach(side=>{
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
       new THREE.MeshBasicMaterial({ color:0x33222b }));
-    eye.position.set(side*0.16, 2.36, -0.8);
+    eye.position.set(side*0.16, 0.06, -0.48);
     headParts.add(eye); // v32
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.1,8,8),
       new THREE.MeshBasicMaterial({ color:0xffa8c5 }));
-    cheek.position.set(side*0.3, 2.2, -0.72);
+    cheek.position.set(side*0.3, -0.10, -0.40);
     cheek.scale.set(1,0.7,0.5);
     headParts.add(cheek); // v32
   });
   const hatStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.17,0),
     new THREE.MeshBasicMaterial({ color:0xffd94d }));
-  hatStar.position.set(0.02, 2.86, -0.78);
+  hatStar.position.set(0.02, 0.56, -0.46);
   headParts.add(hatStar); // v32
   const dressTrim = new THREE.Mesh(new THREE.TorusGeometry(0.84,0.07,8,20),
     new THREE.MeshLambertMaterial({ color:0xffc2dd }));
@@ -1940,15 +1953,35 @@ let headParts = null; const twinTails = []; // v32 头部组（脸/头发/帽子
   scarfGroup.add(scarf);
   // v6 主角细节：双马尾、腰带、扫帚枝条、帽尖弯折
   [-1,1].forEach(side=>{
-    const tail=new THREE.Mesh(new THREE.ConeGeometry(0.2,1.15,8),
+    // v34 双马尾改发根枢轴：整束绕发根摆（旧版绕锥体中心转，看起来不动）
+    const pivot=new THREE.Group();
+    pivot.position.set(side*0.46, 0.12, 0.10); // 相对脖子枢轴
+    const tail=new THREE.Mesh(new THREE.ConeGeometry(0.21,1.25,9),
       new THREE.MeshLambertMaterial({color:0x8a4a2b}));
-    tail.position.set(side*0.52,1.95,-0.05); tail.rotation.z=side*0.45; tail.rotation.x=0.5;
-    tail.userData.side = side; twinTails.push(tail); // v32 双马尾走路摆动
-    rider.add(tail);
+    tail.position.set(side*0.10,-0.52,0.14); tail.rotation.z=side*0.26; tail.rotation.x=0.38;
+    pivot.add(tail);
+    const tail2=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.95,8),
+      new THREE.MeshLambertMaterial({color:0x9a5632}));
+    tail2.position.set(side*0.16,-0.44,0.24); tail2.rotation.z=side*0.42; tail2.rotation.x=0.55;
+    pivot.add(tail2);
     const tie=new THREE.Mesh(new THREE.SphereGeometry(0.13,8,8),
       new THREE.MeshBasicMaterial({color:0xff8fc7}));
-    tie.position.set(side*0.46,2.42,-0.22); rider.add(tie);
+    pivot.add(tie);
+    pivot.userData.side = side; pivot.userData.phase = side>0?0:1.7;
+    twinTails.push(pivot); headParts.add(pivot);
   });
+  // v34 后脑发束：5束头发挂在后脑枢轴，飞行向后飘、行走随步伐摆
+  for(let i=0;i<5;i++){
+    const pivot=new THREE.Group();
+    const fx=(i-2)*0.17;
+    pivot.position.set(fx, 0.22-Math.abs(i-2)*0.05, 0.40);
+    const strand=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.95,7),
+      new THREE.MeshLambertMaterial({color:i%2?0x9a5632:0x8a4a2b}));
+    strand.position.set(fx*0.25,-0.42,0.10); strand.rotation.x=0.42; strand.rotation.z=-fx*0.5;
+    pivot.add(strand);
+    pivot.userData.phase=i*0.9; pivot.userData.fx=fx;
+    hairStrands.push(pivot); headParts.add(pivot);
+  }
   const belt=new THREE.Mesh(new THREE.TorusGeometry(0.47,0.09,8,18),
     new THREE.MeshLambertMaterial({color:0xffd94d}));
   belt.position.set(0,1.28,-0.02); belt.rotation.x=Math.PI/2-0.2; rider.add(belt); beltMesh = belt; // v31 行走时腰带收紧贴身
@@ -1961,7 +1994,7 @@ let headParts = null; const twinTails = []; // v32 头部组（脸/头发/帽子
   // v8 主角细节：防风镜带、围巾条纹、靴筒、扫帚绑绳
   const goggle=new THREE.Mesh(new THREE.TorusGeometry(0.47,0.045,6,20),
     new THREE.MeshStandardMaterial({color:0x6b4423,roughness:0.6}));
-  goggle.position.set(0,2.62,-0.34); goggle.rotation.x=Math.PI/2-0.35; rider.add(goggle);
+  goggle.position.set(0,0.32,-0.02); goggle.rotation.x=Math.PI/2-0.35; headParts.add(goggle); // v34 随头部同组
   [-0.45,0,0.45].forEach(dz=>{
     const stripe=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.09,0.16),
       new THREE.MeshLambertMaterial({color:0xffffff}));
@@ -1981,7 +2014,7 @@ let headParts = null; const twinTails = []; // v32 头部组（脸/头发/帽子
   [-1,1].forEach(sd=>{
     const bow=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.34,8),
       new THREE.MeshStandardMaterial({color:0xff8fc7,roughness:0.7}));
-    bow.position.set(sd*0.2,2.86,-0.18); bow.rotation.z=sd*1.25; rider.add(bow);
+    bow.position.set(sd*0.2,0.56,0.14); bow.rotation.z=sd*1.25; headParts.add(bow); // v34 随头部同组
   });
   for(let i=0;i<3;i++){
     const btn2=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
@@ -2008,7 +2041,7 @@ let headParts = null; const twinTails = []; // v32 头部组（脸/头发/帽子
   [-1,1].forEach(sd=>{
     const clip=new THREE.Mesh(new THREE.OctahedronGeometry(0.13,0),
       new THREE.MeshStandardMaterial({color:0xffd94d,metalness:0.55,roughness:0.35}));
-    clip.position.set(sd*0.42,2.62,-0.58); rider.add(clip);
+    clip.position.set(sd*0.42,0.32,-0.26); headParts.add(clip); // v34 随头部同组
     const cuff=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.06,6,12),
       new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.9}));
     cuff.position.set(sd*0.3,1.02,-0.88); cuff.rotation.set(0.8,0,sd*0.5); rider.add(cuff); flightOnlyParts.push(cuff); // v26 行走时隐藏
@@ -3085,17 +3118,38 @@ function step(dt){
     const ph = walkPhase + i*Math.PI;
     knee.rotation.x += Math.sin(ph - 0.9) * 0.28 * wk; // 脚踝滚动感
   });
+  // v34 头部+头发跟随身体：脖子枢轴，飞行时头随压弯/俯仰滞后，
+  // 双马尾和后脑发束随速度向后飘、转弯甩向外侧、行走随步伐摆
+  const flyK = playing ? (1-walkBlend) : 0;
+  const hairStream = flyK * Math.min(1, speed/55);       // 速度越快头发越向后飘
+  const hairLag = 1 - Math.exp(-dt*7);                   // 滞后平滑，不僵硬同步
   if (headParts){
-    headParts.rotation.z = Math.sin(walkPhase) * 0.055 * wk;
+    headParts.rotation.z = Math.sin(walkPhase) * 0.055 * wk + bank*0.38*flyK;
     headParts.rotation.x = Math.sin(walkPhase*2 - 0.8) * 0.045 * wk
-      - (0.04 + runK*0.06) * wk; // 走路头微低看路，疾跑更低
-    headParts.position.y = Math.abs(Math.cos(walkPhase - 0.5)) * 0.05 * wk;
-    headParts.rotation.y = Math.sin(walkPhase) * 0.07 * wk; // 肩髋扭转带动头部微转
+      - (0.04 + runK*0.06) * wk                          // 走路头微低看路，疾跑更低
+      + flyK*(-pitch*0.14 + Math.sin(elapsed*3.1)*0.02); // 飞行头随俯仰微调+呼吸感
+    headParts.position.y = 2.30 + Math.abs(Math.cos(walkPhase - 0.5)) * 0.05 * wk
+      + flyK*Math.sin(elapsed*2.6)*0.015;
+    headParts.rotation.y = Math.sin(walkPhase) * 0.07 * wk - bank*0.30*flyK; // 转弯头先看向弯内
   }
   twinTails.forEach(tail=>{
-    tail.rotation.x = 0.5 + Math.sin(walkPhase*2 - 1.1) * (0.16 + runK*0.22) * wk
-      + (1-walkBlend)*Math.sin(elapsed*7 + tail.userData.side)*0.08;
-    tail.rotation.z = tail.userData.side * (0.45 + Math.sin(walkPhase - 0.7)*0.10*wk);
+    const sd = tail.userData.side, ph = tail.userData.phase;
+    const tx = hairStream*0.95                                   // 飞行向后飘起
+      + Math.sin(walkPhase*2 - 1.1 + ph) * (0.22 + runK*0.30) * wk // 行走/疾跑上下摆
+      + flyK*Math.sin(elapsed*6.5 + ph*2.1) * (0.05 + hairStream*0.10); // 风中抖动
+    const tz = sd*(0.10 + hairStream*0.22) - bank*0.55*flyK       // 转弯甩向外侧
+      + Math.sin(walkPhase - 0.7 + ph) * 0.14 * wk;
+    tail.rotation.x += (tx - tail.rotation.x) * hairLag;
+    tail.rotation.z += (tz - tail.rotation.z) * hairLag;
+  });
+  hairStrands.forEach(st=>{
+    const ph = st.userData.phase;
+    const tx = hairStream*1.05
+      + Math.sin(walkPhase*2 - 1.3 + ph) * (0.18 + runK*0.26) * wk
+      + flyK*Math.sin(elapsed*7.3 + ph*1.7) * (0.04 + hairStream*0.09);
+    const tz = -bank*0.45*flyK + Math.sin(walkPhase - 0.9 + ph) * 0.10 * wk;
+    st.rotation.x += (tx - st.rotation.x) * hairLag;
+    st.rotation.z += (tz - st.rotation.z) * hairLag;
   });
   if (walkBlend > 0.02){
     // 身体起伏（每步一次）+ 疾跑时更明显；左右 sway 在下面叠到 rotation.z
@@ -3248,7 +3302,7 @@ function step(dt){
     camera.updateProjectionMatrix();
   }
   // v19 太阳/阴影目标吸附到2单位网格：连续跟随会让阴影纹理游动闪烁
-  const snapX=Math.round(pos.x/2)*2, snapZ=Math.round(pos.z/2)*2;
+  const snapX=Math.round(pos.x/4)*4, snapZ=Math.round(pos.z/4)*4; // v34 吸附网格4单位，阴影游动闪烁更少
   sun.position.set(snapX+170, pos.y+230, snapZ+95);
   sun.target.position.set(snapX, pos.y, snapZ);
   const lookAhead = THREE.MathUtils.clamp(13 - Math.max(0,speed-16)*0.04, 10, 13); // v23 注视点变化幅度也收小
@@ -3378,7 +3432,7 @@ function step(dt){
 
 // 主循环：固定 60 次/秒逻辑更新，渲染跟屏幕走
 let last = performance.now(), acc = 0;
-let dynRatio = Math.min(devicePixelRatio, 1.35), frameAvg = 16, dynTimer = 0, dynCooldown = 0; // v32
+let dynRatio = MAX_RATIO, frameAvg = 16.7, dynTimer = 0, dynCooldown = 0; // v34 起步满画质
 const STEP = 1/60;
 function loop(now){
   requestAnimationFrame(loop);
@@ -3392,13 +3446,19 @@ function loop(now){
   renderer.render(scene, camera);
   // v19 动态分辨率防抖：每2.5秒才评估、升降都要过冷却期、步子小，
   // 不再0.8秒一升一降反复重建画布（那是画面顿闪的主因之一）
-  frameAvg = frameAvg*0.97 + Math.min(frame*1000,50)*0.03;
+  // v34 动态分辨率重做：旧阈值(>17.5降/<10.5升)在60Hz屏幕上降了就升不回，
+  // 像素比一路掉到0.6整局糊+反复重建画布屏闪。现在：帧时持续>20.5ms才
+  // 小步降(下限1.0不糊)，<17.6ms(60Hz流畅)就小步升回上限，评估间隔
+  // 2.5秒+长冷却，setPixelRatio很少触发，不再屏闪
+  frameAvg = frameAvg*0.95 + Math.min(frame*1000,50)*0.05;
   dynTimer += frame; dynCooldown -= frame;
-  if (dynTimer > 1.6 && dynCooldown <= 0){
+  if (dynTimer > 2.5 && dynCooldown <= 0){
     dynTimer = 0;
-    const maxR = Math.min(devicePixelRatio, 1.35); // v32
-    if (frameAvg > 17.5 && dynRatio > 0.6){ dynRatio = Math.max(0.6, dynRatio-0.22); renderer.setPixelRatio(dynRatio); dynCooldown = 2.0; } // v32 流畅度：掉帧更快更果断降档，流畅再升回画质
-    else if (frameAvg < 10.5 && dynRatio < maxR){ dynRatio = Math.min(maxR, dynRatio+0.06); renderer.setPixelRatio(dynRatio); dynCooldown = 6; }
+    if (frameAvg > 20.5 && dynRatio > 1.0){
+      dynRatio = Math.max(1.0, dynRatio-0.15); renderer.setPixelRatio(dynRatio); dynCooldown = 4;
+    } else if (frameAvg < 17.6 && dynRatio < MAX_RATIO){
+      dynRatio = Math.min(MAX_RATIO, dynRatio+0.10); renderer.setPixelRatio(dynRatio); dynCooldown = 5;
+    }
   }
 }
 requestAnimationFrame(loop);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v2</title>
+<title>花海飞行 v3</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -65,7 +65,7 @@
 <div id="game"></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v2</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v3</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
 <div class="hud" id="toast"></div>
@@ -80,7 +80,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v2 · 没有终点的飞行 · 大岛版</div>
+  <div class="ver">v3 · 没有终点的飞行 · 青草花浪版</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      贴着花海低空飞，会卷起花瓣哦<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
@@ -92,8 +92,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v2 =================
-   v2：画质/建模/质感提升、草地山花更真实、尾流减少半透明、地图扩大、操作更跟手。
+/* ================= 花海飞行 v3 =================
+   v3：建模大幅精细、青草根根分明随风摆动贴地压出草浪、贴地俯冲溅起花瓣、灵敏度提高。
    骑扫帚在海岛上自由飞行，没有终点、不会输。
    整个岛都是代码算出来的：地形、花海、房子、树、云。 */
 
@@ -182,7 +182,7 @@ function flowerZone(x, z){
 
 const ISLAND_R = 430;
 {
-  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 220, 220);
+  const geo = new THREE.PlaneGeometry(ISLAND_R*2, ISLAND_R*2, 260, 260);
   geo.rotateX(-Math.PI/2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count*3);
@@ -311,10 +311,10 @@ function scatter(count, test){
   const trunkGeo = new THREE.CylinderGeometry(0.3, 0.6, 3.6, 7);
   const trunkMat = new THREE.MeshLambertMaterial({ color:0x8a5a3b });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePts.length);
-  const leafGeo = new THREE.IcosahedronGeometry(2.5, 1);
+  const leafGeo = new THREE.IcosahedronGeometry(2.5, 2);
   const leafMat = new THREE.MeshLambertMaterial({ color:0xffffff });
   const leaves = new THREE.InstancedMesh(leafGeo, leafMat, treePts.length);
-  const leaves2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.7, 1), leafMat, treePts.length);
+  const leaves2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.7, 2), leafMat, treePts.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const leafColors = [0x3f9e4d,0x57b84e,0x2e8b57,0xf2a7c3,0xf7c8d8].map(c=>new THREE.Color(c));
   treePts.forEach((t,i)=>{
@@ -337,8 +337,8 @@ function scatter(count, test){
 
 // ---------- 花朵和草丛（贴地飞时最有感觉） ----------
 {
-  const flowerPts = scatter(1900, (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42);
-  const geo = new THREE.IcosahedronGeometry(0.46, 0);
+  const flowerPts = scatter(2700, (x,z,h)=> h>2.2 && h<34 && flowerZone(x,z)>0.42);
+  const geo = new THREE.IcosahedronGeometry(0.46, 1);
   const stemGeo = new THREE.CylinderGeometry(0.045, 0.06, 0.9, 5);
   const stems = new THREE.InstancedMesh(stemGeo,
     new THREE.MeshLambertMaterial({ color:0x3f8f46 }), flowerPts.length);
@@ -358,20 +358,80 @@ function scatter(count, test){
   });
   scene.add(flowers); scene.add(stems);
 
-  const grassPts = scatter(1500, (x,z,h)=> h>2.2 && h<36 && flowerZone(x,z)<=0.6);
-  const gGeo = new THREE.ConeGeometry(0.62, 1.8, 6);
-  const gMat = new THREE.MeshLambertMaterial({ color:0xffffff });
-  const grass = new THREE.InstancedMesh(gGeo, gMat, grassPts.length);
-  const gCols = [0x57b84e,0x74cc5e,0x3f9e4d,0x9ed86a,0x2e8b57].map(c=>new THREE.Color(c));
+  // 青草根根分明：一万多根独立草叶实例化，随风摆，贴地飞时被压出草浪
+  const grassPts = scatter(15000, (x,z,h)=> h>2.0 && h<38);
+  const bladeGeo = new THREE.ConeGeometry(0.085, 1.55, 4, 3);
+  bladeGeo.translate(0, 0.72, 0);
+  const grassUniforms = { uTime:{value:0}, uPlayer:{value:new THREE.Vector3(0,-100,0)} };
+  window.__grassUniforms = grassUniforms;
+  const gMat = new THREE.MeshLambertMaterial({ color:0xffffff, side:THREE.DoubleSide });
+  gMat.onBeforeCompile = sh=>{
+    sh.uniforms.uTime = grassUniforms.uTime;
+    sh.uniforms.uPlayer = grassUniforms.uPlayer;
+    sh.vertexShader = "uniform float uTime; uniform vec3 uPlayer;\n" + sh.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+       #ifdef USE_INSTANCING
+         vec3 iPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+         float bendK = clamp(position.y / 1.55, 0.0, 1.0);
+         bendK *= bendK;
+         float sway = sin(uTime*2.1 + iPos.x*0.35 + iPos.z*0.28) * 0.16
+                    + sin(uTime*3.7 + iPos.z*0.6) * 0.06;
+         transformed.x += sway * bendK;
+         transformed.z += sway * 0.55 * bendK;
+         vec2 away = iPos.xz - uPlayer.xz;
+         float distP = length(away);
+         float press = smoothstep(9.0, 0.0, distP) * smoothstep(8.0, 2.0, uPlayer.y - iPos.y);
+         if (distP > 0.01) transformed.xz += normalize(away) * press * 1.15 * bendK;
+         transformed.y -= press * 0.55 * bendK;
+       #endif`);
+  };
+  const grass = new THREE.InstancedMesh(bladeGeo, gMat, grassPts.length);
+  const gCols = [0x57b84e,0x74cc5e,0x3f9e4d,0x9ed86a,0x2e8b57,0xb5e07a].map(c=>new THREE.Color(c));
+  const gm = new THREE.Matrix4(), gq = new THREE.Quaternion(), ge = new THREE.Euler();
   grassPts.forEach((t,i)=>{
-    const sc = 0.7+Math.random()*1.1;
-    m.makeScale(sc,sc,sc);
-    m.setPosition(t.x, t.h+0.6*sc, t.z);
-    grass.setMatrixAt(i,m);
+    const sc = 0.75+Math.random()*1.25;
+    ge.set((Math.random()-0.5)*0.35, Math.random()*Math.PI, (Math.random()-0.5)*0.35);
+    gq.setFromEuler(ge);
+    gm.compose(new THREE.Vector3(t.x,t.h-0.05,t.z), gq, new THREE.Vector3(sc,sc,sc));
+    grass.setMatrixAt(i,gm);
     grass.setColorAt(i, gCols[Math.floor(Math.random()*gCols.length)]);
   });
+  grass.instanceMatrix.needsUpdate = true;
   scene.add(grass);
 }
+
+// ---------- 程序贴图：墙板 / 瓦片 / 木纹（质感不靠方块色） ----------
+function canvasTexture(draw, rx, ry){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  draw(c.getContext('2d'));
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rx||2,ry||2);
+  t.encoding=THREE.sRGBEncoding; t.anisotropy=8;
+  return t;
+}
+const wallTex = canvasTexture(g=>{
+  g.fillStyle='#ffffff'; g.fillRect(0,0,256,256);
+  for(let y=0;y<256;y+=32){ g.fillStyle='rgba(0,0,0,0.10)'; g.fillRect(0,y,256,3);
+    g.fillStyle='rgba(255,255,255,0.55)'; g.fillRect(0,y+3,256,3); }
+  for(let i=0;i<900;i++){ g.fillStyle=`rgba(120,90,60,${Math.random()*0.06})`;
+    g.fillRect(Math.random()*256,Math.random()*256,2,2); }
+},3,2);
+const roofTex = canvasTexture(g=>{
+  g.fillStyle='#ffffff'; g.fillRect(0,0,256,256);
+  for(let y=0;y<256;y+=36) for(let x=-18;x<256;x+=36){
+    const ox=x+((y/36)%2)*18;
+    g.strokeStyle='rgba(0,0,0,0.28)'; g.lineWidth=4;
+    g.beginPath(); g.arc(ox+18,y+36,18,Math.PI,0); g.stroke();
+    g.fillStyle='rgba(255,255,255,0.16)'; g.fillRect(ox+3,y+4,30,7);
+  }
+},4,3);
+const barkTex = canvasTexture(g=>{
+  g.fillStyle='#9a6a44'; g.fillRect(0,0,256,256);
+  for(let x=0;x<256;x+=14){ g.fillStyle='rgba(60,35,18,0.45)';
+    g.fillRect(x+Math.random()*5,0,4,256);
+    g.fillStyle='rgba(255,220,180,0.20)'; g.fillRect(x+6,0,3,256); }
+},2,2);
 
 // ---------- 小镇：彩色房子 + 灯塔 + 风车 ----------
 const windmillBlades = [];
@@ -383,11 +443,11 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
   foundation.position.y = 0.2; foundation.receiveShadow = true;
   g.add(foundation);
   const walls = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
-    new THREE.MeshStandardMaterial({ color:wallColor, roughness:0.85 }));
+    new THREE.MeshStandardMaterial({ color:wallColor, map:wallTex, roughness:0.82 }));
   walls.position.y = h/2; walls.castShadow = true; walls.receiveShadow = true;
   g.add(walls);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w,d)/2+0.6, 2.6*scale, 4),
-    new THREE.MeshLambertMaterial({ color:roofColor }));
+    new THREE.MeshStandardMaterial({ color:roofColor, map:roofTex, roughness:0.9 }));
   roof.position.y = h + 1.3*scale;
   roof.rotation.y = Math.PI/4;
   roof.scale.set(1, 1, d/w);
@@ -432,6 +492,41 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     crossH.position.set(wx, h*0.62, d/2+0.09);
     g.add(crossH);
   });
+  // 屋脊、侧窗、百叶、窗下花箱、门廊柱、石板小路
+  const ridge=new THREE.Mesh(new THREE.CylinderGeometry(0.16*scale,0.16*scale,w*0.72,8),
+    new THREE.MeshStandardMaterial({color:roofColor,roughness:0.85}));
+  ridge.rotation.z=Math.PI/2; ridge.position.y=h+2.55*scale; g.add(ridge);
+  [-1,1].forEach(side=>{
+    const sw=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.0*scale,1.0*scale),winMat);
+    sw.position.set(side*(w/2+0.06),h*0.62,0); g.add(sw);
+    [-w/4,w/4].forEach(wx=>{
+      const shutter=new THREE.Mesh(new THREE.BoxGeometry(0.34*scale,1.15*scale,0.09),
+        new THREE.MeshStandardMaterial({color:roofColor,roughness:0.9}));
+      shutter.position.set(wx+side*0.82*scale,h*0.62,d/2+0.07); g.add(shutter);
+    });
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09*scale,0.11*scale,2.2*scale,8),
+      new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.85}));
+    post.position.set(side*1.15*scale,1.1*scale,d/2+1.15*scale); post.castShadow=true; g.add(post);
+  });
+  const porchRoof=new THREE.Mesh(new THREE.BoxGeometry(3.0*scale,0.16*scale,1.7*scale),
+    new THREE.MeshStandardMaterial({color:roofColor,map:roofTex,roughness:0.9}));
+  porchRoof.position.set(0,2.32*scale,d/2+0.75*scale); porchRoof.rotation.x=0.22; porchRoof.castShadow=true; g.add(porchRoof);
+  [-w/4,w/4].forEach(wx=>{
+    const box=new THREE.Mesh(new THREE.BoxGeometry(1.35*scale,0.32*scale,0.42*scale),
+      new THREE.MeshStandardMaterial({color:0x8a5a3b,roughness:1}));
+    box.position.set(wx,h*0.62-0.82*scale,d/2+0.28*scale); g.add(box);
+    for(let i=0;i<5;i++){
+      const fl=new THREE.Mesh(new THREE.IcosahedronGeometry(0.17*scale,0),
+        new THREE.MeshLambertMaterial({color:[0xff8fc7,0xffe066,0xffffff,0xc39bff][i%4]}));
+      fl.position.set(wx+(i-2)*0.27*scale,h*0.62-0.58*scale,d/2+0.3*scale); g.add(fl);
+    }
+  });
+  for(let i=0;i<4;i++){
+    const stone=new THREE.Mesh(new THREE.CylinderGeometry(0.55*scale,0.62*scale,0.12,9),
+      new THREE.MeshStandardMaterial({color:0xd8cbb8,roughness:1}));
+    stone.position.set((i%2?0.28:-0.28)*scale,0.06,d/2+(1.5+i*0.95)*scale);
+    stone.receiveShadow=true; g.add(stone);
+  }
   g.position.set(x, heightAt(x,z)-0.15, z);
   g.rotation.y = rotY;
   scene.add(g);
@@ -660,7 +755,7 @@ let scarf;
 scene.add(rider);
 
 // ---------- 飞行尾流：花瓣粒子 ----------
-const TRAIL_N = 420;
+const TRAIL_N = 1000;
 const trailPos = new Float32Array(TRAIL_N*3);
 const trailCol = new Float32Array(TRAIL_N*3);
 const trailVel = new Float32Array(TRAIL_N*3);
@@ -791,7 +886,7 @@ function stickMove(e){
   knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
   const curve = v=>{ const a=Math.abs(v); return a<0.07?0:Math.sign(v)*Math.pow((a-0.07)/0.93,1.25); };
   input.turn = curve(dx/max);          // 左右 = 转向（死区+曲线，微调更稳）
-  input.climb = curve(-dy/max) * 0.95; // 上推 = 爬升，下拉 = 下降
+  input.climb = curve(-dy/max); // 上推 = 爬升，下拉 = 下降
 }
 stick.addEventListener("pointerdown", e=>{
   stickId = e.pointerId;
@@ -832,8 +927,8 @@ renderer.domElement.addEventListener("pointermove", e=>{
   if (e.pointerId !== dragId || !playing) return;
   const dx = e.clientX - dragX, dy = e.clientY - dragY;
   dragX = e.clientX; dragY = e.clientY;
-  heading -= dx * 0.0042;
-  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.055, -14, 14);
+  heading -= dx * 0.0078;
+  climbVel = THREE.MathUtils.clamp(climbVel - dy*0.095, -18, 18);
 });
 const dragEnd = e=>{ if (e.pointerId===dragId) dragId = null; };
 renderer.domElement.addEventListener("pointerup", dragEnd);
@@ -888,18 +983,18 @@ function step(dt){
 
   if (playing){
     // 输入平滑：不抖、跟手
-    smoothTurn += (turn - smoothTurn) * Math.min(1, dt*9);
-    smoothClimb += (climb - smoothClimb) * Math.min(1, dt*9);
+    smoothTurn += (turn - smoothTurn) * Math.min(1, dt*15);
+    smoothClimb += (climb - smoothClimb) * Math.min(1, dt*15);
     turn = smoothTurn; climb = smoothClimb;
     // 转向 + 压弯倾斜（速度越快转弯半径越大，手感更真实）
-    heading -= turn * (1.62 - Math.min(0.35, speed*0.006)) * dt;
-    bank += ((-turn*0.72) - bank) * Math.min(1, dt*6.5);
+    heading -= turn * (2.45 - Math.min(0.45, speed*0.007)) * dt;
+    bank += ((-turn*0.85) - bank) * Math.min(1, dt*9);
     // 速度：巡航 18，加速 36，爬升略慢、俯冲略快
     const targetSpeed = (boost ? 36 : 18) - climb*2.8;
     speed += (targetSpeed - speed) * Math.min(1, dt*2.1);
     // 升降
-    const targetClimb = climb * 12.5;
-    climbVel += (targetClimb - climbVel) * Math.min(1, dt*4.4);
+    const targetClimb = climb * 17.5;
+    climbVel += (targetClimb - climbVel) * Math.min(1, dt*7.5);
 
     pos.x += Math.sin(heading) * speed * dt;
     pos.z += Math.cos(heading) * speed * dt;
@@ -911,10 +1006,13 @@ function step(dt){
     if (pos.y < minY){
       pos.y = minY;
       if (climbVel < 0) climbVel = 0;
-      // 贴着花海飞，卷起一大片花瓣
-      if (flowerZone(pos.x,pos.z) > 0.45 && groundY > 2){
-        for (let i=0;i<2;i++)
-          spawnPetal(pos.x, pos.y-1.2, pos.z, 5, 2.6);
+      // 贴地俯冲：花瓣被大量溅起卷成浪
+      if (groundY > 2){
+        const n = flowerZone(pos.x,pos.z) > 0.4 ? 10 : 4;
+        for (let i=0;i<n;i++)
+          spawnPetal(pos.x, groundY+0.7, pos.z, 7, 3.6);
+      } else {
+        for (let i=0;i<5;i++) spawnPetal(pos.x, 0.5, pos.z, 6, 2.2); // 贴海面撕开水花
       }
     }
     if (pos.y > 145){ pos.y = 145; if (climbVel>0) climbVel = 0; }
@@ -942,9 +1040,17 @@ function step(dt){
       spawnPetal(pos.x - Math.sin(heading)*back, pos.y+0.2,
                  pos.z - Math.cos(heading)*back, 1.1, 0.4);
     }
-    // 贴近花海低空飞：额外卷花瓣
-    if (groundY > 2 && pos.y - groundY < 6 && flowerZone(pos.x,pos.z) > 0.45 && Math.random()<0.55){
-      spawnPetal(pos.x, groundY+0.8, pos.z, 6, 2.2);
+    // 贴近地面低空飞：越低越快，花瓣溅得越多（俯冲最明显）
+    const alt = pos.y - groundY;
+    if (alt < 8){
+      const dive = Math.max(0, -climbVel) * 0.55 + Math.max(0, speed-17) * 0.16;
+      const rate = (8-alt) * (1.6 + dive);
+      if (Math.random() < Math.min(1, rate*dt*3.2)){
+        const n = 2 + Math.floor(Math.min(9, rate*0.55));
+        for (let i=0;i<n;i++)
+          spawnPetal(pos.x-Math.sin(heading)*2, groundY+0.7, pos.z-Math.cos(heading)*2,
+                     6.5, 2.4 + dive*0.35);
+      }
     }
 
     // 收集宝藏
@@ -984,6 +1090,10 @@ function step(dt){
 
   // 主角姿态
   rider.position.copy(pos);
+  if (window.__grassUniforms){
+    window.__grassUniforms.uTime.value = elapsed;
+    window.__grassUniforms.uPlayer.value.copy(pos);
+  }
   rider.position.y += Math.sin(elapsed*2.6)*0.16;          // 轻轻浮动
   rider.rotation.set(0,0,0);
   rider.rotation.y = heading + Math.PI;

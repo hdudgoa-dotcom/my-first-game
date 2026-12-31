@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v53</title>
+<title>🌸 v54</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -99,8 +99,8 @@
 <div id="game"></div>
 <div id="rotateTip">📱↔️</div>
 
-<div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 v52</div>
+<div class="hud" id="treasureHud">❤️ <span id="treasureCount">0</span>/12</div>
+<div class="hud" id="titleHud">🌸 v54</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,8 +116,8 @@
 
 <div id="startScreen">
   <h1>🌸</h1>
-  <div class="ver">v53</div>
-  <p>🧹 🌸🎋🏜️🏔️ ☁️ ⭐12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
+  <div class="ver">v54</div>
+  <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶</p>
   <button id="startButton">▶️🧹</button>
 </div>
 
@@ -313,7 +313,7 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-const MAX_RATIO = Math.min(devicePixelRatio||1, 1.35); // v53 像素比1.35治掉帧（固定不动态降档） // v46 像素比上限1.5：比1.8少约三成像素治卡顿，固定不动态降档、不糊不屏闪
+const MAX_RATIO = Math.min(devicePixelRatio||1, 1.5); // v54 画质提高：像素比1.35→1.5更清晰（固定不动态降档、不糊不屏闪），靠下方减绘制对冲
 renderer.setPixelRatio(MAX_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -335,9 +335,9 @@ camera.position.set(0, 30, 60);
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
-sun.shadow.mapSize.set(640, 640); // v53 阴影640治掉帧 // v37 阴影768+范围收窄，近处仍锐、开销更低
-sun.shadow.camera.left = -48; sun.shadow.camera.right = 48;
-sun.shadow.camera.top = 48;  sun.shadow.camera.bottom = -48; // v40 阴影范围再收窄：更锐且阴影绘制更少
+sun.shadow.mapSize.set(1024, 1024); // v54 画质提高：阴影640→1024更锐，范围同步收窄对冲开销
+sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
+sun.shadow.camera.top = 42;  sun.shadow.camera.bottom = -42; // v54 阴影范围42：1024贴图下更锐且绘制更少
 sun.shadow.camera.far = 800;
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.6;
@@ -432,12 +432,53 @@ function addCollider(x,z,r,y0,y1){
     COLLIDERS.get(k).push(c);
   }
 }
+// v54 房子实体盒碰撞：贴合墙体的方形盒（带朝向），不再用圆形近似，
+// 墙角/墙面都穿不过去；屋顶按金字塔斜面算，从上面来可滑上屋顶。
+function addBoxCollider(x,z,hw,hd,rotY,y0,wallTop,apex,ox,oz){
+  const r=Math.hypot(hw,hd)+Math.hypot(ox||0,oz||0);
+  const c={box:true,x,z,hw,hd,rotY,y0,wallTop,apex:apex||wallTop,ox:ox||0,oz:oz||0,r};
+  const x0=Math.floor((x-r)/COLL_CELL), x1=Math.floor((x+r)/COLL_CELL);
+  const z0=Math.floor((z-r)/COLL_CELL), z1=Math.floor((z+r)/COLL_CELL);
+  for(let cx=x0;cx<=x1;cx++) for(let cz=z0;cz<=z1;cz++){
+    const k=cx+","+cz;
+    if(!COLLIDERS.has(k)) COLLIDERS.set(k,[]);
+    COLLIDERS.get(k).push(c);
+  }
+  return c;
+}
 // 把点 p（半径 pr）推出碰撞体；接近顶部时抬到顶上滑过，不硬穿
 function resolveCollisions(p,pr,liftTop){
   const cx=Math.floor(p.x/COLL_CELL), cz=Math.floor(p.z/COLL_CELL);
   for(let gx=cx-1;gx<=cx+1;gx++) for(let gz=cz-1;gz<=cz+1;gz++){
     const list=COLLIDERS.get(gx+","+gz); if(!list) continue;
     for(const c of list){
+      if(c.box){
+        if(p.y<c.y0-0.5 || p.y>c.apex+pr) continue;
+        const dx=p.x-c.x, dz=p.z-c.z;
+        const cos=Math.cos(c.rotY), sin=Math.sin(c.rotY);
+        // 世界→房子本地坐标（THREE rotation.y 的逆变换）
+        let lx=cos*dx-sin*dz-c.ox, lz=sin*dx+cos*dz-c.oz;
+        // 屋顶段：越高盒子越窄（金字塔斜面）
+        let hw=c.hw, hd=c.hd;
+        if(p.y>c.wallTop && c.apex>c.wallTop){
+          const f=Math.max(0,1-(p.y-c.wallTop)/(c.apex-c.wallTop));
+          hw*=f; hd*=f;
+        }
+        const ex=hw+pr, ez=hd+pr;
+        if(Math.abs(lx)>=ex || Math.abs(lz)>=ez) continue;
+        if(liftTop && c.apex>c.wallTop){
+          // 该位置的屋顶斜面高度：从上面接近就抬到斜面上滑行，不穿进屋里
+          const roofY=c.apex-Math.max(Math.abs(lx)/(c.hw+pr),Math.abs(lz)/(c.hd+pr))*(c.apex-c.wallTop);
+          if(p.y>roofY-1.35){ p.y=Math.max(p.y,roofY+0.95); continue; }
+        }
+        if(liftTop && c.apex<=c.wallTop && p.y>c.wallTop-1.35){ p.y=Math.max(p.y,c.wallTop+0.95); continue; }
+        // 沿穿透最浅的一面推出墙外
+        const penX=ex-Math.abs(lx), penZ=ez-Math.abs(lz);
+        if(penX<penZ) lx=(lx<0?-ex:ex); else lz=(lz<0?-ez:ez);
+        lx+=c.ox; lz+=c.oz;
+        p.x=c.x+cos*lx+sin*lz; p.z=c.z-sin*lx+cos*lz;
+        continue;
+      }
       if(p.y<c.y0-0.5 || p.y>c.y1+pr) continue;
       const dx=p.x-c.x, dz=p.z-c.z, rr=c.r+pr, d2=dx*dx+dz*dz;
       if(d2>=rr*rr) continue;
@@ -1081,7 +1122,7 @@ function scatter(count, test, maxR){
 }
 
 // ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=24000; // v53 地面花瓣24000治掉帧 // v46 地面花瓣28000片，仍铺满、更流畅
+const GPETAL_N=20000; // v54 地面花瓣20000治掉帧（对冲像素比/阴影提高），仍铺满
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
@@ -1558,7 +1599,11 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     if(o.geometry.boundingSphere && o.geometry.boundingSphere.radius < 1.6*scale) detailMeshes.push(o);
   });
   g.userData={cx:x,cz:z,detailMeshes};
-  addCollider(x,z,Math.hypot(w,d)/2*0.86,heightAt(x,z)-0.15,heightAt(x,z)-0.15+h+2.7*scale); // v14 房子防穿（可滑上屋顶）
+  { const by=heightAt(x,z)-0.15; // v54 房子为实体：墙体盒+屋顶斜面，门廊与烟囱也实体
+    addBoxCollider(x,z,w/2+0.14,d/2+0.14,rotY,by,by+h,by+h+2.6*scale);
+    addBoxCollider(x,z,1.55*scale,0.92*scale,rotY,by+1.9*scale,by+2.55*scale,by+2.55*scale,0,d/2+0.78*scale);
+    addBoxCollider(x,z,0.48*scale,0.48*scale,rotY,by+h+0.9*scale,by+h+2.8*scale,by+h+2.8*scale,w*0.28,0);
+  }
   houseGroups.push(g);
   scene.add(g);
   return g;
@@ -1869,7 +1914,7 @@ const floatWaterfalls=[];
       hutChim.position.set(1.05,3.9,-0.5); hut.add(hutChim);
       hut.position.set(-f.r*0.34,0.15,-f.r*0.22); hut.rotation.y=fi*0.8+0.5;
       g.add(hut);
-      addCollider(f.x-f.r*0.34,f.z-f.r*0.22,3.0,f.y,f.y+5.2); // v15 浮岛小屋防穿
+      addBoxCollider(f.x-f.r*0.34,f.z-f.r*0.22,1.95,1.7,fi*0.8+0.5,f.y,f.y+2.85,f.y+4.75); // v54 浮岛小屋实体盒
     }
     for(let pi=0;pi<6;pi++){
       const plank=new THREE.Mesh(new THREE.BoxGeometry(2.3,0.22,0.85),
@@ -2465,9 +2510,9 @@ let dogIdleT = 0, dogBarkT = 1.6, dogBarkAnim = 0; // v53 待机围转+汪汪叫
   [-1,1].forEach(sd=>{
     const patch = sph(0.145,grayD,18,14); patch.scale.set(0.92,1.02,0.5); patch.position.set(sd*0.175,0.07,-0.31); dogHead.add(patch);
     const brow=sph(0.07,cream,12,10); brow.scale.set(1.15,0.45,0.5); brow.position.set(sd*0.175,0.22,-0.33); dogHead.add(brow); // 眉上浅毛
-    const eye = sph(0.068,black,16,12); eye.position.set(sd*0.175,0.08,-0.425); dogHead.add(eye);
+    const eye = sph(0.078,black,18,14); eye.scale.set(1,1.12,0.8); eye.position.set(sd*0.175,0.08,-0.425); dogHead.add(eye); // v54 大眼睛更可爱
     const iris=sph(0.04,new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:0.3}),12,10); iris.position.set(sd*0.175,0.08,-0.475); dogHead.add(iris);
-    const shine = sph(0.023,new THREE.MeshBasicMaterial({color:0xffffff}),8,8); shine.position.set(sd*0.175+0.025,0.125,-0.50); dogHead.add(shine);
+    const shine = sph(0.030,new THREE.MeshBasicMaterial({color:0xffffff}),10,8); shine.position.set(sd*0.175+0.028,0.13,-0.50); dogHead.add(shine); // v54 眼睛大高光
     const shine2 = sph(0.011,new THREE.MeshBasicMaterial({color:0xffffff}),8,8); shine2.position.set(sd*0.175-0.02,0.045,-0.50); dogHead.add(shine2);
     // 胡须
     for(let i=0;i<3;i++){ const w=new THREE.Mesh(new THREE.CylinderGeometry(0.0035,0.0035,0.30,5),white);
@@ -2515,6 +2560,45 @@ let dogIdleT = 0, dogBarkT = 1.6, dogBarkAnim = 0; // v53 待机围转+汪汪叫
     [-0.045,0,0.045].forEach(tx=>{ const claw=new THREE.Mesh(new THREE.ConeGeometry(0.011,0.045,7),cream);
       claw.position.set(tx,-0.50,-0.185); claw.rotation.x=-Math.PI/2.3; pivot.add(claw); }); // 小指甲
   });
+  // v54 小狗更可爱：粉腮红、耳边蝴蝶结、项圈爱心吊牌、呆毛、脸颊毛簇、小虎牙、爪豆
+  const blushMat=new THREE.MeshStandardMaterial({color:0xffa8bf,roughness:0.9,transparent:true,opacity:0.85});
+  const bowMat=new THREE.MeshStandardMaterial({color:0xff6f9f,roughness:0.65});
+  const bowMatL=new THREE.MeshStandardMaterial({color:0xffa8c4,roughness:0.65});
+  [-1,1].forEach(sd=>{
+    const blush=sph(0.085,blushMat,14,10); blush.scale.set(1.15,0.72,0.38);
+    blush.position.set(sd*0.27,-0.10,-0.30); blush.rotation.y=sd*0.5; dogHead.add(blush); // 粉腮红
+    for(let i=0;i<3;i++){ const tuft=sph(0.075-i*0.012,cream,12,10);
+      tuft.scale.set(0.55,1.15,0.7); tuft.position.set(sd*(0.32+i*0.015),-0.20-i*0.09,-0.10+i*0.05);
+      tuft.rotation.z=sd*(0.55+i*0.22); dogHead.add(tuft); } // 脸颊毛簇
+  });
+  { // 右耳蝴蝶结：两片翅+结心+飘带，跟着头和耳朵一起动
+    const bow=new THREE.Group(); bow.position.set(0.33,0.44,-0.10); bow.rotation.set(-0.25,0.35,-0.35); dogHead.add(bow);
+    [-1,1].forEach(sd=>{ const wing=sph(0.11,bowMat,16,12); wing.scale.set(1.35,0.78,0.45);
+      wing.position.set(sd*0.13,0.02,0); wing.rotation.z=sd*0.45; bow.add(wing);
+      const tailB=sph(0.07,bowMatL,12,10); tailB.scale.set(0.62,1.5,0.32);
+      tailB.position.set(sd*0.07,-0.16,0.01); tailB.rotation.z=sd*0.38; bow.add(tailB); });
+    const knot=sph(0.065,bowMatL,14,12); knot.scale.set(1,0.9,0.8); bow.add(knot);
+    const gem=sph(0.032,new THREE.MeshStandardMaterial({color:0xfff2f6,roughness:0.2,metalness:0.3}),12,10);
+    gem.position.set(0,0,-0.055); bow.add(gem);
+  }
+  [-0.09,0,0.09].forEach((tx,i)=>{ const cow=sph(0.075,cream,12,10); // 头顶呆毛
+    cow.scale.set(0.55,1.5,0.55); cow.position.set(tx,0.42,-0.10); cow.rotation.z=tx*3.2; cow.rotation.x=-0.35; dogHead.add(cow); });
+  const fang=new THREE.Mesh(new THREE.ConeGeometry(0.020,0.075,8),white); // 小虎牙
+  fang.position.set(0.085,-0.27,-0.47); fang.rotation.x=Math.PI; dogHead.add(fang);
+  { // 粉项圈+金铃铛+爱心吊牌
+    const collar=new THREE.Mesh(new THREE.TorusGeometry(0.30,0.045,10,26),bowMat);
+    collar.position.set(0,0.72,-0.55); collar.rotation.x=Math.PI/2-0.42; dogBody.add(collar);
+    const bell=sph(0.062,new THREE.MeshStandardMaterial({color:0xffd94d,metalness:0.75,roughness:0.28}),14,12);
+    bell.position.set(0.13,0.47,-0.72); dogBody.add(bell);
+    const tag=new THREE.Group(); tag.position.set(-0.10,0.45,-0.74); tag.rotation.x=0.25; dogBody.add(tag);
+    [-1,1].forEach(sd=>{ const lobe=sph(0.045,bowMat,12,10); lobe.position.set(sd*0.04,0.03,0); tag.add(lobe); });
+    const tip=new THREE.Mesh(new THREE.ConeGeometry(0.065,0.11,12),bowMat);
+    tip.scale.z=0.55; tip.position.y=-0.045; tip.rotation.x=Math.PI; tag.add(tip);
+  }
+  dogLegs.forEach(pivot=>{ [-0.05,0,0.05].forEach(tx=>{ const bean=sph(0.026,blushMat,10,8); // 爪豆
+    bean.scale.set(1,0.55,1); bean.position.set(tx,-0.535,-0.10); pivot.add(bean); }); });
+  const tailFluff=sph(0.10,cream,14,12); tailFluff.scale.set(0.95,1.3,0.95);
+  tailFluff.position.set(0,0.50,0.11); dogTail.add(tailFluff); // 尾巴蓬松毛球
   dog.traverse(o=>{ if(o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.radius>0.12) o.castShadow=true; }); // v53 只大件投影，治掉帧
   dog.scale.setScalar(0.68); // v52 明显缩小（原1.15），配合瘦身不再胖大
 }
@@ -2689,7 +2773,7 @@ function spawnSplash(x,y,z,vx,vy,vz){
   splashLife[i]=0.7+Math.random()*0.55;
 }
 
-// ---------- 12 颗星星宝藏 ----------
+// ---------- 12 颗爱心宝藏（v54 星星换爱心） ----------
 const TREASURE_SPOTS = [
   [TOWN.x, TOWN.z, 18],        // 小镇上空
   [-146, -114, 16],            // 瀑布山顶
@@ -2706,26 +2790,40 @@ const TREASURE_SPOTS = [
 ];
 const treasures = [];
 {
-  const starGeo = new THREE.OctahedronGeometry(1.5, 0);
-  const starMat = new THREE.MeshBasicMaterial({ color:0xffd94d });
-  const beamMat = new THREE.MeshBasicMaterial({ color:0xffe98a, transparent:true, opacity:0.28,
+  // v54 爱心形状：贝塞尔心形挤出成实体，圆润饱满
+  const hs = new THREE.Shape();
+  hs.moveTo(0, -1.25);
+  hs.bezierCurveTo(-1.65, -0.25, -1.45, 0.95, -0.72, 1.05);
+  hs.bezierCurveTo(-0.28, 1.12, 0, 0.82, 0, 0.55);
+  hs.bezierCurveTo(0, 0.82, 0.28, 1.12, 0.72, 1.05);
+  hs.bezierCurveTo(1.45, 0.95, 1.65, -0.25, 0, -1.25);
+  const heartGeo = new THREE.ExtrudeGeometry(hs, { depth:0.62, bevelEnabled:true,
+    bevelThickness:0.30, bevelSize:0.24, bevelSegments:3, curveSegments:18 });
+  heartGeo.center();
+  const heartMat = new THREE.MeshStandardMaterial({ color:0xff4d7e, emissive:0xb81c4e,
+    emissiveIntensity:0.55, roughness:0.32, metalness:0.05 });
+  const heartHiMat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.85 });
+  const beamMat = new THREE.MeshBasicMaterial({ color:0xff9ec4, transparent:true, opacity:0.26,
     side:THREE.DoubleSide, depthWrite:false });
   TREASURE_SPOTS.forEach(([x,z,above], idx)=>{
     const groundY = Math.max(heightAt(x,z), 0);
     const y = groundY + above;
     const g = new THREE.Group();
-    const star = new THREE.Mesh(starGeo, starMat);
-    star.scale.y = 1.5;
-    g.add(star);
+    const heart = new THREE.Mesh(heartGeo, heartMat);
+    heart.scale.setScalar(1.35);
+    g.add(heart);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.20,10,8), heartHiMat);
+    shine.scale.set(1,1.5,0.45); shine.position.set(-0.62,0.62,0.78); shine.rotation.z=0.5;
+    g.add(shine); // 爱心左上高光，更立体可爱
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.16, 8, 28),
-      new THREE.MeshBasicMaterial({ color:0xfff0a8 }));
+      new THREE.MeshBasicMaterial({ color:0xffc2d9 }));
     ring.rotation.x = Math.PI/2.4;
     g.add(ring);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.6, Math.max(above,6), 10, 1, true), beamMat);
     beam.position.y = -Math.max(above,6)/2;
     g.add(beam);
     g.position.set(x, y, z);
-    g.userData = { baseY:y, phase: idx*0.9, got:false, star, ring };
+    g.userData = { baseY:y, phase: idx*0.9, got:false, heart, ring };
     scene.add(g);
     treasures.push(g);
   });
@@ -3026,7 +3124,7 @@ document.getElementById("startButton").addEventListener("click", ()=>{
   document.getElementById("startScreen").classList.add("hidden");
   playing = true;
   speed = 18;
-  toast("🧹⭐", 2600);
+  toast("🧹❤️", 2600);
   chime([659, 880, 1046]);
 });
 
@@ -3494,10 +3592,10 @@ function step(dt){
         countEl.textContent = gotCount;
         for (let i=0;i<10;i++) spawnPetal(t.position.x, t.position.y, t.position.z, 3, 2.5);
         if (gotCount >= 12){
-          toast("🎉⭐12/12", 5200);
+          toast("🎉❤️12/12", 5200);
           chime([523,659,784,1046,1318,1568]);
         } else {
-          toast(`⭐ ${gotCount}/12`, 2200);
+          toast(`❤️ ${gotCount}/12`, 2200);
           chime([880, 1174, 1568]);
         }
       }
@@ -3514,7 +3612,7 @@ function step(dt){
     hudT-=dt; // v19 HUD每0.12秒刷一次：每帧写DOM会引起布局抖动/顿闪
     if(hudT<=0){ hudT=0.12;
     if (gotCount >= 12){
-      hintEl.textContent = "🎉⭐12/12 🧹";
+      hintEl.textContent = "🎉❤️12/12 🧹";
     } else if (nearestT){
       // 箭头方向与移动方向一致：↑=正前方，摇杆往箭头那边推就对了
       const bearing = Math.atan2(nearestT.position.x-pos.x, nearestT.position.z-pos.z);
@@ -3523,9 +3621,9 @@ function step(dt){
       while (rel < -Math.PI) rel += Math.PI*2;
       const arrows = ["↑","↗","→","↘","↓","↙","←","↖"];
       const arrow = arrows[Math.round(-rel/(Math.PI/4)+8)%8];
-      const dyStar = nearestT.position.y - pos.y;
-      const vert = dyStar > 8 ? " ⬆" : (dyStar < -8 ? " ⬇" : "");
-      hintEl.textContent = `⭐ ${arrow} ${Math.round(nearest)}m${vert}`;
+      const dyHeart = nearestT.position.y - pos.y;
+      const vert = dyHeart > 8 ? " ⬆" : (dyHeart < -8 ? " ⬇" : "");
+      hintEl.textContent = `❤️ ${arrow} ${Math.round(nearest)}m${vert}`;
     }
     // v28 速度数字显示总速度（水平+垂直合成）：平飞最高200，俯冲最高250
     const totalSpeed = walkMode ? speed : Math.hypot(speed, climbVel);
@@ -3646,6 +3744,7 @@ function step(dt){
       const k = 1 - Math.exp(-dt*rate);
       dogPos.x += dx*k; dogPos.y += dy*k; dogPos.z += dz*k;
     }
+    resolveCollisions(dogPos,0.35,false); // v54 小狗也不穿房子
     if (walkMode){ const gy = groundYAt(dogPos.x,dogPos.z); if (dogPos.y < gy) dogPos.y = gy; }
     const dogSpd = dist; dogSpeedSm += (dogSpd-dogSpeedSm)*Math.min(1,dt*5);
     // 朝向：移动方向优先，停下时面朝主人方向
@@ -3952,9 +4051,9 @@ function step(dt){
     lodT = 0.5;
     for (const hg of houseGroups){
       const d = Math.hypot(pos.x-hg.userData.cx, pos.z-hg.userData.cz);
-      hg.visible = hg.visible ? d < 585 : d < 520; // v19 LOD迟滞：在边界来回飞不再弹出闪烁
+      hg.visible = hg.visible ? d < 520 : d < 460; // v54 房子LOD收近治卡顿（迟滞防弹出闪烁）
       if (hg.visible){
-        const showDetail = hg.userData.detailOn ? d < 190 : d < 150;
+        const showDetail = hg.userData.detailOn ? d < 150 : d < 115; // v54 房子小细节LOD收近，近处仍精细
         if(showDetail!==hg.userData.detailOn){
           hg.userData.detailOn = showDetail;
           for (const dm of hg.userData.detailMeshes) dm.visible = showDetail;
@@ -4000,10 +4099,10 @@ function step(dt){
   treasures.forEach(t=>{
     if (t.userData.got) return;
     t.position.y = t.userData.baseY + Math.sin(elapsed*1.8 + t.userData.phase)*1.1;
-    t.userData.star.rotation.y += dt*2.2;
+    t.userData.heart.rotation.y = Math.sin(elapsed*1.6 + t.userData.phase)*0.65; // v54 爱心左右摇摆
     t.userData.ring.rotation.z += dt*1.4;
-    const s = 1 + Math.sin(elapsed*3 + t.userData.phase)*0.12;
-    t.userData.star.scale.set(s, s*1.5, s);
+    const beat = Math.pow(Math.max(0,Math.sin(elapsed*3.4 + t.userData.phase)),3)*0.16;
+    t.userData.heart.scale.setScalar(1.35*(1+beat)); // v54 心跳脉冲
   });
 
   // v10 水花动画：几何水滴沿速度拉伸飞溅、重力落回；泡沫环在海面扩张消散

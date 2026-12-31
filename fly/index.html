@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v37</title>
+<title>花海飞行 v38</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -100,7 +100,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v37</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v38</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -116,13 +116,13 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v37 · 草变短 · 植物建模更精细 · 更流畅</div>
+  <div class="ver">v38 · 行走向后拉摇杆转身</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
      岛上藏着 12 颗星星宝藏，找找看！<br>
      请横屏游玩 · 在画面上拖动转动视角，往上拖爬升（抬头有上限、不会翻转）、往下拖下降；贴地时摇杆向下可降低高度<br>
-     左摇杆左右转向 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
+     左摇杆左右转向 · 行走时向后拉摇杆转身朝后走 · 右边加速 · 移动中点「收扫把行走」边飞边落地步行<br>
      电脑：拖动鼠标转视角 · A/D 转向 · W/S 抬头低头 · Shift 加速 · F 切换行走</p>
   <button id="startButton">开始飞行 🧹</button>
 </div>
@@ -130,7 +130,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v37 =================
+/* ================= 花海飞行 v38 =================
+   v38：行走状态向后拉摇杆可以转身——摇杆下拉不再倒退，而是触发一次
+        平滑180°转身，转完朝新方向正常行走/疾跑；同一次下拉只触发
+        一次（松开或推回上方后才可再次触发），避免一直拉着连续翻转。
    v37：草太长——草叶几何1.65→0.95、实例高度缩放大幅收小，平均高度约
         原来四成，贴地不再扎眼；植物建模精细——花朵改5片花瓣+花心+双叶
         （不再是彩色圆球），竹子加竹节环+5片竹叶（不再是圆锥），松树
@@ -2446,7 +2449,7 @@ document.getElementById("soundBtn").addEventListener("click", (e)=>{
 });
 
 // ---------- 输入：摇杆 / 按钮 / 拖动 / 键盘 ----------
-const input = { turn:0, climb:0, move:0, boost:false }; // v25 move=行走前进/后退
+const input = { turn:0, climb:0, move:0, boost:false }; // v38 move=行走前进；下拉触发转身（不再倒退）
 const keys = {};
 addEventListener("keydown", e=>{ keys[e.key.toLowerCase()] = true; });
 addEventListener("keyup",   e=>{ keys[e.key.toLowerCase()] = false; });
@@ -2464,7 +2467,7 @@ function stickMove(e){
   knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
   const curve = v=>{ const a=Math.abs(v); return a<0.07?0:Math.sign(v)*Math.min(0.85,Math.pow((a-0.07)/0.93,1.35)*0.85); }; // v11 灵敏度调低：死区加大、曲线更缓、满推也稳
   input.turn = curve(dx/max);          // 左右 = 转向（死区+曲线，微调更稳）
-  input.move = curve(-dy/max); // v25 摇杆上下=行走前进/后退；飞行升降改拖动视角
+  input.move = curve(-dy/max); // v38 摇杆上推前进、下拉转身；飞行时下拉仍可贴地降高
   input.climb = 0;
 }
 stick.addEventListener("pointerdown", e=>{
@@ -2538,6 +2541,7 @@ const regionEl = document.getElementById("regionHud");
 let curRegion="", regionTimer=0, skim=0, regionCheckT=0, lodT=0, hudT=0, camDistSmooth=17.5; // v19 HUD节流+相机距离平滑量
 let viewPitch = 0; // v36 手动视角俯仰：正=抬头爬升（封顶1=80°，不翻转），负=低头下降（封顶-1）
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
+let walkTurnTarget = null, walkTurnLatch = false; // v38 向后拉摇杆转身：目标朝向+单次触发锁
 let walkBlend = 0; // v26 飞行↔行走姿态过渡 0=飞行 1=行走
 let landingToWalk = false; // v27 飞行移动中点行走：自动边飞边落地，触地自动切换
 let smoothGroundY = null; // v33 预判式平滑滑行面高度（防弹跳）
@@ -2626,7 +2630,7 @@ function normalizePitchTo(vp){
 }
 function enterWalk(g, inheritSpeed){
   landingToWalk = false;
-  walkMode = true;
+  walkMode = true; walkTurnTarget = null; walkTurnLatch = false; // v38 进入行走重置转身状态
   // v31 收扫把背在背上：扫帚不消失，animate 里按 walkBlend 平滑转到后背斜背
   modeBtn.textContent = "🧹 骑扫把飞行";
   document.getElementById("boostBtn").textContent = "🏃 疾跑";
@@ -2635,7 +2639,7 @@ function enterWalk(g, inheritSpeed){
   walkSpeed = Math.max(0, Math.min(11, inheritSpeed || 0));
   speed = walkSpeed;
   if (pos.y > g + 1.6) pos.y = g + 1.6; // 不瞬移砸到地面，行走物理再平滑贴地
-  toast("🚶 扫把背在背上啦！摇杆上下走路，拖动画面转视角", 2800);
+  toast("🚶 扫把背在背上啦！摇杆上推走路、向后拉转身，拖动画面转视角", 2800);
   chime([523, 659]);
 }
 function toggleMode(){
@@ -2650,7 +2654,7 @@ function toggleMode(){
   if (walkMode){
     // v27 行走/疾跑移动中直接起飞：继承当前步行速度，跑得越快起飞越快，不用停下
     const ws = walkSpeed;
-    walkMode = false;
+    walkMode = false; walkTurnTarget = null; walkTurnLatch = false; // v38 起飞取消未完成的转身
     // v31 起飞时扫帚从背上平滑转回胯下（animate 按 walkBlend 过渡）
     modeBtn.textContent = "🚶 收扫把行走";
     document.getElementById("boostBtn").textContent = "💨 加速";
@@ -2695,22 +2699,46 @@ function step(dt){
 
   if (playing){
    if (walkMode){
-    // v25 走路模式：摇杆上下前进/后退、左右转向（拖动画面也可转视角），
-    // 加速键=疾跑；贴着地面走，收起扫把，腿脚摆动
-    smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13);
-    heading -= smoothTurn * 1.9 * dt;
-    bank += (0 - bank) * Math.min(1, dt*8);
-    smoothClimb += (0 - smoothClimb) * Math.min(1, dt*8);
-    climbVel = 0; skim = 0; upHoldT = 0; downHoldT = 0; groundGlide = 0; groundContact = false;
+    // v38 走路模式：摇杆上推前进、左右转向；向后拉摇杆不再倒退，
+    // 而是平滑转身180°后朝新方向走。加速键=疾跑；贴着地面走，腿脚摆动。
     let move = input.move;
     if (keys["w"] || keys["arrowup"]) move = 1;
     if (keys["s"] || keys["arrowdown"]) move = -1;
-    const targetWalk = move * (boost ? 11 : 6);
+    // 单次触发锁：同一次下拉只转一次身；松开/推回上方后解锁，可再次转身。
+    if (move > -0.15) walkTurnLatch = false;
+    if (move < -0.25 && !walkTurnLatch && walkTurnTarget === null){
+      walkTurnTarget = heading + Math.PI;
+      walkTurnLatch = true;
+    }
+    let walkMove = move;
+    if (walkTurnTarget !== null){
+      let diff = walkTurnTarget - heading;
+      while (diff > Math.PI) diff -= Math.PI*2;
+      while (diff < -Math.PI) diff += Math.PI*2;
+      const turnStep = THREE.MathUtils.clamp(diff, -7.5*dt, 7.5*dt); // 约0.42秒转完180°
+      heading += turnStep;
+      // 转身过程中先减速、转到朝向新方向后自然加速，不倒退、不横甩。
+      walkMove = Math.abs(move) * Math.max(0, Math.cos(diff));
+      if (Math.abs(diff) <= Math.abs(turnStep) + 0.001){
+        heading = walkTurnTarget;
+        walkTurnTarget = null;
+        walkMove = Math.abs(move); // 仍拉着摇杆就朝转身后的方向继续走
+      }
+      smoothTurn += (0 - smoothTurn) * Math.min(1, dt*13);
+    } else {
+      smoothTurn += (turn - smoothTurn) * Math.min(1, dt*13);
+      heading -= smoothTurn * 1.9 * dt;
+      if (walkTurnLatch && move < -0.15) walkMove = Math.abs(move); // 转完后持续下拉=朝新方向走
+    }
+    bank += (0 - bank) * Math.min(1, dt*8);
+    smoothClimb += (0 - smoothClimb) * Math.min(1, dt*8);
+    climbVel = 0; skim = 0; upHoldT = 0; downHoldT = 0; groundGlide = 0; groundContact = false;
+    const targetWalk = walkMove * (boost ? 11 : 6);
     // v27 落地继承的速度滑行减速（没推摇杆时慢慢停，不一下子刹住）
-    const walkRate = (Math.abs(move) < 0.05 && Math.abs(walkSpeed) > 6) ? 2.0 : 7;
+    const walkRate = (Math.abs(walkMove) < 0.05 && Math.abs(walkSpeed) > 6) ? 2.0 : 7;
     walkSpeed += (targetWalk - walkSpeed) * Math.min(1, dt*walkRate);
     speed = Math.abs(walkSpeed);
-    boostLevel += (((boost && Math.abs(move)>0.1) ? 1 : 0) - boostLevel) * Math.min(1, dt*5);
+    boostLevel += (((boost && Math.abs(walkMove)>0.1) ? 1 : 0) - boostLevel) * Math.min(1, dt*5);
     const prevWX = pos.x, prevWZ = pos.z;
     pos.x += Math.sin(heading) * walkSpeed * dt;
     pos.z += Math.cos(heading) * walkSpeed * dt;
@@ -2723,7 +2751,7 @@ function step(dt){
     resolveCollisions(pos, 0.9, false); // 走路不爬屋顶，撞墙/树干绕开
     const gy = groundYAt(pos.x, pos.z);
     pos.y += ((gy + 0.25) - pos.y) * Math.min(1, dt*14); // 贴合地形起伏
-    walkPhase += walkSpeed * dt * 1.75; // v26 带符号：后退摆腿反向；疾跑步频更快
+    walkPhase += walkSpeed * dt * 1.75; // v38 转身后朝前走，摆腿始终向前；疾跑步频更快
     wakeK += (0 - wakeK) * Math.min(1, dt*4);
     wakeUniforms.uWake.value = wakeK;
    } else {

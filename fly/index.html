@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v62</title>
+<title>🌸 v63</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -76,12 +76,18 @@
     background:rgba(60,35,90,.88);border:2px solid rgba(255,255,255,.5);border-radius:22px;
     padding:18px 22px;pointer-events:auto;text-align:center;box-shadow:0 14px 40px rgba(40,10,70,.5)}
   #uiPanel.show{display:block}
-  #uiPanel .row{display:flex;align-items:center;gap:12px;margin:12px 0;font-size:24px}
-  #uiPanel input[type=range]{width:180px;height:28px;accent-color:#ff8fc7}
+  #uiPanel .grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}
+  #uiPanel .row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:21px}
+  #uiPanel input[type=range]{width:104px;height:26px;accent-color:#ff8fc7}
+  #uiDoneBtn{position:fixed;z-index:71;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);
+    display:none;pointer-events:auto;border:2px solid rgba(255,255,255,.7);background:rgba(255,110,180,.92);
+    color:#fff;border-radius:999px;font-size:22px;padding:8px 26px;cursor:pointer}
+  body.uiEdit #uiDoneBtn{display:block}
+  body.uiEdit #swingBtn{display:block!important}
   #uiPanel .pbtn{pointer-events:auto;border:2px solid rgba(255,255,255,.65);background:rgba(255,150,200,.55);
     color:#fff;border-radius:999px;font-size:22px;padding:8px 20px;margin:6px 4px 0;cursor:pointer}
   #uiPanel .pbtn.on{background:rgba(255,110,180,.95)}
-  body.uiEdit #stick,body.uiEdit #buttons,body.uiEdit #fullscreenBtn{outline:3px dashed #ffd93d;outline-offset:4px}
+  body.uiEdit #stick,body.uiEdit .flyBtn,body.uiEdit #fullscreenBtn,body.uiEdit #dayBtn,body.uiEdit #settingsBtn{outline:3px dashed #ffd93d;outline-offset:3px}
   @media (max-height:500px){#settingsBtn{width:42px;height:42px;font-size:17px;right:calc(22px + env(safe-area-inset-right))}}
   .hidden{display:none!important}
   /* 横屏提示：竖屏时显示，不挡点击 */
@@ -133,14 +139,22 @@
 <button id="settingsBtn">⚙️</button>
 <div id="uiPanel">
   <div style="font-size:26px">⚙️🖐️</div>
-  <div class="row"><span>🕹️</span><input type="range" id="uiStickSize" min="70" max="140" value="100"></div>
-  <div class="row"><span>🔘</span><input type="range" id="uiBtnSize" min="70" max="140" value="100"></div>
-  <div class="row"><span>⛶</span><input type="range" id="uiFsSize" min="70" max="140" value="100"></div>
+  <div class="grid">
+  <div class="row"><span>🕹️</span><input type="range" id="uiStickSize" min="60" max="150" value="100"></div>
+  <div class="row"><span>🪑</span><input type="range" id="uiSwingSize" min="60" max="150" value="100"></div>
+  <div class="row"><span>🐶</span><input type="range" id="uiDogSize" min="60" max="150" value="100"></div>
+  <div class="row"><span>🚶</span><input type="range" id="uiModeSize" min="60" max="150" value="100"></div>
+  <div class="row"><span>💨</span><input type="range" id="uiBoostSize" min="60" max="150" value="100"></div>
+  <div class="row"><span>⛶</span><input type="range" id="uiFsSize" min="60" max="150" value="100"></div>
+  <div class="row"><span>☀️</span><input type="range" id="uiDaySize" min="60" max="150" value="100"></div>
+  <div class="row"><span>⚙️</span><input type="range" id="uiSetSize" min="60" max="150" value="100"></div>
+  </div>
   <button class="pbtn" id="uiDragBtn">✋↔️</button>
   <button class="pbtn" id="uiResetBtn">↩️</button>
   <button class="pbtn" id="uiCloseBtn">✔️</button>
 </div>
 
+<button id="uiDoneBtn">✔️</button>
 <div id="startScreen">
   <h1>🌸</h1>
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶 🪑 🖐️🐶 ☀️🌇🌙 🦋</p>
@@ -150,19 +164,34 @@
 
 <script>
 (function(){
-  var KEY='flyUiV61';
-  var els={stick:document.getElementById('stick'),buttons:document.getElementById('buttons'),fullscreen:document.getElementById('fullscreenBtn')};
-  var sliders={stick:document.getElementById('uiStickSize'),buttons:document.getElementById('uiBtnSize'),fullscreen:document.getElementById('uiFsSize')};
+  // v63 右边每个UI独立移动/大小：按钮列内按钮用偏移(dx,dy)，固定键用绝对坐标(x,y)
+  var KEY='flyUiV63', OLD='flyUiV61';
+  var els={stick:'stick',swing:'swingBtn',dog:'dogBtn',mode:'modeBtn',boost:'boostBtn',
+           fullscreen:'fullscreenBtn',day:'dayBtn',settings:'settingsBtn'};
+  var sliders={stick:'uiStickSize',swing:'uiSwingSize',dog:'uiDogSize',mode:'uiModeSize',
+               boost:'uiBoostSize',fullscreen:'uiFsSize',day:'uiDaySize',settings:'uiSetSize'};
+  var offsetKeys={swing:1,dog:1,mode:1,boost:1}; // 在#buttons列内，靠transform偏移独立移动
+  Object.keys(els).forEach(function(k){els[k]=document.getElementById(els[k])});
+  Object.keys(sliders).forEach(function(k){sliders[k]=document.getElementById(sliders[k])});
   var state={};
-  try{state=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){state={}}
+  try{state=JSON.parse(localStorage.getItem(KEY)||'null')||null}catch(e){state=null}
+  if(!state){ // 迁移v61旧布局：摇杆/全屏照搬，按钮列大小分给每个按钮
+    state={};
+    try{
+      var old=JSON.parse(localStorage.getItem(OLD)||'{}')||{};
+      if(old.stick)state.stick=old.stick;
+      if(old.fullscreen)state.fullscreen=old.fullscreen;
+      if(old.buttons&&old.buttons.s)['swing','dog','mode','boost'].forEach(function(k){state[k]={s:old.buttons.s}});
+    }catch(e){}
+  }
   function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
   function apply(){
     Object.keys(els).forEach(function(k){
       var el=els[k],st=state[k]||{};
-      var sc=(st.s||100)/100;
-      el.style.transform='scale('+sc+')';
-      el.style.transformOrigin=(k==='stick'?'bottom left':(k==='buttons'?'bottom right':'top right'));
-      if(typeof st.x==='number'&&typeof st.y==='number'){
+      el.style.scale=((st.s||100)/100); // 独立scale属性，不与按压transform打架
+      if(offsetKeys[k]){
+        el.style.transform='translate('+(st.dx||0)+'px,'+(st.dy||0)+'px)';
+      }else if(typeof st.x==='number'&&typeof st.y==='number'){
         el.style.left=st.x+'px';el.style.top=st.y+'px';el.style.right='auto';el.style.bottom='auto';
       }
       if(sliders[k])sliders[k].value=st.s||100;
@@ -170,8 +199,12 @@
   }
   apply();
   var panel=document.getElementById('uiPanel');
-  document.getElementById('settingsBtn').addEventListener('click',function(){panel.classList.toggle('show')});
+  document.getElementById('settingsBtn').addEventListener('click',function(){
+    if(document.body.classList.contains('uiEdit'))return;
+    panel.classList.toggle('show');
+  });
   document.getElementById('uiCloseBtn').addEventListener('click',function(){panel.classList.remove('show');setEdit(false)});
+  document.getElementById('uiDoneBtn').addEventListener('click',function(){setEdit(false)});
   Object.keys(sliders).forEach(function(k){
     sliders[k].addEventListener('input',function(){
       state[k]=state[k]||{};state[k].s=+sliders[k].value;apply();save();
@@ -185,8 +218,12 @@
   }
   dragBtn.addEventListener('click',function(){setEdit(!document.body.classList.contains('uiEdit'))});
   document.getElementById('uiResetBtn').addEventListener('click',function(){
-    state={};try{localStorage.removeItem(KEY)}catch(e){}
-    Object.keys(els).forEach(function(k){els[k].style.left='';els[k].style.top='';els[k].style.right='';els[k].style.bottom='';els[k].style.transform=''});
+    state={};try{localStorage.removeItem(KEY);localStorage.removeItem(OLD)}catch(e){}
+    Object.keys(els).forEach(function(k){
+      var el=els[k];
+      el.style.left='';el.style.top='';el.style.right='';el.style.bottom='';
+      el.style.transform='';el.style.scale='';
+    });
     apply();
   });
   Object.keys(els).forEach(function(k){
@@ -194,16 +231,22 @@
     el.addEventListener('pointerdown',function(e){
       if(!document.body.classList.contains('uiEdit'))return;
       e.preventDefault();e.stopPropagation();
-      var r=el.getBoundingClientRect();
-      drag={dx:e.clientX-r.left,dy:e.clientY-r.top};
+      var r=el.getBoundingClientRect(),st=state[k]||{};
+      drag={px:e.clientX,py:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,
+            odx:st.dx||0,ody:st.dy||0};
       try{el.setPointerCapture(e.pointerId)}catch(err){}
     },true);
     el.addEventListener('pointermove',function(e){
       if(!drag)return;
       e.preventDefault();e.stopPropagation();
-      var x=Math.max(0,Math.min(innerWidth-40,e.clientX-drag.dx));
-      var y=Math.max(0,Math.min(innerHeight-40,e.clientY-drag.dy));
-      state[k]=state[k]||{};state[k].x=Math.round(x);state[k].y=Math.round(y);
+      state[k]=state[k]||{};
+      if(offsetKeys[k]){ // 独立偏移，不影响同列其它按钮
+        state[k].dx=Math.round(Math.max(-innerWidth+60,Math.min(innerWidth-60,drag.odx+e.clientX-drag.px)));
+        state[k].dy=Math.round(Math.max(-innerHeight+50,Math.min(innerHeight-50,drag.ody+e.clientY-drag.py)));
+      }else{
+        state[k].x=Math.round(Math.max(0,Math.min(innerWidth-40,e.clientX-drag.dx)));
+        state[k].y=Math.round(Math.max(0,Math.min(innerHeight-40,e.clientY-drag.dy)));
+      }
       apply();
     },true);
     function end(e){if(drag){drag=null;save();e.preventDefault();e.stopPropagation()}}
@@ -218,7 +261,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v62 =================
+/* ================= 花海飞行 v63 =================
+   v63：右边每个UI（🪑🖐️🐶🚶💨⛶☀️⚙️）可独立拖动位置、独立滑杆调大小并保存；
+        治卡顿（环境动画隔帧、阴影降档、远处蝴蝶/鸟跳过）；昼夜切换预计算颜色+缓动更顺。
+        不动开始按钮逻辑，UI无汉字。
    v62：日落/夜晚模式（☀️键切换白天→日落→夜晚，夜晚不黑：星星月亮、湖面月光倒影）；
         每个浮岛都有秋千；新增多座风车；新增蝴蝶群。不动开始按钮逻辑，UI无汉字。
    v61：全屏键移到右上（齿轮下方）不再与互动键重叠；新增⚙️自定义UI：
@@ -447,7 +493,7 @@ camera.position.set(0, 30, 60);
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024); // v54 画质提高：阴影640→1024更锐，范围同步收窄对冲开销
+sun.shadow.mapSize.set(768, 768); // v63 治卡顿：阴影1024→768（范围42仍够锐），昼夜切换时阴影重绘更轻
 sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
 sun.shadow.camera.top = 42;  sun.shadow.camera.bottom = -42; // v54 阴影范围42：1024贴图下更锐且绘制更少
 sun.shadow.camera.far = 800;
@@ -2947,6 +2993,7 @@ const butterflies=[];
 }
 // ---------- v62 日落/夜晚模式：☀️→🌇→🌙 切换，平滑过渡 ----------
 let dayMode=0;        // 0白天 1日落 2夜晚
+let ambientTick=0;    // v63 环境动画隔帧开关
 let dayT=0;           // 当前过渡值 0..2
 const sunDirVec=new THREE.Vector3(0.55,0.72,0.30).normalize();
 const DAY_KEYS=[
@@ -2960,18 +3007,20 @@ const DAY_KEYS=[
    sunCol:0xbcd3ff,sunI:0.95,hemiI:0.52,ambI:0.44,fillI:0.38,exp:1.08,
    dir:[-0.45,0.68,-0.35],night:1,reflect:[0.75,0.85,1.0],cloud:0x8fa3cc,cloudE:0x44557a}
 ];
-const _cA=new THREE.Color(),_cB=new THREE.Color();
-function lerpCol(target,hexA,hexB,k){ _cA.setHex(hexA); _cB.setHex(hexB); target.copy(_cA).lerp(_cB,k); }
+// v63 昼夜切换更顺：颜色预先算好，过渡每帧只做插值不再setHex解析
+for(const d of DAY_KEYS) for(const f of ['bg','fog','top','mid','low','sunCol','cloud','cloudE'])
+  d[f+'C']=new THREE.Color(d[f]);
+function lerpCol(target,colA,colB,k){ target.copy(colA).lerp(colB,k); }
 function applyDayNight(t){
-  const i=Math.min(1,Math.floor(t)), k=Math.max(0,Math.min(1,t-i));
+  const i=Math.min(1,Math.floor(t)); let k=Math.max(0,Math.min(1,t-i)); k=k*k*(3-2*k); // v63 缓入缓出，切换不生硬
   const A=DAY_KEYS[i], B=DAY_KEYS[i+1];
   const L=(a,b)=>a+(b-a)*k;
-  lerpCol(scene.background,A.bg,B.bg,k);
-  lerpCol(scene.fog.color,A.fog,B.fog,k);
-  lerpCol(skyUniforms.uTop.value,A.top,B.top,k);
-  lerpCol(skyUniforms.uMid.value,A.mid,B.mid,k);
-  lerpCol(skyUniforms.uLow.value,A.low,B.low,k);
-  lerpCol(sun.color,A.sunCol,B.sunCol,k);
+  lerpCol(scene.background,A.bgC,B.bgC,k);
+  lerpCol(scene.fog.color,A.fogC,B.fogC,k);
+  lerpCol(skyUniforms.uTop.value,A.topC,B.topC,k);
+  lerpCol(skyUniforms.uMid.value,A.midC,B.midC,k);
+  lerpCol(skyUniforms.uLow.value,A.lowC,B.lowC,k);
+  lerpCol(sun.color,A.sunColC,B.sunColC,k);
   sun.intensity=L(A.sunI,B.sunI);
   hemiLight.intensity=L(A.hemiI,B.hemiI);
   ambientLight.intensity=L(A.ambI,B.ambI); // 夜晚环境光反而保底更足，不黑
@@ -2988,7 +3037,7 @@ function applyDayNight(t){
     u.uReflectCol.value.copy(skyUniforms.uSunCol.value);
     u.uFogCol.value.copy(scene.fog.color);
   }
-  for(const m of cloudMats){ lerpCol(m.color,A.cloud,B.cloud,k); lerpCol(m.emissive,A.cloudE,B.cloudE,k); }
+  for(const m of cloudMats){ lerpCol(m.color,A.cloudC,B.cloudC,k); lerpCol(m.emissive,A.cloudEC,B.cloudEC,k); }
 }
 applyDayNight(0);
 // ---------- v56 抚摸小狗爱心粒子池 ----------
@@ -4635,13 +4684,18 @@ function step(dt){
     m.rotation.y+=dt*2.4;
     m.material.opacity=Math.min(1,m.userData.life*1.6);
   });
-  // v62 昼夜平滑过渡（约2.5秒渐变，不闪切）
-  if(Math.abs(dayT-dayMode)>0.001){
-    dayT+=Math.max(-dt*0.45,Math.min(dt*0.45,dayMode-dayT));
+  // v63 昼夜平滑过渡：约1.8秒缓动渐变，颜色预计算+阴影降档，切换不掉帧
+  if(Math.abs(dayT-dayMode)>0.0005){
+    dayT+=Math.max(-dt*0.55,Math.min(dt*0.55,dayMode-dayT));
+    if(Math.abs(dayT-dayMode)<=0.0005) dayT=dayMode;
     applyDayNight(dayT);
   }
+  // v63 环境动画隔帧更新（蝴蝶/云/鸟用绝对时间，隔帧不跳），给主玩法让帧率
+  ambientTick^=1;
+  if(ambientTick){
   // v62 蝴蝶：绕花丛盘旋、翅膀扇动、上下起伏（夜晚也看得见，带微光）
   butterflies.forEach(b=>{
+    if(Math.abs(b.cx-pos.x)>260||Math.abs(b.cz-pos.z)>260) return; // v63 远处蝴蝶跳过
     const a=b.ph+elapsed*b.sp;
     const px=b.cx+Math.cos(a)*b.r, pz=b.cz+Math.sin(a*1.3)*b.r*0.8;
     const py=Math.max(heightAt(px,pz),0.6)+b.h+Math.sin(elapsed*1.7+b.ph*3)*0.55;
@@ -4652,7 +4706,7 @@ function step(dt){
     b.wl.rotation.z=flap; b.wr.rotation.z=-flap;
   });
   clouds.forEach((c,i)=>{
-    c.position.x += dt*(1.1 + (i%4)*0.35);
+    c.position.x += dt*2*(1.1 + (i%4)*0.35); // v63 隔帧，步长翻倍
     if (c.position.x > 1080) c.position.x = -1080;
   });
   birds.forEach(b=>{
@@ -4666,6 +4720,7 @@ function step(dt){
       w.rotation.z = w.userData.side * Math.sin(elapsed*9 + u.phase) * 0.55;
     });
   });
+  } // v63 环境动画隔帧结束
   treasures.forEach(t=>{
     if (t.userData.got) return;
     t.position.y = t.userData.baseY + Math.sin(elapsed*1.8 + t.userData.phase)*1.1;

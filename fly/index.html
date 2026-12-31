@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>花海飞行 v11</title>
+<title>花海飞行 v12</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -95,7 +95,7 @@
 <div id="rotateTip">📱↔️<br>请把手机横过来<br><span style="font-size:16px;font-weight:600">横屏飞更爽</span></div>
 
 <div class="hud" id="treasureHud">⭐ <span id="treasureCount">0</span>/12</div>
-<div class="hud" id="titleHud">🌸 花海飞行 v11</div>
+<div class="hud" id="titleHud">🌸 花海飞行 v12</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="regionHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
@@ -111,7 +111,7 @@
 
 <div id="startScreen">
   <h1>🌸 花海飞行</h1>
-  <div class="ver">v11 · 灵敏度调低 · 半透明樱花 · 水花更透明真实</div>
+  <div class="ver">v12 · 哗啦哗啦浪花声 · 草地铺满樱花瓣</div>
   <p>骑上扫帚，在海岛上自由飞翔<br>
      穿过粉紫花海、竹海、大峡谷与雪山群峰<br>
      贴地疾驰会卷起花瓣，爬高能飞上云层浮空岛<br>
@@ -124,7 +124,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v11 =================
+/* ================= 花海飞行 v12 =================
+   v12：贴水飞行声音改哗啦哗啦浪花拍打声（一波波涌起退下、随速度变急）、
+        草原地面成片铺满半透明樱花瓣，贴地飞过被气流吹开卷起。
    v11：移动灵敏度调低更稳、沙沙声只在贴地草地响、模型加细节、
         花瓣改半透明樱花（地面+尾流）、水花增加透明度与真实感。
    v10：贴海水花改几何水滴+泡沫环动画并加哗啦声、贴地吹草加沙沙声、地图扩大、
@@ -737,16 +739,17 @@ function scatter(count, test){
   scene.add(grass);
 }
 
-// ---------- v10 地面花瓣：大量铺在花海草地，贴地飞时被气流吹开卷起 ----------
-const GPETAL_N=2400;
+// ---------- v12 地面樱花瓣：草原成片铺满，贴地飞时被气流吹开卷起 ----------
+const GPETAL_N=7600; // 950 个花瓣簇 × 每簇 8 片，草地上成片铺满
 const gPetalBase=new Float32Array(GPETAL_N*3), gPetalPos=new Float32Array(GPETAL_N*3);
 const gPetalVel=new Float32Array(GPETAL_N*3), gPetalRot=new Float32Array(GPETAL_N*3);
 const gPetalState=new Uint8Array(GPETAL_N), gPetalTimer=new Float32Array(GPETAL_N);
 const gPetalScale=new Float32Array(GPETAL_N);
 let groundPetals=null;
 {
-  const pts=scatter(GPETAL_N,(x,z,h)=>h>2.0&&h<36&&riverInfo(x,z).d>10&&lakeInfo(x,z)>1.02&&canyonInfo(x,z)>22
-    &&(flowerZone(x,z)>0.30||Math.random()<0.35));
+  // v12 花瓣簇中心只落在草地（翡翠草原+花海边缘），避开竹海/峡谷/小镇/河湖/雪山高处
+  const pts=scatter(950,(x,z,h)=>h>2.2&&h<30&&riverInfo(x,z).d>12&&lakeInfo(x,z)>1.05&&canyonInfo(x,z)>30
+    &&!bambooZone(x,z)&&Math.hypot(x-TOWN.x,z-TOWN.z)>62);
   // v11 樱花瓣形状：圆润瓣身 + 顶部小缺口
   const shape=new THREE.Shape();
   shape.moveTo(0,-0.62);
@@ -755,17 +758,19 @@ let groundPetals=null;
   shape.bezierCurveTo(-0.48,0.28,-0.46,-0.35,0,-0.62);
   const geo=new THREE.ShapeGeometry(shape,6); geo.rotateX(-Math.PI/2);
   groundPetals=new THREE.InstancedMesh(geo,
-    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.55,depthWrite:false}),GPETAL_N); // v11 半透明樱花
+    new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.62,depthWrite:false}),GPETAL_N); // v12 半透明樱花，铺满草地
   groundPetals.frustumCulled=false;
   const cols=[0xffc9dd,0xffdce9,0xffffff,0xffb7d1,0xfff0f5].map(c=>new THREE.Color(c)); // v11 樱花粉白
   const m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
   for(let i=0;i<GPETAL_N;i++){
-    const t=pts[i%Math.max(1,pts.length)]||{x:0,z:0,h:8};
-    const x=t.x+(Math.random()-0.5)*3, z=t.z+(Math.random()-0.5)*3;
+    const t=pts[Math.floor(i/8)%Math.max(1,pts.length)]||{x:0,z:0,h:8};
+    // 簇内散开铺成一片：中心密、边缘疏，像落樱铺满草地
+    const ca=Math.random()*Math.PI*2, cr=Math.pow(Math.random(),0.6)*7.5;
+    const x=t.x+Math.cos(ca)*cr, z=t.z+Math.sin(ca)*cr;
     const y=heightAt(x,z)+0.16;
     gPetalBase.set([x,y,z],i*3); gPetalPos.set([x,y,z],i*3);
     gPetalRot[i*3+1]=Math.random()*Math.PI*2;
-    gPetalScale[i]=0.85+Math.random()*1.15;
+    gPetalScale[i]=0.7+Math.random()*0.95; // v12 略小更密，铺满感强
     e.set(0,gPetalRot[i*3+1],0); q.setFromEuler(e);
     const sc=gPetalScale[i];
     m.compose(new THREE.Vector3(x,y,z),q,new THREE.Vector3(sc,sc,sc));
@@ -785,7 +790,7 @@ function updateGroundPetals(dt){
   for(let i=0;i<GPETAL_N;i++){
     const ix=i*3;
     if(gPetalState[i]===0){
-      if(!canBlow||activated>=80) continue;
+      if(!canBlow||activated>=140) continue; // v12 花瓣多了，每帧多吹起一些
       const dx=gPetalPos[ix]-pos.x, dz=gPetalPos[ix+2]-pos.z;
       const d2=dx*dx+dz*dz;
       if(d2>blowR*blowR) continue;
@@ -1696,7 +1701,7 @@ const treasures = [];
 }
 
 // ---------- 音效（WebAudio 合成，不用下载文件） ----------
-let audioCtx = null, soundOn = true, windGain = null, splashGain = null, grassGain = null, splashFilter = null, splashLowGain = null;
+let audioCtx = null, soundOn = true, windGain = null, splashGain = null, grassGain = null, splashFilter = null, splashLowGain = null, splashHissGain = null;
 function initAudio(){
   if (audioCtx) return;
   try {
@@ -1722,8 +1727,11 @@ function initAudio(){
       s2.connect(f2).connect(g2).connect(audioCtx.destination); s2.start();
       return {gain:g2,filter:f2};
     };
+    // v12 哗啦哗啦浪花声三层：中频哗啦主体 + 低频浪涌 + 高频泡沫嘶声，
+    // 主循环里按浪的节奏一波波涌起退下，不再是恒定水声
     const sp=mkNoise("bandpass",780,0.65,0.72); splashGain=sp.gain; splashFilter=sp.filter;
     const sp2=mkNoise("lowpass",420,0.4,0.5);
+    const sp3=mkNoise("bandpass",3200,0.7,1.15); splashHissGain=sp3.gain;
     // 把第二路低频水声并到 splashGain 控制（用恒定增益转发）
     // v10 草沙沙声：高频细噪声，贴地吹开草时响起
     const gr=mkNoise("bandpass",4300,0.8,1.35); grassGain=gr.gain;
@@ -1751,6 +1759,7 @@ document.getElementById("soundBtn").addEventListener("click", (e)=>{
   if (splashGain) splashGain.gain.value = 0;
   if (grassGain) grassGain.gain.value = 0;
   if (splashLowGain) splashLowGain.value = 0;
+  if (splashHissGain) splashHissGain.gain.value = 0;
 });
 
 // ---------- 输入：摇杆 / 按钮 / 拖动 / 键盘 ----------
@@ -2058,9 +2067,14 @@ function step(dt){
     speedEl.style.color = speed>45 ? "#ffd94d" : (speed>28 ? "#ffb3d9" : "#fff");
     if (windGain && soundOn)
       windGain.gain.value += ((0.015 + speed*0.0028) - windGain.gain.value) * 0.12;
-    // v10 水花声 / 草沙沙声随贴海、贴地速度变化
+    // v12 哗啦哗啦浪花声 / 草沙沙声随贴海、贴地速度变化
     if (audioCtx){
-      const splashT = (soundOn&&wakeK>0.05) ? Math.min(0.34,wakeK*(0.05+speed*0.0052)) : 0;
+      // 浪的节奏：速度越快浪拍得越急；surge 一波波涌起(哗——)再退下(啦——)
+      const wavePhase = elapsed*(2.3+Math.min(3.4,speed*0.06));
+      const surge = Math.min(1.15, 0.32+0.78*Math.pow(0.5+0.5*Math.sin(wavePhase),1.7)
+                                 +0.16*Math.sin(wavePhase*2.63+1.3));
+      const splashBase = (soundOn&&wakeK>0.05) ? Math.min(0.36,wakeK*(0.05+speed*0.0052)) : 0;
+      const splashT = splashBase*surge;
       // v11 沙沙声严格只在贴地草地响：草原地形、非花海/竹海/峡谷/小镇/河湖/雪山/海面，高空不响
       const gh = heightAt(pos.x,pos.z);
       const onGrass = gh>2.2 && gh<30 && (pos.y-gh)<7.5 && skim>0.25
@@ -2069,9 +2083,11 @@ function step(dt){
         && riverInfo(pos.x,pos.z).d>24 && lakeInfo(pos.x,pos.z)>1.25;
       const flutter = 0.72+0.28*Math.sin(elapsed*23)+0.14*Math.sin(elapsed*37.7);
       const grassT = (soundOn&&onGrass) ? Math.min(0.26,skim*(0.02+speed*0.0042))*flutter : 0;
-      if (splashGain) splashGain.gain.value += (splashT-splashGain.gain.value)*0.16;
-      if (splashLowGain) splashLowGain.value += (splashT*0.8-splashLowGain.value)*0.16;
-      if (splashFilter) splashFilter.frequency.value = 650+speed*17+Math.sin(elapsed*9)*130*wakeK;
+      if (splashGain) splashGain.gain.value += (splashT-splashGain.gain.value)*0.30;
+      // 低频浪涌在浪头涌起时最厚，泡沫嘶声在浪花拍碎时最响
+      if (splashLowGain) splashLowGain.value += (splashBase*(0.45+0.75*surge)-splashLowGain.value)*0.22;
+      if (splashHissGain) splashHissGain.gain.value += (splashBase*Math.max(0,surge-0.25)*0.85-splashHissGain.gain.value)*0.35;
+      if (splashFilter) splashFilter.frequency.value = 520+speed*14+460*surge*wakeK; // 浪涌起时音色变亮
       if (grassGain) grassGain.gain.value += (grassT-grassGain.gain.value)*0.22;
     }
     updateGroundPetals(dt);
@@ -2084,6 +2100,7 @@ function step(dt){
     wakeK += (0-wakeK)*Math.min(1,dt*3);
     wakeUniforms.uWake.value = wakeK;
     if (splashGain) splashGain.gain.value *= 0.9;
+    if (splashHissGain) splashHissGain.gain.value *= 0.9;
     if (grassGain) grassGain.gain.value *= 0.9;
     updateGroundPetals(dt);
   }

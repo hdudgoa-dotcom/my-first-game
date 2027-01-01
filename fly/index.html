@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v72</title>
+<title>🌸 v73</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -268,7 +268,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v72 =================
+/* ================= 花海飞行 v73 =================
+   v73：衣服重做——裙子改连体裙身（上窄下宽的曲面裙，腰部半径与上衣
+        对齐并向上重叠包住腰身，修裙子与上衣断裂）；红色裙身上衣一体、
+        腰带/缝线/蕾丝/褶皱/刺绣细节；裙摆逐顶点贴合腿动+波浪抖动飘带感，
+        腰后飘带恢复随风/步伐飘。
    v72：人物按 Kai 选的红裙小毛驴参考图重做——黑色短发、额头红点、
         白衬衫白圆领小粉花、红色背心连衣裙、小毛驴图案在衣服正中间
         偏上（胸口下方）、赤脚不要袜子鞋子；去掉女巫帽/围巾/挎包等
@@ -2426,13 +2430,28 @@ const rider = new THREE.Group();
 let scarf;
 let dressGroup, scarfGroup, satchelGroup, torsoMesh, beltMesh; // v29 衣服枢轴组：行走贴身跟随带动
 let dressMesh=null, dressBase=null, dressTrimMesh=null; const skirtDeco=[]; // v68 裙摆逐顶点贴合左右腿
+let overSkirtMesh=null, overSkirtBase=null; // v73 外层纱裙同步波浪抖动
 const ribbonChains = []; let broomStrap = null; // v31 腰间飘带分段链 + 背扫把斜背带
 let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], flightOnlyParts = []; // v26 行走关节枢轴（肩/髋/膝）+飞行专属小件
 let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组（脖子枢轴）+双马尾发根枢轴+后脑发束，头发随身体动
 {
   const skin = new THREE.MeshStandardMaterial({ color:0xf6cfab, roughness:0.52 }); // v49 肌肤更细腻
-  const dressMat = new THREE.MeshStandardMaterial({ color:0xc51f2d, roughness:0.72, emissive:0x2a0508, emissiveIntensity:0.35 }); // v72 红色背心连衣裙
-  const shirtMat = new THREE.MeshStandardMaterial({ color:0xfff7ec, roughness:0.82 }); // v72 白衬衫
+  // v73 布料纹理：程序化画布（全填满）——红裙竖向褶皱明暗+细织纹+裙摆小花点
+  const fabricTex=(base,stripe,dot)=>{
+    const cv=document.createElement('canvas'); cv.width=512; cv.height=512;
+    const cx=cv.getContext('2d'); cx.fillStyle=base; cx.fillRect(0,0,512,512);
+    for(let x=0;x<512;x+=4){ cx.fillStyle=(x/4)%2?stripe:base; cx.globalAlpha=0.16; cx.fillRect(x,0,2,512); }
+    cx.globalAlpha=1;
+    for(let i=0;i<16;i++){ const gx=i*32; const gr=cx.createLinearGradient(gx,0,gx+32,0);
+      gr.addColorStop(0,'rgba(0,0,0,0.20)'); gr.addColorStop(0.45,'rgba(255,255,255,0.10)'); gr.addColorStop(1,'rgba(0,0,0,0.20)');
+      cx.fillStyle=gr; cx.fillRect(gx,0,32,512); }
+    if(dot){ cx.fillStyle=dot; for(let i=0;i<90;i++){ const dx=(i*67)%512, dy=380+(i*37)%120;
+      cx.globalAlpha=0.75; cx.beginPath(); cx.arc(dx,dy,3.2,0,7); cx.fill(); } cx.globalAlpha=1; }
+    const tx=new THREE.CanvasTexture(cv); tx.wrapS=tx.wrapT=THREE.RepeatWrapping; tx.repeat.set(3,1);
+    tx.colorSpace=THREE.SRGBColorSpace; return tx;
+  };
+  const dressMat = new THREE.MeshStandardMaterial({ map:fabricTex('#c51f2d','#8f1220','#ffb3c8'), roughness:0.62, emissive:0x2a0508, emissiveIntensity:0.22, side:THREE.DoubleSide }); // v73 红裙布料
+  const shirtMat = new THREE.MeshStandardMaterial({ map:fabricTex('#fff7ec','#e8dcc8',null), roughness:0.8 }); // v73 白衬衫织纹
   const hatMat = new THREE.MeshStandardMaterial({ color:0x17151a, roughness:0.78 }); // v72 已去掉女巫帽（保留变量不影响旧代码）
   // 扫帚：长杆 + 尾巴
   const broom = new THREE.Group();
@@ -2455,15 +2474,19 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   // 裙子（坐在扫帚上）：v29 改腰部枢轴组，裙身/裙边/裙褶同组，
   // 行走时整组收窄贴身并随步伐滞后摆动，不再悬空穿模
   dressGroup = new THREE.Group();
-  dressGroup.position.set(0, 1.45, 0.08);
+  dressGroup.position.set(0, 1.38, 0.02); // v73 枢轴在腰部，裙顶与上衣腰身重叠
   rider.add(dressGroup);
-  const dress = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.5, 36, 4), dressMat); // v68 裙身加高度分段，裙摆能逐顶点跟腿变形
-  dress.position.set(0, -0.70, 0.07);
+  // v73 连体裙身：曲面裙（腰部半径0.46与上衣对齐、向上包住腰身，
+  // 向下渐宽到裙摆0.92），不再是尖锥——修裙子与上衣断裂
+  const skirtProfile=[[0.425,0.34],[0.45,0.18],[0.47,0.02],[0.50,-0.14],[0.55,-0.34],[0.63,-0.56],[0.73,-0.80],[0.83,-1.02],[0.90,-1.20],[0.925,-1.30]]
+    .map(pt=>new THREE.Vector2(pt[0],pt[1]));
+  const dress = new THREE.Mesh(new THREE.LatheGeometry(skirtProfile, 64), dressMat);
+  dress.position.set(0, 0, 0);
   dress.castShadow = true;
   dressGroup.add(dress);
   dressMesh=dress; dressBase=dress.geometry.attributes.position.array.slice();
   // 身体前倾
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.46, 0.95, 20), shirtMat); // v72 白衬衫上身，红背心裙前片在下面叠加
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.46, 0.95, 36), shirtMat); // v72 白衬衫上身，红背心裙前片在下面叠加
   torso.position.set(0, 1.55, -0.02);
   torso.rotation.x = 0.04; // v68 站直：躯干不再前倾驼背
   rider.add(torso); torsoMesh = torso; // v29 上衣随行走起伏/前倾微动贴合身体
@@ -2505,12 +2528,12 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     // 手臂：肩枢轴，飞行时向前扶扫帚杆，行走时垂下前后摆
     const armPivot = new THREE.Group();
     armPivot.position.set(side*0.44, 1.88, -0.08); // v68 肩膀收回站直
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.125, 0.58, 14), shirtMat); // v72 白衬衫泡泡袖
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.125, 0.58, 20), shirtMat); // v72 白衬衫泡泡袖
     arm.position.set(0, -0.27, 0);
     armPivot.add(arm);
     // v32 肘枢轴：前臂+手挂肘部，走路时肘部自然弯曲、疾跑弯得更多
     const elbowPivot = new THREE.Group(); elbowPivot.position.set(0,-0.55,0);
-    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.52, 14), shirtMat); // v72 白衬衫长袖到手腕
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.52, 20), shirtMat); // v72 白衬衫长袖到手腕
     forearm.position.set(0,-0.24,0); elbowPivot.add(forearm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), skin); // v49 手掌圆润
     hand.position.set(0, -0.52, 0);
@@ -2560,9 +2583,9 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     new THREE.MeshBasicMaterial({ color:0xffd94d }));
   hatStar.position.set(0.02, 0.56, -0.46);
   hatStar.visible=false; headParts.add(hatStar); // v72 去掉帽上星星
-  const dressTrim = new THREE.Mesh(new THREE.TorusGeometry(0.84,0.07,8,20),
+  const dressTrim = new THREE.Mesh(new THREE.TorusGeometry(0.915,0.055,10,64),
     new THREE.MeshLambertMaterial({ color:0xfff3e4 }));
-  dressTrim.position.set(0, -1.39, 0.07); // v72 裙摆白色蕾丝边
+  dressTrim.position.set(0, -1.29, 0); // v73 裙摆白色蕾丝边贴合新裙摆
   dressTrim.rotation.x = Math.PI/2;
   dressGroup.add(dressTrim); dressTrimMesh=dressTrim; // v68 裙边随腿摆倾斜
   // 飘动的围巾
@@ -2605,9 +2628,10 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     pivot.userData.phase=i*0.9; pivot.userData.fx=fx;
     pivot.visible=false; hairStrands.push(pivot); headParts.add(pivot); // v72 短发后脑整片发片代替发束
   }
-  const belt=new THREE.Mesh(new THREE.TorusGeometry(0.47,0.09,8,18),
+  const belt=new THREE.Mesh(new THREE.TorusGeometry(0.495,0.065,12,48),
     new THREE.MeshLambertMaterial({color:0xa81220}));
-  belt.position.set(0,1.28,-0.02); // v72 红色腰带 belt.rotation.x=Math.PI/2-0.2; rider.add(belt); beltMesh = belt; // v31 行走时腰带收紧贴身
+  belt.position.set(0,1.30,0.0);
+  belt.rotation.x=Math.PI/2; rider.add(belt); beltMesh = belt; // v73 腰带修好（旧版被注释吞掉没加上）
   for(let i=0;i<7;i++){
     const twig=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.05,1.55,5),
       new THREE.MeshLambertMaterial({color:0xd9a84a}));
@@ -2669,11 +2693,11 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
       new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.9}));
     cuff.visible=false; cuff.position.set(sd*0.3,1.02,-0.88); cuff.rotation.set(0.8,0,sd*0.5); rider.add(cuff); // v72 去掉飞行袖口件
   });
-  for(let i=0;i<8;i++){
-    const pleat=new THREE.Mesh(new THREE.BoxGeometry(0.09,1.05,0.05),
-      new THREE.MeshStandardMaterial({color:0x9e1420,roughness:0.9})); // v72 红裙褶皱
-    const pa=i/8*Math.PI*2;
-    pleat.position.set(Math.cos(pa)*0.68,-0.83,0.07+Math.sin(pa)*0.68);
+  for(let i=0;i<16;i++){
+    const pleat=new THREE.Mesh(new THREE.BoxGeometry(0.045,1.02,0.035),
+      new THREE.MeshStandardMaterial({color:i%2?0x9e1420:0xe03444,roughness:0.85})); // v73 裙褶明暗交替
+    const pa=i/16*Math.PI*2;
+    pleat.position.set(Math.cos(pa)*0.70,-0.72,Math.sin(pa)*0.70);
     pleat.rotation.y=-pa; pleat.rotation.z=Math.cos(pa)*0.32; pleat.userData.base=pleat.position.clone(); dressGroup.add(pleat); skirtDeco.push(pleat); // v68 裙褶贴裙面跟腿动
   }
   const bell=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),
@@ -2699,7 +2723,7 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.09,0),
       new THREE.MeshBasicMaterial({ color:0xffd94d }));
     tip.position.z = 0.46; parent.add(tip); // 飘带末端小星星
-    root.visible=false; ribbonChains.push({ root, segs, side }); // v72 去掉腰间飘带
+    root.position.set(side*0.30,1.32,0.40); ribbonChains.push({ root, segs, side }); // v73 腰后飘带恢复，随风/步伐飘
   });
   // v31 背扫把斜背带：行走时斜跨胸前固定背上的扫帚，飞行时隐藏
   broomStrap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.25, 0.05),
@@ -2759,7 +2783,7 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     const pa = i/7*Math.PI*2 + 0.4;
     const skirtStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.085,0),
       new THREE.MeshBasicMaterial({color:i%3===0?0xff9fbe:(i%3===1?0xfff3e4:0x9fca7a)})); // v72 裙面改粉白花草刺绣色
-    skirtStar.position.set(Math.cos(pa)*0.62,-0.95,0.07+Math.sin(pa)*0.62);
+    skirtStar.position.set(Math.cos(pa)*0.80,-0.92,Math.sin(pa)*0.80);
     skirtStar.scale.y = 1.4;
     skirtStar.userData.base=skirtStar.position.clone();
     dressGroup.add(skirtStar); skirtDeco.push(skirtStar); // v68 星星贴裙面跟腿动
@@ -2802,15 +2826,19 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
 
   // v49 角色美化：双层纱裙+蕾丝边、帽檐星星、虹膜睫毛、头发高光、
   // 胸前蝴蝶结、围巾第二层、扫帚细枝金环，全部挂对应组随动作跟随
-  const overskirt = new THREE.Mesh(new THREE.ConeGeometry(0.92,1.28,28,1,true),
-    new THREE.MeshStandardMaterial({color:0xfff6ea,roughness:0.7,transparent:true,opacity:0.42,side:THREE.DoubleSide,depthWrite:false})); // v72 白色蕾丝衬裙
-  overskirt.position.set(0,-0.72,0.07); dressGroup.add(overskirt);
-  for(let i=0;i<18;i++){
-    const la=i/18*Math.PI*2;
-    const lace=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),
+  const overProfile=[[0.50,-0.10],[0.58,-0.36],[0.68,-0.62],[0.79,-0.88],[0.88,-1.10],[0.945,-1.26]]
+    .map(pt=>new THREE.Vector2(pt[0],pt[1]));
+  const overskirt = new THREE.Mesh(new THREE.LatheGeometry(overProfile,56),
+    new THREE.MeshStandardMaterial({color:0xfff6ea,roughness:0.7,transparent:true,opacity:0.34,side:THREE.DoubleSide,depthWrite:false})); // v73 白色纱裙罩层
+  overskirt.position.set(0,0,0); dressGroup.add(overskirt);
+  overSkirtMesh=overskirt; overSkirtBase=overskirt.geometry.attributes.position.array.slice();
+  for(let i=0;i<28;i++){
+    const la=i/28*Math.PI*2;
+    const lace=new THREE.Mesh(new THREE.SphereGeometry(0.065,12,10),
       new THREE.MeshLambertMaterial({color:i%2?0xffffff:0xffd9e4}));
-    lace.position.set(Math.cos(la)*0.86,-1.40,0.07+Math.sin(la)*0.86); // v72 裙摆白蕾丝
-    lace.scale.y=0.72; dressGroup.add(lace);
+    lace.position.set(Math.cos(la)*0.925,-1.30,Math.sin(la)*0.925); // v73 裙摆蕾丝一圈
+    lace.scale.y=0.72; lace.userData.base=lace.position.clone();
+    dressGroup.add(lace); skirtDeco.push(lace); // v73 蕾丝随裙摆抖动
   }
   const hatUnderside=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.86,0.035,32),
     new THREE.MeshLambertMaterial({color:0xffc2dd}));
@@ -2840,11 +2868,12 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   [-1,1].forEach(sd=>{
     const chestBow=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.30,10),
       new THREE.MeshStandardMaterial({color:0xb91524,roughness:0.65}));
-    chestBow.position.set(sd*0.15,1.88,-0.50); // v72 胸前红蝴蝶结（小毛驴上方） chestBow.rotation.z=sd*1.30; rider.add(chestBow);
+    chestBow.position.set(sd*0.15,1.90,-0.44);
+    chestBow.rotation.z=sd*1.30; rider.add(chestBow); // v73 胸前蝴蝶结修好（旧版被注释吞）
   });
   const chestGem=new THREE.Mesh(new THREE.OctahedronGeometry(0.085,0),
     new THREE.MeshStandardMaterial({color:0x8f0f1c,roughness:0.6}));
-  chestGem.position.set(0,1.88,-0.53); chestGem.scale.set(0.8,1.0,0.8); rider.add(chestGem); // v72 红蝴蝶结结心
+  chestGem.position.set(0,1.90,-0.47); chestGem.scale.set(0.8,1.0,0.8); rider.add(chestGem); // v72 红蝴蝶结结心
   const scarf2=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.05,1.45),
     new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}));
   scarf2.visible=false; scarf2.position.set(0.05,0.055,0.78); scarfGroup.add(scarf2);
@@ -2935,16 +2964,16 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   });
   // 红色背心裙前片+肩带+金扣（白衬衫袖子和领口露在外面）
   const bib=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.78,0.10),redDressMat);
-  bib.position.set(0,0.02,-0.39); bib.rotation.x=0.03; torsoMesh.add(bib);
+  bib.position.set(0,0.02,-0.435); bib.rotation.x=0.03; torsoMesh.add(bib);
   [-1,1].forEach(side=>{
     const strap72=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.42,0.09),redDressMat);
-    strap72.position.set(side*0.23,0.38,-0.36); strap72.rotation.x=0.10; torsoMesh.add(strap72);
+    strap72.position.set(side*0.23,0.38,-0.40); strap72.rotation.x=0.10; torsoMesh.add(strap72);
     const goldBtn=sph72(0.045,goldMat,14,10);
-    goldBtn.position.set(side*0.23,0.28,-0.44); goldBtn.scale.z=0.55; torsoMesh.add(goldBtn);
+    goldBtn.position.set(side*0.23,0.28,-0.48); goldBtn.scale.z=0.55; torsoMesh.add(goldBtn);
   });
   // 小毛驴图案：衣服正中间偏上（胸口下方、红蝴蝶结下面），扁平刺绣贴片感
   const donkey=new THREE.Group();
-  donkey.position.set(0,0.10,-0.47); torsoMesh.add(donkey);
+  donkey.position.set(0,0.10,-0.515); torsoMesh.add(donkey);
   const dBody=sph72(0.19,donkeyMat,22,16);
   dBody.position.set(0,-0.13,0); dBody.scale.set(1.05,0.92,0.38); donkey.add(dBody);
   const dBelly=sph72(0.14,donkeyLight,20,14);
@@ -2982,11 +3011,11 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   // 裙摆粉花刺绣一圈（挂 dressGroup，随裙摆变形组一起动）
   for(let i=0;i<10;i++){
     const ha=i/10*Math.PI*2+0.25;
-    const fx=Math.cos(ha)*0.74, fz=0.07+Math.sin(ha)*0.74;
-    const fl=flower72(dressGroup,fx,-1.18,fz,0.95,i%2?creamMat:pinkMat);
+    const fx=Math.cos(ha)*0.86, fz=Math.sin(ha)*0.86;
+    const fl=flower72(dressGroup,fx,-1.08,fz,0.95,i%2?creamMat:pinkMat); fl.userData.base=fl.position.clone(); skirtDeco.push(fl);
     fl.rotation.y=-ha-Math.PI/2;
     const lf=sph72(0.04,leafMat72,10,8);
-    lf.position.set(Math.cos(ha+0.28)*0.76,-1.24,0.07+Math.sin(ha+0.28)*0.76);
+    lf.position.set(Math.cos(ha+0.28)*0.88,-1.15,Math.sin(ha+0.28)*0.88); lf.userData.base=lf.position.clone(); skirtDeco.push(lf);
     lf.scale.set(1.6,0.5,0.45); lf.rotation.y=-ha; dressGroup.add(lf);
   }
   // 赤脚脚趾（挂膝枢轴随腿动）
@@ -2996,6 +3025,40 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
       toe72.position.set(-0.085+ti*0.043,-0.615,-0.40+Math.abs(ti-2)*0.012);
       toe72.scale.set(0.9,0.62,1.15); kneePivot.add(toe72);
     }
+  });
+  // v73 衣服细节：连体裙身上衣一体+腰缝/缝线/滚边/袖口蕾丝
+  const bodice=new THREE.Mesh(new THREE.CylinderGeometry(0.365,0.478,0.74,48,3),dressMat);
+  bodice.position.set(0,-0.04,0); torsoMesh.add(bodice); // 红裙上身包住腰，与裙顶重叠不断裂
+  const waistSeam=new THREE.Mesh(new THREE.TorusGeometry(0.49,0.035,10,56),darkRedMat);
+  waistSeam.position.set(0,-0.10,0); waistSeam.rotation.x=Math.PI/2; dressGroup.add(waistSeam);
+  const hemBand=new THREE.Mesh(new THREE.TorusGeometry(0.90,0.04,10,64),
+    new THREE.MeshStandardMaterial({color:0xffd9e4,roughness:0.8}));
+  hemBand.position.set(0,-1.18,0); hemBand.rotation.x=Math.PI/2; dressGroup.add(hemBand);
+  // 缝线：腰缝+裙摆两圈白色虚线针脚
+  const stitchMat=new THREE.MeshBasicMaterial({color:0xfff3e4});
+  [[0.505,-0.16,36],[0.905,-1.12,48]].forEach(ring=>{
+    for(let i=0;i<ring[2];i++){ const sa=i/ring[2]*Math.PI*2;
+      const st=new THREE.Mesh(new THREE.BoxGeometry(0.055,0.016,0.016),stitchMat);
+      st.position.set(Math.cos(sa)*ring[0],ring[1],Math.sin(sa)*ring[0]);
+      st.rotation.y=-sa; dressGroup.add(st); }
+  });
+  // 前片滚边（小毛驴两侧竖滚边+下滚边，不挡图案）
+  [-1,1].forEach(side=>{
+    const pipe=new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.72,10),creamMat);
+    pipe.position.set(side*0.325,0.02,-0.465); torsoMesh.add(pipe);
+  });
+  const pipeB=new THREE.Mesh(new THREE.CylinderGeometry(0.022,0.022,0.66,10),creamMat);
+  pipeB.position.set(0,-0.35,-0.475); pipeB.rotation.z=Math.PI/2; torsoMesh.add(pipeB);
+  // 领口滚边+袖口蕾丝+泡泡袖褶
+  const collarPipe=new THREE.Mesh(new THREE.TorusGeometry(0.30,0.028,8,40),pinkMat);
+  collarPipe.position.set(0,0.50,-0.10); collarPipe.rotation.x=Math.PI/2-0.25; torsoMesh.add(collarPipe);
+  walkArms.forEach(armPivot=>{
+    for(let i=0;i<8;i++){ const ca=i/8*Math.PI*2;
+      const cuffLace=sph72(0.045,creamMat,10,8);
+      cuffLace.position.set(Math.cos(ca)*0.115,-0.47,Math.sin(ca)*0.115);
+      armPivot.userData.elbow.add(cuffLace); }
+    const sleeveBand=new THREE.Mesh(new THREE.TorusGeometry(0.135,0.03,8,28),pinkMat);
+    sleeveBand.position.set(0,-0.50,0); sleeveBand.rotation.x=Math.PI/2; armPivot.add(sleeveBand);
   });
   rider.traverse(o=>{ if (o.isMesh) o.castShadow = true; });
 }
@@ -4900,12 +4963,12 @@ function step(dt){
   // 裙摆随步伐滞后半拍前后/左右摆、每步轻压；围巾垂贴后背随步伐晃；
   // 挎包贴腰侧随步伐晃；上衣随身体起伏和前倾微动。飞行时恢复飘动。
   if (dressGroup){
-    const fitK = 1 - walkBlend*0.38; // v31 行走裙身收窄更多、更贴腿，飞行展开
+    const fitK = 1 - walkBlend*0.16; // v73 裙腰收窄与上衣同步，腰部不断裂
     dressGroup.scale.set(fitK, 1, fitK);
-    dressGroup.rotation.x = Math.sin(walkPhase - 0.7) * 0.16 * wk
-      + (1-walkBlend) * Math.sin(elapsed*2.6) * 0.03;
-    dressGroup.rotation.z = Math.sin(walkPhase - 0.5) * 0.06 * wk;
-    dressGroup.position.y = 1.45 + Math.abs(Math.cos(walkPhase)) * 0.05 * wk;
+    dressGroup.rotation.x = Math.sin(walkPhase - 0.7) * 0.07 * wk
+      + (1-walkBlend) * Math.sin(elapsed*2.6) * 0.02;
+    dressGroup.rotation.z = Math.sin(walkPhase - 0.5) * 0.045 * wk;
+    dressGroup.position.y = 1.38 + Math.abs(Math.cos(walkPhase)) * 0.04 * wk;
   }
   // v68 裙摆贴合腿动：裙身逐顶点按左右腿摆动变形——迈哪条腿，
   // 那一侧前裙摆就被大腿顶着向前/抬起，另一侧自然垂落贴腿，
@@ -4914,40 +4977,53 @@ function step(dt){
     const swingL = Math.sin(walkPhase) * (0.72+runK*0.38) * wk;
     const swingR = Math.sin(walkPhase+Math.PI) * (0.72+runK*0.38) * wk;
     const sitK = swingSit ? 1 : 0;
-    const pa = dressMesh.geometry.attributes.position, arr = pa.array;
-    for(let i=0;i<pa.count;i++){
-      const bx=dressBase[i*3], by=dressBase[i*3+1], bz=dressBase[i*3+2];
-      const t=Math.max(0,Math.min(1,(0.25-by)/1.0));       // 越靠裙摆权重越大
-      const tt=t*t;
-      const r=Math.hypot(bx,bz)||1;
-      const front=Math.max(0,-bz/r);                        // 前裙摆（模型前方-Z）
-      const back=Math.max(0,bz/r);
-      const wL=0.5-0.5*Math.tanh(bx*4.5), wR=1-wL;          // 左右腿影响权重
-      const legSwing=wL*swingL+wR*swingR;
-      // 大腿向前摆（swing为正=腿向前）顶起同侧前裙摆向前+上抬；
-      // 腿向后摆时裙摆贴着大腿向后收。坐秋千时前裙摆搭在大腿上。
-      let dz=-front*tt*(legSwing*0.62 + sitK*0.55)*walkBlend
-             + back*tt*(1-walkBlend)*0.38;                  // 飞行裙摆后飘
-      let dy=front*tt*(Math.max(0,legSwing)*0.30 + sitK*0.34)*walkBlend;
-      let dx=Math.sign(bx)*tt*Math.abs(legSwing)*0.10*walkBlend; // 迈腿侧裙摆外扩贴腿
-      arr[i*3]=bx+dx; arr[i*3+1]=by+dy; arr[i*3+2]=bz+dz;
-    }
-    pa.needsUpdate=true;
-    dressMesh.geometry.computeVertexNormals();
+    // v73 裙摆波浪抖动：角度波随时间行进，行走/飞行/加速越快抖得越明显，
+    // 腰部权重为0贴合身体，越靠裙摆飘得越大（飘带感）
+    const flutterAmp = 0.018 + wk*0.05 + (1-walkBlend)*Math.min(0.09, speed*0.0016 + boostLevel*0.05);
+    const flutterFreq = 5.5 + wk*4.5 + (1-walkBlend)*Math.min(7, speed*0.16);
+    const deformSkirt=(mesh,base,phaseOff,ampMul)=>{
+      const pa2=mesh.geometry.attributes.position, ar2=pa2.array;
+      for(let i=0;i<pa2.count;i++){
+        const bx=base[i*3], by=base[i*3+1], bz=base[i*3+2];
+        const t=Math.max(0,Math.min(1,(-0.05-by)/1.25));    // 腰部0→裙摆1
+        const tt=t*t;
+        const r=Math.hypot(bx,bz)||1;
+        const front=Math.max(0,-bz/r);                      // 前裙摆（模型前方-Z）
+        const back=Math.max(0,bz/r);
+        const ang=Math.atan2(bz,bx);
+        const wL=0.5-0.5*Math.tanh(bx*4.5), wR=1-wL;
+        const legSwing=wL*swingL+wR*swingR;
+        const wave=Math.sin(ang*9 - elapsed*flutterFreq + phaseOff)
+                 + 0.55*Math.sin(ang*5 + elapsed*flutterFreq*0.7 + phaseOff);
+        const radial=wave*flutterAmp*ampMul*tt;             // 裙摆径向波浪
+        let dz=-front*tt*(legSwing*0.58 + sitK*0.52)*walkBlend
+               + back*tt*(1-walkBlend)*0.34                 // 飞行裙摆后飘
+               + (bz/r)*radial;
+        let dy=front*tt*(Math.max(0,legSwing)*0.28 + sitK*0.32)*walkBlend
+               + Math.cos(ang*9 - elapsed*flutterFreq + phaseOff)*flutterAmp*0.8*ampMul*tt;
+        let dx=Math.sign(bx)*tt*Math.abs(legSwing)*0.09*walkBlend + (bx/r)*radial;
+        ar2[i*3]=bx+dx; ar2[i*3+1]=by+dy; ar2[i*3+2]=bz+dz;
+      }
+      pa2.needsUpdate=true; mesh.geometry.computeVertexNormals();
+    };
+    deformSkirt(dressMesh,dressBase,0,1);
+    if (overSkirtMesh && overSkirtBase) deformSkirt(overSkirtMesh,overSkirtBase,1.3,1.35); // 纱裙抖得更飘
     if (dressTrimMesh){ // 裙边跟着左右腿高低倾斜
       dressTrimMesh.rotation.x=Math.PI/2 - (swingL+swingR)*0.10 - sitK*0.30*walkBlend;
       dressTrimMesh.rotation.y=(swingL-swingR)*0.16*walkBlend;
-      dressTrimMesh.position.z=0.07-(Math.max(0,swingL)+Math.max(0,swingR))*0.16*walkBlend - sitK*0.28*walkBlend;
-      dressTrimMesh.position.y=-1.39+(Math.max(0,swingL)+Math.max(0,swingR))*0.07*walkBlend + sitK*0.16*walkBlend;
+      dressTrimMesh.position.z=0-(Math.max(0,swingL)+Math.max(0,swingR))*0.15*walkBlend - sitK*0.26*walkBlend;
+      dressTrimMesh.position.y=-1.29+(Math.max(0,swingL)+Math.max(0,swingR))*0.07*walkBlend + sitK*0.15*walkBlend + Math.sin(elapsed*flutterFreq)*flutterAmp*0.6;
     }
     for(const deco of skirtDeco){ // 裙面星星贴着变形后的裙面
-      const b=deco.userData.base, r=Math.hypot(b.x,b.z-0.07)||1;
-      const front=Math.max(0,-(b.z-0.07)/r);
+      const b=deco.userData.base, r=Math.hypot(b.x,b.z)||1;
+      const front=Math.max(0,-b.z/r);
       const wL=0.5-0.5*Math.tanh(b.x*4.5);
       const legSwing=wL*swingL+(1-wL)*swingR;
-      deco.position.set(b.x+Math.sign(b.x)*Math.abs(legSwing)*0.06*walkBlend,
-        b.y+front*Math.max(0,legSwing)*0.17*walkBlend,
-        b.z-front*legSwing*0.36*walkBlend);
+      const dang=Math.atan2(b.z,b.x);
+      const dwave=Math.sin(dang*9-elapsed*flutterFreq)*flutterAmp*0.9; // v73 装饰随裙摆抖
+      deco.position.set(b.x+Math.sign(b.x)*Math.abs(legSwing)*0.06*walkBlend+(b.x/r)*dwave,
+        b.y+front*Math.max(0,legSwing)*0.16*walkBlend+Math.cos(dang*9-elapsed*flutterFreq)*flutterAmp*0.7,
+        b.z-front*legSwing*0.34*walkBlend+(b.z/r)*dwave);
     }
   }
   if (torsoMesh){

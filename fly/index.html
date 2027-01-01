@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v68</title>
+<title>🌸 v69</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -268,7 +268,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v68 =================
+/* ================= 花海飞行 v69 =================
+   v69：每个浮岛都有指示牌（9座浮岛各一块，小狗照片轮换复用、贴图缓存）；
+        山地指示牌全部挪到山顶平坦处（东北/东雪山、油菜花田后山丘、
+        西北高山、东北/西南外围丘陵、风车山丘），不再放山腰；
+        竹林指示牌挪到竹海南边粉红色花海地面；东湖/南花海牌也挪到平坦处。
+        不动开始按钮。
    v68：修海/河/湖水面与地面重叠（近岸涌浪按地形高度衰减、河岸边缘
         压到地形下、湖面改多环网格边缘收浪、泡沫带贴地形）；
         20块照片指示牌分散到各个景点不再集中（小镇/东湖/花海/竹海/
@@ -3064,13 +3069,13 @@ const PHOTO_SIGNS=[
   // v68 分散到各个景点，一处一块不再集中（坐标经地形函数核对为平坦处）
   const spots=[
     [76,94,2.8],      // 小镇南口
-    [140,92,-1.1],    // 东湖西南岸
-    [62,216,2.2],     // 南花海
-    [-234,-4,1.3],    // 竹海西
+    [144,48,-1.1],    // v69 东湖西岸平坦处（旧西南岸太陡）
+    [76,214,2.2],     // v69 南花海粉色地面平坦近山顶
+    [-122,182,1.3],   // v69 竹海南边粉红色花海地面（flowerZone=1.02、坡度0.11）
     [308,156,-2.1],   // 大峡谷谷底
-    [274,-326,0.6],   // 东北雪山
+    [312,-304,0.6],   // v69 东北雪山山顶（h81.9、坡度0.31）
     [222,118,-0.7],   // 灯塔旁
-    [122,-132,2.9],   // 风车山丘
+    [135,-111,2.9],   // v69 风车山丘山顶（h29.6、坡度0.24）
     [-108,-72,2.6],   // 瀑布小湖边
     [-44,-286,3.0]    // 北草原
   ];
@@ -3149,17 +3154,21 @@ const DOG_PHOTO_SIGNS=[
   const spots=[];
   // v68 分散到各个景点：一处一块，不再几块挤在花田/海边一带。
   // 地面坐标经地形函数逐个核对（高度/坡度/彼此间距），都是平坦处。
-  [1,4,6].forEach(fi=>{ // 3座浮岛（北/西/南，各一座）
-    const f=FLOAT_ISLANDS[fi], a=fi*2.4+0.9+2.35;
+  // v69 每个浮岛都有指示牌：9座浮岛各一块，角度逐岛选好避开小屋/秋千/栈桥
+  const floatSignAngles=[5.59,5.24,1.57,4.80,1.57,3.49,5.59,2.27,5.59];
+  FLOAT_ISLANDS.forEach((f,fi)=>{
+    const a=floatSignAngles[fi];
     spots.push({x:f.x+Math.cos(a)*f.r*0.46,z:f.z+Math.sin(a)*f.r*0.46,y:f.y,yaw:a+Math.PI/2,flat:true});
   });
-  spots.push({x:-241,z:272,h:heightAt(-241,272),yaw:0.2});   // 油菜花田后山顶
-  spots.push({x:-191,z:-158,h:heightAt(-191,-158),yaw:2.7}); // 西北高山顶
+  // v69 山地牌全部在山顶平坦处（坐标经 heightAt 核对高度/坡度），不在山腰
+  spots.push({x:-225,z:288,h:heightAt(-225,288),yaw:0.2});   // 油菜花田后山丘山顶 h75.5 坡度0.17
+  spots.push({x:-175,z:-126,h:heightAt(-175,-126),yaw:2.7}); // 西北高山山顶 h68.9 坡度0.30
   spots.push({x:-262,z:430,h:heightAt(-262,430),yaw:0.1});   // 油菜花田
   spots.push({x:-212,z:536,h:heightAt(-212,536),yaw:0.0});   // 南沙滩海边
-  spots.push({x:559,z:-281,h:heightAt(559,-281),yaw:-0.6});  // 东北外围丘陵
-  spots.push({x:-626,z:189,h:heightAt(-626,189),yaw:1.2});   // 西南外围丘陵
-  spots.push({x:424,z:-81,h:heightAt(424,-81),yaw:-1.4});    // 东雪山
+  spots.push({x:572,z:-212,h:heightAt(572,-212),yaw:-0.6});  // 东北外围丘陵山顶 h34.3 坡度0.34
+  spots.push({x:-563,z:240,h:heightAt(-563,240),yaw:1.2});   // 西南外围丘陵山顶 h42.5 坡度0.15
+  spots.push({x:436,z:-43,h:heightAt(436,-43),yaw:-1.4});    // 东雪山山顶 h80.3 坡度0.30
+  const dogTexCache={}; // v69 小狗照片贴图缓存
   spots.forEach((sp,i)=>{
     const x=sp.x, z=sp.z, yaw=sp.yaw||0;
     const gy=(sp.y!==undefined?sp.y:Math.max(sp.h,0.35));
@@ -3169,7 +3178,7 @@ const DOG_PHOTO_SIGNS=[
     pad.position.y=-1.0; pad.receiveShadow=true; g.add(pad); // v68 平台裙边扎地
     const padRing=new THREE.Mesh(new THREE.TorusGeometry(3.35,0.09,7,40),trimM);
     padRing.rotation.x=Math.PI/2; padRing.position.y=0.22; g.add(padRing);
-    const ph=DOG_PHOTO_SIGNS[i], boardH=5.4, boardW=boardH*ph.a;
+    const ph=DOG_PHOTO_SIGNS[i%DOG_PHOTO_SIGNS.length], boardH=5.4, boardW=boardH*ph.a; // v69 浮岛牌增多，照片轮换复用
     [-1,1].forEach(sd=>{
       const post=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.21,6.6,10),postM);
       post.position.set(sd*(boardW/2-0.25),3.35,0); post.castShadow=true; g.add(post);
@@ -3180,7 +3189,7 @@ const DOG_PHOTO_SIGNS=[
     frame.position.y=3.85; frame.castShadow=true; g.add(frame);
     const topBar=new THREE.Mesh(new THREE.BoxGeometry(boardW+1.05,0.34,0.42),trimM);
     topBar.position.y=6.42; topBar.castShadow=true; g.add(topBar);
-    const tex=new THREE.TextureLoader().load(ph.src);
+    const tex=dogTexCache[i%DOG_PHOTO_SIGNS.length]||(dogTexCache[i%DOG_PHOTO_SIGNS.length]=new THREE.TextureLoader().load(ph.src)); // v69 复用照片贴图不重复占显存
     tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=2; // v68 降低各向异性保流畅
     const photoM=new THREE.MeshStandardMaterial({map:tex,roughness:0.85,
       emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.20});

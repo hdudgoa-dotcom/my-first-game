@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v77</title>
+<title>🌸 v78</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -159,6 +159,7 @@
 
 <div id="stick"><div id="stickKnob"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 3.2 11 12.4M11 12.4l-4.8 7.2c-.4.7.3 1.5 1 1.2l6-2.2c.5-.2.8-.7.7-1.2l-1-4zM8.6 15.8l3.4 2.6M10.4 13.6l3 3.4"/></svg></div></div>
 <div id="buttons">
+  <button class="flyBtn hidden" id="fireworkBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9.6V3.2M12 9.6 7.2 4.8M12 9.6l4.8-4.8M12 9.6H5.6M12 9.6h6.4M12 9.6l-4.4 4M12 9.6l4.4 4M12 9.6v3.4"/><circle cx="12" cy="9.6" r=".5"/><path d="M12 20.8c-.8-1.8.8-2.6 0-4.4M8.8 21.4c-.6-1.4.6-2 0-3.4M15.2 21.4c.6-1.4-.6-2 0-3.4"/></svg></button>
   <button class="flyBtn hidden" id="swingBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5 8.6 4M19 20.5 15.4 4M7.4 4h9.2M9.8 4v8.6M14.2 4v8.6M7.8 15.4h8.4l-.8-2.8H8.6z"/></svg></button>
   <button class="flyBtn" id="dogBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 11.6V6a1.55 1.55 0 0 1 3.1 0v4.6V4.9a1.55 1.55 0 0 1 3.1 0v5.7V5.4a1.55 1.55 0 0 1 3.1 0v6.2V7a1.55 1.55 0 0 1 3.1 0v7.4c0 4-2.6 6.6-6.4 6.6-3 0-4.9-1.2-6.6-3.9L4.9 13c-.5-.9.1-2 1.1-2.1.7-.1 1.3.3 1.8 1l.4.7z"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.4 5.2c-1.6.4-2.6 2.2-2.4 4.4.1 1.7 1 3 2.3 3.4M17.6 5.2c1.6.4 2.6 2.2 2.4 4.4-.1 1.7-1 3-2.3 3.4"/><path d="M12 4.6c3.6 0 5.8 2.4 5.8 6 0 4.2-2.5 7.4-5.8 7.4s-5.8-3.2-5.8-7.4c0-3.6 2.2-6 5.8-6z"/><circle cx="9.4" cy="10.6" r=".4"/><circle cx="14.6" cy="10.6" r=".4"/><path d="M10.6 14h2.8l-1.4 1.6zM12 15.6v1.6M9.8 18.4c.7.6 3.7.6 4.4 0"/></svg></button>
   <button class="flyBtn" id="modeBtn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="15.6" cy="4.6" r="2.1"/><path d="M13.8 8.2 10.2 9.6 7.6 12.4M10.2 9.6l2.8 2.6 3.4-.4 2.6 1.6M13 12.2l-3.2 3.4.6 3.8M9.8 15.6l-4.4 1.2-1.8 2.6M10.4 19.4l2.2 2"/></svg></button>
@@ -291,7 +292,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v77 =================
+/* ================= 花海飞行 v78 =================
    v77：UI图标换简约2灰色细线SVG（加速闪电/走路跑步小人/互动手掌，
         其他UI统一灰细线，半透明白圆底），不要emoji；提示符号自动转SVG。
         不动开始按钮标记与点击逻辑。
@@ -4144,13 +4145,14 @@ tap:"<circle cx=\"12\" cy=\"8.6\" r=\"3.2\"/><circle cx=\"12\" cy=\"8.6\" r=\"6\
 x:"<path d=\"m6 6 12 12M18 6 6 18\"/>",
 arrowR:"<path d=\"M4.6 12h14M13.4 6.4 19 12l-5.6 5.6\"/>",
 party:"<path d=\"m5 19 3.4-9.6L16 16zM8.4 9.4 6.6 5M12 10.8l.4-4.6M15.6 13l3.8-2.4M7 13.6H3.8\"/>",
+firework:"<path d=\"M12 9.6V3.2M12 9.6 7.2 4.8M12 9.6l4.8-4.8M12 9.6H5.6M12 9.6h6.4M12 9.6l-4.4 4M12 9.6l4.4 4M12 9.6v3.4\"/><circle cx=\"12\" cy=\"9.6\" r=\".5\"/><path d=\"M12 20.8c-.8-1.8.8-2.6 0-4.4M8.8 21.4c-.6-1.4.6-2 0-3.4M15.2 21.4c.6-1.4-.6-2 0-3.4\"/>",
 butterfly:"<path d=\"M12 8.6v8M12 10C9.6 6.6 5.8 5.4 4.4 7.4c-1.3 1.9.8 4.4 3.6 4.6-2.2.8-3.4 3-2.2 4.6 1.4 1.9 4.6.4 6.2-2.4M12 10c2.4-3.4 6.2-4.6 7.6-2.6 1.3 1.9-.8 4.4-3.6 4.6 2.2.8 3.4 3 2.2 4.6-1.4 1.9-4.6.4-6.2-2.4M10.4 6.2C9.8 4.8 8.6 4 7.4 3.8M13.6 6.2c.6-1.4 1.8-2.2 3-2.4\"/>",
 land:"<path d=\"M12 4v11M7 10.6 12 15.6l5-5M4.6 20h14.8\"/>",
 desert:"<path d=\"M3.4 18.6c4.4-3.6 9-3.8 13.4-.6M10 18c3.4-2 7-1.8 10.4.4M17.6 13.8V7.4M17.6 10c-1.8 0-2.8-1-2.8-2.6M17.6 8.8c1.6 0 2.6-.9 2.6-2.4\"/>"
 };
 function icoSvg(n){ return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+ICO[n]+'</svg>'; }
 function setIco(el,n){ if(el.dataset.ico!==n){ el.dataset.ico=n; el.innerHTML=icoSvg(n); } }
-const EMOJI_ICO={"⚡":"bolt","🏃":"run","✋":"hand","🖐️":"hand","🐶":"dog","🪑":"swing","🫏":"donkey","🧹":"broom","☀️":"sun","🌇":"sunset","🌙":"moon","❤️":"heart","🧡":"heart","🌸":"flower","🎋":"bamboo","🏔️":"mountain","☁️":"cloud","🏡":"house","💧":"drop","🌊":"wave","🌿":"leaf","🌼":"flower","🏜️":"desert","⭐":"star","📱":"phone","🕹️":"joystick","👆":"tap","❌":"x","👉":"arrowR","🎉":"party","🦋":"butterfly","🛬":"land","↩️":"undo","⛶":"fullscreen","🏝️":"mountain"};
+const EMOJI_ICO={"⚡":"bolt","🏃":"run","✋":"hand","🖐️":"hand","🐶":"dog","🪑":"swing","🫏":"donkey","🧹":"broom","☀️":"sun","🌇":"sunset","🌙":"moon","❤️":"heart","🧡":"heart","🌸":"flower","🎋":"bamboo","🏔️":"mountain","☁️":"cloud","🏡":"house","💧":"drop","🌊":"wave","🌿":"leaf","🌼":"flower","🏜️":"desert","⭐":"star","📱":"phone","🕹️":"joystick","👆":"tap","❌":"x","👉":"arrowR","🎉":"party","🎆":"firework","🎇":"firework","🦋":"butterfly","🛬":"land","↩️":"undo","⛶":"fullscreen","🏝️":"mountain"};
 function iconify(msg){
   let out=String(msg);
   for(const k of Object.keys(EMOJI_ICO).sort((a,b)=>b.length-a.length)) out=out.split(k).join(icoSvg(EMOJI_ICO[k]));
@@ -4388,9 +4390,284 @@ addEventListener("keydown", e=>{
   if(k==="g") petDog();
 });
 
+
+// ---------- v78 山顶放烟花：前方海面升起、太阳高度炸开、各种花型 ----------
+// 靠近山顶出现灰色细线烟花键，点一下放一轮：牡丹/菊/垂柳/椰子树/双层/
+// 变色/闪烁/圆环轮番上，最后三发齐放。升空带金色尾迹，炸开后星点受
+// 重力下坠、空气阻力减速，垂柳长拖尾，闪烁型明暗交替，带升空哨音、
+// 炸开闷响和噼啪声。粒子池复用，保流畅。
+const fireworkBtn = document.getElementById("fireworkBtn");
+const FW_PEAKS = [[-225,288],[-175,-126],[320,-296],[436,-43],[-563,240],[572,-212]]
+  .map(([x,z])=>({x,z,h:heightAt(x,z)}));
+function nearFireworkPeak(){
+  if (!playing) return false;
+  for (const pk of FW_PEAKS){
+    const dx=pos.x-pk.x, dz=pos.z-pk.z;
+    if (dx*dx+dz*dz < 34*34 && pos.y > pk.h-22) return true;
+  }
+  return false;
+}
+const FW_N = 7000;
+const fwPos = new Float32Array(FW_N*3), fwCol = new Float32Array(FW_N*3);
+const fwVel = new Float32Array(FW_N*3), fwBase = new Float32Array(FW_N*3), fwCol2 = new Float32Array(FW_N*3);
+const fwLife = new Float32Array(FW_N), fwMax = new Float32Array(FW_N);
+const fwDrag = new Float32Array(FW_N), fwGrav = new Float32Array(FW_N);
+const fwTw = new Float32Array(FW_N), fwTrail = new Float32Array(FW_N), fwPhase = new Float32Array(FW_N);
+let fwHead = 0, fwActive = false;
+const fwGeo = new THREE.BufferGeometry();
+fwGeo.setAttribute("position", new THREE.BufferAttribute(fwPos,3));
+fwGeo.setAttribute("color", new THREE.BufferAttribute(fwCol,3));
+const fwPoints = new THREE.Points(fwGeo, new THREE.PointsMaterial({
+  size:3.1, map:windTex, vertexColors:true, transparent:true, opacity:0.95,
+  depthWrite:false, sizeAttenuation:true, blending:THREE.AdditiveBlending
+}));
+fwPoints.frustumCulled = false; fwPoints.renderOrder = 6; fwPoints.visible = false;
+scene.add(fwPoints);
+for (let i=0;i<FW_N;i++){ fwPos[i*3+1] = -300; }
+const fwLight = new THREE.PointLight(0xffcc88, 0, 520, 1.6);
+scene.add(fwLight);
+const fwShells = [], fwQueue = [];
+let fwLastLaunch = -99;
+const FW_PALETTES = [
+  [0xff4d6d,0xffd166],[0x4da3ff,0xbfe3ff],[0xff9f1c,0xffe29a],[0x9b5de5,0xf15bb5],
+  [0x00c9a7,0xd8ff9e],[0xff5964,0xffffff],[0xffd60a,0xff8fa3],[0x6ee7ff,0x9b5de5]
+];
+const _fwC = new THREE.Color(), _fwC2 = new THREE.Color();
+function spawnFw(x,y,z,vx,vy,vz,life,colHex,col2Hex,drag,grav,tw,trail){
+  const i = fwHead; fwHead = (fwHead+1)%FW_N;
+  fwPos[i*3]=x; fwPos[i*3+1]=y; fwPos[i*3+2]=z;
+  fwVel[i*3]=vx; fwVel[i*3+1]=vy; fwVel[i*3+2]=vz;
+  _fwC.setHex(colHex); _fwC2.setHex(col2Hex===undefined?colHex:col2Hex);
+  fwBase[i*3]=_fwC.r; fwBase[i*3+1]=_fwC.g; fwBase[i*3+2]=_fwC.b;
+  fwCol2[i*3]=_fwC2.r; fwCol2[i*3+1]=_fwC2.g; fwCol2[i*3+2]=_fwC2.b;
+  fwCol[i*3]=_fwC.r; fwCol[i*3+1]=_fwC.g; fwCol[i*3+2]=_fwC.b;
+  fwLife[i]=life; fwMax[i]=life; fwDrag[i]=drag; fwGrav[i]=grav;
+  fwTw[i]=tw||0; fwTrail[i]=trail||0; fwPhase[i]=Math.random()*20;
+  fwActive = true;
+}
+function fwDirSphere(){
+  const u = Math.random()*2-1, th = Math.random()*Math.PI*2, r = Math.sqrt(Math.max(0,1-u*u));
+  return [r*Math.cos(th), u, r*Math.sin(th)];
+}
+function fwSoundLaunch(){
+  if (!audioCtx || !soundOn) return;
+  const t = audioCtx.currentTime;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = "sine";
+  o.frequency.setValueAtTime(620+Math.random()*160, t);
+  o.frequency.exponentialRampToValueAtTime(1750+Math.random()*350, t+1.35);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.028, t+0.25);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+1.5);
+  o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+1.55);
+}
+function fwSoundBoom(big){
+  if (!audioCtx || !soundOn) return;
+  const t = audioCtx.currentTime;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = "sine";
+  o.frequency.setValueAtTime(big?86:72, t);
+  o.frequency.exponentialRampToValueAtTime(38, t+0.85);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(big?0.5:0.36, t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+1.05);
+  o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+1.1);
+  if (pinkBuf){
+    const src = audioCtx.createBufferSource(); src.buffer = pinkBuf; src.loop = true;
+    const f = audioCtx.createBiquadFilter(); f.type="lowpass"; f.Q.value=0.4;
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.exponentialRampToValueAtTime(140, t+0.9);
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(big?0.34:0.24, t+0.04);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t+1.0);
+    src.connect(f).connect(ng).connect(audioCtx.destination);
+    src.start(t, Math.random()*2); src.stop(t+1.05);
+    // 噼啪：炸开后一串短促小爆点
+    const n = big?26:16;
+    for (let i=0;i<n;i++){
+      const dt2 = 0.35+Math.random()*1.7;
+      const s2 = audioCtx.createBufferSource(); s2.buffer = pinkBuf; s2.loop = true;
+      s2.playbackRate.value = 1.6+Math.random()*1.2;
+      const f2 = audioCtx.createBiquadFilter(); f2.type="highpass"; f2.frequency.value=2600;
+      const g2 = audioCtx.createGain();
+      g2.gain.setValueAtTime(0.0001, t+dt2);
+      g2.gain.exponentialRampToValueAtTime(0.045+Math.random()*0.05, t+dt2+0.008);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t+dt2+0.07);
+      s2.connect(f2).connect(g2).connect(audioCtx.destination);
+      s2.start(t+dt2, Math.random()*3); s2.stop(t+dt2+0.1);
+    }
+  }
+}
+function burstFirework(sh){
+  const pal = FW_PALETTES[Math.floor(Math.random()*FW_PALETTES.length)];
+  const col = pal[0], col2 = pal[1], sc = sh.scale;
+  const cx=sh.x, cy=sh.y, cz=sh.z;
+  fwLight.position.set(cx,cy,cz);
+  _fwC.setHex(col); fwLight.color.copy(_fwC);
+  fwLight.intensity = 2.6*sc;
+  fwSoundBoom(sc>1.12);
+  const sphere = (n,v0,life,c,c2,drag,grav,tw,trail)=>{
+    for (let i=0;i<n;i++){
+      const d = fwDirSphere(), v = v0*(0.82+Math.random()*0.36);
+      spawnFw(cx,cy,cz, d[0]*v, d[1]*v, d[2]*v,
+        life*(0.75+Math.random()*0.5), c, c2, drag, grav, tw, trail);
+    }
+  };
+  if (sh.type==="peony"){            // 牡丹：圆球绽放，无拖尾
+    sphere(300, 42*sc, 2.1, col, col, 0.62, 10, 0, 0);
+  } else if (sh.type==="chrys"){     // 菊：金色长拖尾
+    sphere(260, 44*sc, 2.7, 0xffc94d, 0xffe9a8, 0.5, 10, 0, 9);
+    sphere(90, 30*sc, 2.2, col, col, 0.55, 10, 0, 4);
+  } else if (sh.type==="willow"){    // 垂柳：金丝垂落，久久不散
+    sphere(240, 31*sc, 4.1, 0xffd98a, 0xfff3cf, 0.30, 13.5, 2, 7);
+  } else if (sh.type==="palm"){      // 椰子树：粗干冲天，叶冠弧垂
+    for (let i=0;i<46;i++){
+      spawnFw(cx+(Math.random()-0.5)*1.6, cy-i*0.85, cz+(Math.random()-0.5)*1.6,
+        (Math.random()-0.5)*2, -3-Math.random()*3, (Math.random()-0.5)*2,
+        1.5+Math.random(), 0xffc94d, 0xffe9a8, 0.4, 7, 0, 5);
+    }
+    for (let i=0;i<190;i++){
+      const a = Math.random()*Math.PI*2, hr = (9+Math.random()*15)*sc;
+      spawnFw(cx,cy,cz, Math.cos(a)*hr, (30+Math.random()*17)*sc, Math.sin(a)*hr,
+        2.9*(0.8+Math.random()*0.45), col, col2, 0.34, 16.5, 0, 8);
+    }
+  } else if (sh.type==="double"){    // 双层：外圈大球+内芯小球异色
+    sphere(250, 45*sc, 2.4, col, col, 0.58, 10, 0, 2);
+    sphere(150, 23*sc, 2.0, col2, col2, 0.5, 9, 0, 0);
+  } else if (sh.type==="color"){     // 变色：中途整球换色
+    sphere(290, 41*sc, 2.8, col, col2, 0.55, 10, 0, 3);
+  } else if (sh.type==="strobe"){    // 闪烁：白金星点明暗交替
+    sphere(260, 39*sc, 3.4, 0xffffff, 0xffd98a, 0.5, 9.5, 1, 0);
+  } else {                           // 圆环：正对观者的一圈
+    const rx=sh.fz, rz=-sh.fx;
+    for (let i=0;i<220;i++){
+      const a = (i/220)*Math.PI*2 + (Math.random()-0.5)*0.03;
+      const v = 40*sc*(0.96+Math.random()*0.08);
+      spawnFw(cx,cy,cz,
+        rx*Math.cos(a)*v + sh.fx*(Math.random()-0.5)*3,
+        Math.sin(a)*v,
+        rz*Math.cos(a)*v + sh.fz*(Math.random()-0.5)*3,
+        2.4*(0.85+Math.random()*0.3), col, col2, 0.55, 9, 0, 3);
+    }
+    sphere(60, 14*sc, 1.8, col2, col2, 0.5, 9, 0, 0);
+  }
+}
+function launchFireworks(){
+  if (!playing || fwQueue.length > 24) return;
+  if (elapsed - fwLastLaunch < 1.2) return;
+  fwLastLaunch = elapsed;
+  const viewH = walkMode ? camHeading : heading;
+  let fx = Math.sin(viewH), fz = Math.cos(viewH);
+  // 太阳在前方时朝太阳方向偏过去，烟花就在太阳那边炸
+  const sunH = Math.hypot(sunDirVec.x, sunDirVec.z);
+  if (sunH > 0.2){
+    const sx = sunDirVec.x/sunH, sz = sunDirVec.z/sunH;
+    if (fx*sx + fz*sz > 0.2){
+      fx = fx*0.45 + sx*0.55; fz = fz*0.45 + sz*0.55;
+      const m = Math.hypot(fx,fz); fx/=m; fz/=m;
+    }
+  }
+  // 前方找海面：升起的地方要在海面上
+  let dist = 330;
+  for (let d=120; d<=430; d+=15){
+    if (heightAt(pos.x+fx*d, pos.z+fz*d) < 0.4){ dist = d+60; break; }
+  }
+  dist = Math.max(235, Math.min(385, dist));
+  // 炸开高度=太阳的高度（按太阳仰角算，日落低、白天高，封顶不飞出画面）
+  const sunTan = Math.max(0.14, Math.min(0.5, sunDirVec.y/Math.max(0.2,sunH)));
+  const burstY = Math.max(pos.y+46, pos.y + sunTan*dist);
+  const px = fz, pz = -fx; // 横向
+  const types = ["peony","chrys","willow","palm","double","color","strobe","ring"]
+    .sort(()=>Math.random()-0.5);
+  const plan = [];
+  for (let i=0;i<6;i++)
+    plan.push({delay:i*0.62, type:types[i], lat:(Math.random()-0.5)*130,
+      dd:(Math.random()-0.5)*70, dy:(Math.random()-0.5)*26, scale:0.92+Math.random()*0.25});
+  // 结尾三发齐放
+  [-58,0,58].forEach((lat,i)=>
+    plan.push({delay:4.1, type:types[(6+i)%8], lat, dd:(i-1)*22, dy:12+i*7, scale:1.18}));
+  for (const q of plan){
+    const ox = pos.x + fx*(dist+q.dd) + px*q.lat;
+    const oz = pos.z + fz*(dist+q.dd) + pz*q.lat;
+    fwQueue.push({at:elapsed+q.delay, ox, oz, bx:ox+(Math.random()-0.5)*14,
+      by:burstY+q.dy, bz:oz+(Math.random()-0.5)*14,
+      type:q.type, scale:q.scale, fx, fz});
+  }
+  toast("🎆❤️", 2400);
+}
+function updateFireworks(dt){
+  for (let i=fwQueue.length-1;i>=0;i--){
+    if (elapsed < fwQueue[i].at) continue;
+    const q = fwQueue.splice(i,1)[0];
+    const T = Math.max(1.55, Math.min(2.6, q.by/64));
+    const G = 22;
+    fwShells.push({x:q.ox, y:0.6, z:q.oz,
+      vx:(q.bx-q.ox)/T, vy:(q.by-0.6)/T + 0.5*G*T, vz:(q.bz-q.oz)/T,
+      t:0, fuse:T, type:q.type, scale:q.scale, fx:q.fx, fz:q.fz, trailAcc:0});
+    fwSoundLaunch();
+    // 海面升起处溅一圈水花
+    for (let k=0;k<16;k++){
+      const a=Math.random()*Math.PI*2, r=2+Math.random()*5;
+      spawnFw(q.ox,0.8,q.oz, Math.cos(a)*r, 5+Math.random()*7, Math.sin(a)*r,
+        0.8+Math.random()*0.5, 0xbfe3ff, 0xffffff, 0.6, 14, 0, 0);
+    }
+  }
+  for (let i=fwShells.length-1;i>=0;i--){
+    const sh = fwShells[i];
+    sh.t += dt; sh.vy -= 22*dt;
+    sh.x += sh.vx*dt; sh.y += sh.vy*dt; sh.z += sh.vz*dt;
+    sh.trailAcc += dt*95;
+    while (sh.trailAcc >= 1){
+      sh.trailAcc -= 1;
+      spawnFw(sh.x+(Math.random()-0.5)*0.8, sh.y-0.6, sh.z+(Math.random()-0.5)*0.8,
+        (Math.random()-0.5)*3.4, -4-Math.random()*5, (Math.random()-0.5)*3.4,
+        0.55+Math.random()*0.55, 0xffc94d, 0xffe9a8, 0.8, 8, 0, 0);
+    }
+    if (sh.t >= sh.fuse){ fwShells.splice(i,1); burstFirework(sh); }
+  }
+  if (fwLight.intensity > 0) fwLight.intensity = Math.max(0, fwLight.intensity - dt*7);
+  if (!fwActive && fwShells.length===0 && fwQueue.length===0){ fwPoints.visible=false; return; }
+  fwPoints.visible = true;
+  let any = false;
+  for (let i=0;i<FW_N;i++){
+    if (fwLife[i] <= 0) continue;
+    any = true;
+    fwLife[i] -= dt;
+    const ix = i*3;
+    if (fwLife[i] <= 0){ fwPos[ix+1] = -300; fwCol[ix]=fwCol[ix+1]=fwCol[ix+2]=0; continue; }
+    const damp = Math.exp(-fwDrag[i]*dt);
+    fwVel[ix] *= damp; fwVel[ix+2] *= damp;
+    fwVel[ix+1] = fwVel[ix+1]*damp - fwGrav[i]*dt;
+    fwPos[ix] += fwVel[ix]*dt;
+    fwPos[ix+1] += fwVel[ix+1]*dt;
+    fwPos[ix+2] += fwVel[ix+2]*dt;
+    if (fwPos[ix+1] < 0.35) fwLife[i] = Math.min(fwLife[i], 0.12); // 落到海面熄灭
+    if (fwTrail[i] > 0 && Math.random() < fwTrail[i]*dt){
+      spawnFw(fwPos[ix],fwPos[ix+1],fwPos[ix+2],
+        (Math.random()-0.5)*1.6,-1.5-Math.random()*2,(Math.random()-0.5)*1.6,
+        0.45+Math.random()*0.5, 0xffd98a, 0xfff3cf, 0.7, 6, 0, 0);
+    }
+    const k = fwLife[i]/fwMax[i];
+    let bright = Math.min(1, k*3.2) * (0.22+0.78*k);
+    if (fwTw[i]===1) bright *= (Math.sin(elapsed*26+fwPhase[i]) > 0 ? 1 : 0.05);
+    else if (fwTw[i]===2 && k<0.4) bright *= 0.55+0.45*Math.sin(elapsed*17+fwPhase[i]*3);
+    const mix2 = Math.max(0, Math.min(1, (0.55-k)/0.25)); // 变色：后半程渐变到第二色
+    fwCol[ix]   = (fwBase[ix]  +(fwCol2[ix]  -fwBase[ix])  *mix2) * bright;
+    fwCol[ix+1] = (fwBase[ix+1]+(fwCol2[ix+1]-fwBase[ix+1])*mix2) * bright;
+    fwCol[ix+2] = (fwBase[ix+2]+(fwCol2[ix+2]-fwBase[ix+2])*mix2) * bright;
+  }
+  fwActive = any;
+  fwGeo.attributes.position.needsUpdate = true;
+  fwGeo.attributes.color.needsUpdate = true;
+}
+fireworkBtn.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); launchFireworks(); });
+addEventListener("keydown", e=>{ if (e.key.toLowerCase()==="f" && nearFireworkPeak()) launchFireworks(); });
+
 // ---------- 固定时间步长更新（高刷新率手机也不会变快） ----------
 function step(dt){
   elapsed += dt;
+  updateFireworks(dt); // v78 山顶烟花
 
   // 汇总输入
   let turn = input.turn, boost = btn.boost;
@@ -4876,6 +5153,7 @@ function step(dt){
       const near=nearestSwing(), nearD=nearestDonkey();
       const showSwing=playing && walkMode && (swingSit || donkeySit || near.d<7 || nearD.dist<7);
       swingBtn.classList.toggle("hidden", !showSwing);
+      fireworkBtn.classList.toggle("hidden", !nearFireworkPeak()); // v78 靠近山顶出烟花键
       if(!swingSit && !donkeySit) setIco(swingBtn,(nearD.dist<near.d && nearD.dist<7)?"donkey":"swing"); // v75 靠近摇摇椅变小毛驴图标
     }
     const totalSpeed = walkMode ? speed : Math.hypot(speed, climbVel);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v80</title>
+<title>🌸 v81</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -22,12 +22,6 @@
     border:2px solid rgba(255,255,255,.65);display:flex;flex-direction:column;align-items:center;justify-content:center} /* v64 时速表中下方圆形 */
   #speedNum{font-size:38px;font-weight:800;line-height:1}
   #speedUnit{font-size:13px;font-weight:700;opacity:.9}
-  #toast{top:22%;left:50%;transform:translate(-50%,-50%) scale(.9);font-size:26px;font-weight:800;
-    text-align:center;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap;
-    background:rgba(255,255,255,.55);color:#6f747d;border:2px solid rgba(255,255,255,.7);border-radius:50%;width:128px;height:128px;padding:10px;
-    display:flex;align-items:center;justify-content:center;text-shadow:none; /* v64 圆形提示 */
-    box-shadow:0 12px 34px rgba(120,40,90,.35)}
-  #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   /* 左下虚拟摇杆 */
   #stick{position:fixed;z-index:20;left:46px;bottom:calc(82px + env(safe-area-inset-bottom));
     width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.35);
@@ -92,6 +86,13 @@
   body.uiEdit #stick,body.uiEdit .flyBtn,body.uiEdit #fullscreenBtn,body.uiEdit #dayBtn,body.uiEdit #settingsBtn{outline:3px dashed #ffd93d;outline-offset:3px}
   @media (max-height:500px){#settingsBtn{width:42px;height:42px;font-size:17px;right:calc(22px + env(safe-area-inset-right))}}
   .hidden{display:none!important}
+  /* v81 没开始游戏时删除所有UI键，只保留正中间开始游戏图标 */
+  body.preStart #treasureHud,body.preStart #hintHud,body.preStart #speedHud,
+  body.preStart #stick,body.preStart #buttons,body.preStart #fullscreenBtn,
+  body.preStart #dayBtn,body.preStart #settingsBtn,body.preStart #uiPanel,
+  body.preStart #uiDoneBtn,body.preStart #rotateTip,
+  body.preStart #startScreen h1,body.preStart #startScreen p{display:none!important}
+  body.preStart #startScreen{background:none}
   /* v77 灰色细线SVG图标（简约2）：半透明白圆底+灰细线，不要emoji */
   .ico{width:30px;height:30px;fill:none;stroke:#7d828c;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle;pointer-events:none}
   .flyBtn .ico{width:36px;height:36px}
@@ -102,7 +103,6 @@
   #stickKnob .ico{width:27px;height:27px}
   #treasureHud .ico{width:25px;height:25px;margin-right:3px}
   #treasureHud{color:#6f747d;text-shadow:none}
-  #toast .ico{width:33px;height:33px;margin:0 2px}
   #hintHud .ico{width:17px;height:17px;vertical-align:-3px}
   #uiPanel .ico{width:25px;height:25px}
   #uiPanel .pbtn .ico{width:27px;height:27px}
@@ -141,14 +141,13 @@
   }
 </style>
 </head>
-<body>
+<body class="preStart">
 <div id="game"></div>
 <div id="rotateTip"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7.4" y="3.6" width="9.2" height="16.8" rx="1.8"/><path d="M10.8 17.8h2.4"/></svg><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 9.4A7.6 7.6 0 0 1 18 6.2l1.2 1.2M19.2 14.6A7.6 7.6 0 0 1 6 17.8l-1.2-1.2M19.4 4.4v3.4H16M4.6 19.6v-3.4H8"/></svg></div>
 
 <div class="hud" id="treasureHud"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.2S4.6 15.6 4.6 10.1A4.15 4.15 0 0 1 12 7.3a4.15 4.15 0 0 1 7.4 2.8c0 5.5-7.4 10.1-7.4 10.1z"/></svg><span id="treasureCount">0</span>/12</div>
 <div class="hud" id="hintHud"></div>
 <div class="hud" id="speedHud"><div id="speedNum">0</div><div id="speedUnit">km/h</div></div>
-<div class="hud" id="toast"></div>
 
 <div id="stick"><div id="stickKnob"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 3.2 11 12.4M11 12.4l-4.8 7.2c-.4.7.3 1.5 1 1.2l6-2.2c.5-.2.8-.7.7-1.2l-1-4zM8.6 15.8l3.4 2.6M10.4 13.6l3 3.4"/></svg></div></div>
 <div id="buttons">
@@ -285,7 +284,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v80 =================
+/* ================= 花海飞行 v81 =================
+   v81：移除所有点完UI之后屏幕上方出现的提示（toast整套删除）；
+        没开始游戏时删除所有UI键、只保留正中间开始游戏图标；
+        烟花道具放准截图位置——河口西岸草坡（-34,369，河在左、
+        面朝日落海面，旧版放河东岸方向不对）；该位置新增6棵樱花树、
+        飘落樱花瓣，草地局部加密加层次更真实。不动开始按钮。
    v80：烟花道具与指示牌错开不重叠（山顶道具挪到牌子旁14米外平坦处）；
         删除每到一个地方屏幕上方出现区域标识的功能（整套移除）；
         小岛烟花道具确认在河口朝日落太阳一侧的小岛草地（34,342）。不动开始按钮。
@@ -4077,7 +4081,6 @@ const _camBehind = new THREE.Vector3(); // v32 相机目标向量复用，不每
 const countEl = document.getElementById("treasureCount");
 const speedEl = document.getElementById("speedNum");
 const hintEl = document.getElementById("hintHud");
-const toastEl = document.getElementById("toast");
 let skim=0, lodT=0, hudT=0, camDistSmooth=17.5; // v19 HUD节流+相机距离平滑量
 let viewPitch = 0; // v48 手动视角俯仰：正=抬头爬升（封顶1=90°，不翻转），负=低头下降（封顶-1=-90°），上下共180°
 let walkMode = false, walkSpeed = 0, walkPhase = 0; // v25 走路模式
@@ -4093,7 +4096,6 @@ let camGroundSmooth = null; // v33 相机地面保底平滑量，相机不被地
 let groundGlide = 0;    // v30 贴地滑行动量：撞地/拉平不减速，只极缓慢衰减
 let groundContact = false; // v30 上一帧是否贴地滑行
 let boostLevel = 0; // v17 加速感平滑量 0~1：驱动FOV/风线/相机/风声/速度数字
-let toastTimer = 0;
 // v77 灰色细线SVG图标：提示里的旧符号自动换成SVG，不用emoji
 const ICO={
 bolt:"<path d=\"M13.2 2.8 5.4 13.4h5L9.2 21.2l7.9-10.6h-5z\"/>",
@@ -4142,12 +4144,7 @@ function iconify(msg){
   for(const k of Object.keys(EMOJI_ICO).sort((a,b)=>b.length-a.length)) out=out.split(k).join(icoSvg(EMOJI_ICO[k]));
   return out.replace(/️/g,"");
 }
-function toast(msg, ms){
-  toastEl.innerHTML = iconify(msg);
-  toastEl.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(()=>toastEl.classList.remove("show"), ms || 2400);
-}
+function toast(){ /* v81 移除所有点完UI之后屏幕上方出现的提示，不再显示 */ }
 
 // v13 全屏按钮：局内随时点按切换全屏，进入时锁定横屏
 const fullscreenBtn = document.getElementById("fullscreenBtn");
@@ -4163,12 +4160,12 @@ function lockLandscape(){
 function enterFullscreen(){
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!req){ toast("⛶❌📱", 2800); return; }
+  if (!req){  return; }
   try{
     const r = req.call(el);
-    if (r && r.then) r.then(lockLandscape).catch(()=>toast("⛶❌👆", 2200));
+    if (r && r.then) r.then(lockLandscape).catch(()=>{});
     else setTimeout(lockLandscape, 60);
-  }catch(e){ toast("⛶❌👆", 2200); }
+  }catch(e){  }
 }
 function exitFullscreen(){
   try{
@@ -4192,7 +4189,6 @@ const dayBtn=document.getElementById("dayBtn");
 function cycleDay(){
   dayMode=(dayMode+1)%3;
   setIco(dayBtn, ["sun","sunset","moon"][dayMode]);
-  toast(["☀️🌸","🌇🧡","🌙⭐"][dayMode],2000);
   chime([659,880]);
 }
 dayBtn.addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); cycleDay(); });
@@ -4237,7 +4233,6 @@ function enterWalk(g, inheritSpeed){
   walkSpeed = Math.max(0, Math.min(11, inheritSpeed || 0));
   speed = walkSpeed;
   if (pos.y > g + 1.6) pos.y = g + 1.6; // 不瞬移砸到地面，行走物理再平滑贴地
-  toast("🏃🕹️👆", 2800);
   chime([523, 659]);
 }
 function toggleMode(){
@@ -4249,7 +4244,6 @@ function toggleMode(){
     setIco(modeBtn,"run");
     speed = Math.max(speed, 16); climbVel = Math.max(climbVel, 2); // v65 垂直落地已刹停，取消时把速度还回来不掉下去
     viewPitch = 0.25; normalizePitchTo(0.25);
-    toast("🧹↩️", 2000);
     return;
   }
   if (walkMode){
@@ -4264,7 +4258,6 @@ function toggleMode(){
     climbVel = 6 + Math.abs(ws) * 0.4;
     speed = Math.max(15, Math.min(27, 15 + Math.abs(ws) * 1.1));
     pos.y += 0.7;
-    toast("🧹👆", 2400);
     chime([659, 880]);
     return;
   }
@@ -4272,13 +4265,12 @@ function toggleMode(){
   const alt = pos.y - g;
   // v65 垂直落地落点就是脚下：深水上方不落水（浅滩可落、浮岛顶可落）
   const onFloat = FLOAT_ISLANDS.some(f=>Math.hypot(pos.x-f.x,pos.z-f.z)<f.r && pos.y>f.y-7);
-  if (!onFloat && heightAt(pos.x,pos.z) < -0.75){ toast("🌊🏃❌", 2400); return; }
+  if (!onFloat && heightAt(pos.x,pos.z) < -0.75){  return; }
   if (alt <= 1.8){ enterWalk(g, 0); return; } // v65 已经贴地：直接收扫把行走，不带前冲
   // v65 飞行中点行走：原地垂直下降落地（水平刹停、不向前滑），触地自动切换
   landingToWalk = true; landingPrevY = pos.y; landingStuckT = 0;
   normalizePitchTo(-0.22); // 俯仰折回最近等价角，下降时身体不翻转
   setIco(modeBtn,"land");
-  toast("🛬🏃", 2600);
   chime([659, 523]);
 }
 modeBtn.addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); toggleMode(); });
@@ -4302,20 +4294,18 @@ function exitSwing(){
   pos.y=groundYAt(pos.x,pos.z)+0.25;
   walkSpeed=0; speed=0;
   setIco(swingBtn,"swing");
-  toast("🏃🌸", 1800);
 }
 function toggleSwing(){
   if(!playing) return;
   if(swingSit){ exitSwing(); return; }
-  if(!walkMode){ toast("🏃🪑", 2200); return; }
+  if(!walkMode){  return; }
   const {sw,d}=nearestSwing();
-  if(!sw || d>6.5){ toast("🪑👉🌸", 2200); return; }
+  if(!sw || d>6.5){  return; }
   swingSit=sw; sw.angle=0.45; sw.vel=0;
   heading=Math.atan2(-Math.sin(sw.yaw),-Math.cos(sw.yaw));
   camHeading=heading;
   walkSpeed=0; speed=0;
   setIco(swingBtn,"run");
-  toast("🪑❤️🕹️⚡", 2800);
   chime([659,880]);
 }
 
@@ -4335,20 +4325,18 @@ function exitDonkey(){
   pos.y=groundYAt(pos.x,pos.z)+0.25;
   walkSpeed=0; speed=0;
   setIco(swingBtn,"donkey");
-  toast("🏃🌸",1800);
 }
 function toggleDonkey(){
   if(!playing) return;
   if(donkeySit){ exitDonkey(); return; }
-  if(!walkMode){ toast("🏃🫏",2200); return; }
+  if(!walkMode){  return; }
   const {d,dist}=nearestDonkey();
-  if(!d || dist>6.5){ toast("🫏👉🌸",2200); return; }
+  if(!d || dist>6.5){  return; }
   donkeySit=d; d.angle=0.16; d.vel=0.9; // 坐上先轻轻摇起来
   heading=Math.atan2(-Math.sin(d.yaw),-Math.cos(d.yaw));
   camHeading=heading;
   walkSpeed=0; speed=0;
   setIco(swingBtn,"run");
-  toast("🫏❤️🕹️⚡",2800);
   chime([659,880,1174]);
 }
 function toggleInteract(){
@@ -4364,7 +4352,6 @@ function petDog(){
   dogJumpAnim=DOG_JUMP_DUR; dogJumpT=2.4;
   dogBarkAnim=0.45; dogBark();
   spawnPetHearts(dogPos.x, dogPos.y+1.0, dogPos.z);
-  toast("✋🐶❤️", 2200);
   chime([880,1174]);
 }
 document.getElementById("dogBtn").addEventListener("click", e=>{ e.preventDefault(); e.stopPropagation(); petDog(); });
@@ -4385,10 +4372,11 @@ const fireworkBtn = document.getElementById("fireworkBtn");
 // 每个道具挪到牌子旁 14~24 米外的山顶平坦处（坐标经 heightAt 核对）。
 const FW_PEAKS = [[-235,278],[-187,-138],[302,-294],[448,-57],[-543,254],[594,-218]]
   .map(([x,z])=>({x,z,h:heightAt(x,z)}));
-// v80 小岛烟花道具：河口朝日落太阳一侧的小岛草地（34,342，h19.8、坡度0.13），
-// 面朝日落海面；离最近指示牌 100 米以上，不重叠。
+// v81 小岛烟花道具放准截图位置：河口西岸草坡（-34,369，h23.5、坡度0.04），
+// 站在这里河在左边、面朝日落太阳和海面，和截图一致（旧版34,342在河东岸，
+// 河会跑到右边，方向不对）。离最近指示牌100米以上，不重叠。
 // 必须靠近道具（14米内、高度接近）才出现烟花键，点击才放，不靠近不出。
-const FW_PROPS = [{x:34,z:342,island:true}, ...FW_PEAKS]
+const FW_PROPS = [{x:-34,z:369,island:true}, ...FW_PEAKS]
   .map(p=>({x:p.x,z:p.z,h:heightAt(p.x,p.z),island:!!p.island,g:null,spark:null,glow:null}));
 function nearFireworkProp(){
   if (!playing) return null;
@@ -4448,6 +4436,164 @@ function nearFireworkPeak(){ return !!nearFireworkProp(); }
     addCollider(p.x,p.z,1.9,p.h,p.h+3.4);
   }
 }
+
+// ---------- v81 截图位置樱花树 + 飘落樱花瓣 + 真实草地 ----------
+// 位置与小岛烟花道具同处河口西岸草坡（-34,369）：6棵樱花树围着草坡
+// （避开正南日落视线和道具本身），花瓣从树冠飘落，草地局部加密。
+const SAKURA_SPOT = { x:-34, z:369 };
+let sakuraPetalPts = null, sakuraPetalData = null;
+{
+  const trunkMat = new THREE.MeshStandardMaterial({color:0x5d4037,roughness:1});
+  const canopyCols = [0xffb7d5,0xffc9de,0xff9ec4,0xffd6e7,0xffa8c8];
+  const canopyMats = canopyCols.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:0.9,flatShading:true}));
+  const lobeGeo = new THREE.IcosahedronGeometry(1,1);
+  const treeSpots = [[-17,-11,1.35],[15,-15,1.2],[-24,5,1.15],[20,3,1.3],[-9,-26,1.45],[13,17,1.05]];
+  for (const [ox,oz,sc] of treeSpots){
+    const x = SAKURA_SPOT.x+ox, z = SAKURA_SPOT.z+oz, gy = heightAt(x,z);
+    const g = new THREE.Group(); g.position.set(x,gy-0.15,z);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.34*sc,0.62*sc,4.6*sc,9), trunkMat);
+    trunk.position.y = 2.3*sc; trunk.rotation.z = 0.06*Math.sin(ox); trunk.castShadow = true; g.add(trunk);
+    for (let bi=0;bi<4;bi++){ // 分叉枝条撑起树冠
+      const ba = bi*1.7+ox*0.3;
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.10*sc,0.20*sc,3.0*sc,7), trunkMat);
+      br.position.set(Math.cos(ba)*1.05*sc, 4.9*sc, Math.sin(ba)*1.05*sc);
+      br.rotation.set(Math.sin(ba)*0.75, 0, -Math.cos(ba)*0.75);
+      g.add(br);
+    }
+    const lobes = [[0,6.6,0,3.1],[2.2,5.9,0.7,2.3],[-2.2,6.0,-0.5,2.4],[0.8,7.6,-1.2,2.2],
+                   [-1.1,7.4,1.3,2.1],[2.6,6.8,-1.4,1.8],[-2.7,6.7,1.2,1.9],[0.2,5.6,2.3,1.9]];
+    lobes.forEach((L,li)=>{
+      const m = new THREE.Mesh(lobeGeo, canopyMats[(li+Math.abs(ox))%canopyMats.length]);
+      m.position.set(L[0]*sc, L[1]*sc, L[2]*sc);
+      m.scale.set(L[3]*sc, L[3]*0.72*sc, L[3]*sc);
+      m.rotation.set(li*0.7, li*1.3, li*0.4);
+      if (li===0) m.castShadow = true;
+      g.add(m);
+    });
+    scene.add(g);
+    addCollider(x,z,0.62*sc,gy,gy+4.4*sc); // 树干实体，树冠可穿过
+  }
+  // 飘落的樱花瓣：420片在树冠下缓缓飘落、横移打旋，落地后回树冠重飘
+  const PN = 420;
+  const pPos = new Float32Array(PN*3);
+  sakuraPetalData = [];
+  for (let i=0;i<PN;i++){
+    const a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*30;
+    const x = SAKURA_SPOT.x+Math.cos(a)*r, z = SAKURA_SPOT.z+Math.sin(a)*r;
+    const gy = heightAt(x,z);
+    sakuraPetalData.push({x, z, gy, y: gy+1+Math.random()*9,
+      fall:0.55+Math.random()*0.75, ph:Math.random()*Math.PI*2, sway:0.7+Math.random()*1.1});
+    pPos[i*3]=x; pPos[i*3+1]=sakuraPetalData[i].y; pPos[i*3+2]=z;
+  }
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute("position", new THREE.BufferAttribute(pPos,3));
+  sakuraPetalPts = new THREE.Points(pGeo, new THREE.PointsMaterial({
+    size:0.62, map:sakuraTex, color:0xffc2da, transparent:true, opacity:0.92,
+    depthWrite:false, sizeAttenuation:true }));
+  sakuraPetalPts.frustumCulled = false;
+  scene.add(sakuraPetalPts);
+  // 真实草地：道具周围半径44米加密草叶（深浅绿+干草黄混色、成簇高低错落），
+  // 树下铺一层落樱花瓣地毯，草间点缀小野花；远处整组隐藏保流畅。
+  const GN = 2800;
+  const blade = new THREE.ConeGeometry(0.13,0.9,3,1); blade.translate(0,0.4,0);
+  const gMat2 = new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide});
+  const gu = window.__grassUniforms;
+  if (gu) gMat2.onBeforeCompile = sh=>{
+    sh.uniforms.uTime = gu.uTime; sh.uniforms.uPlayer = gu.uPlayer; sh.uniforms.uAir = gu.uAir;
+    sh.vertexShader = "uniform float uTime; uniform vec3 uPlayer; uniform float uAir;\n" + sh.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+       #ifdef USE_INSTANCING
+         vec3 iPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+         float bendK = clamp(position.y / 0.85, 0.0, 1.0); bendK *= bendK;
+         float gust = 0.5 + 0.5*sin(uTime*1.15 - iPos.x*0.055 - iPos.z*0.038 + sin(iPos.z*0.021 + uTime*0.4)*2.2);
+         float wave = sin(uTime*2.7 - iPos.x*0.30 - iPos.z*0.22) * (0.05 + gust*0.09)
+                    + sin(uTime*4.6 + iPos.z*0.65 + iPos.x*0.2) * 0.025;
+         transformed.x += wave * bendK;
+         transformed.z += wave * 0.62 * bendK;
+         transformed.y -= wave * wave * 0.55 * bendK;
+         vec2 away = iPos.xz - uPlayer.xz;
+         float distP = length(away);
+         float press = smoothstep(13.0 + uAir*15.0, 0.0, distP) * smoothstep(12.0, 1.0, uPlayer.y - iPos.y);
+         press = clamp(press * (0.55 + uAir*0.45), 0.0, 1.0);
+         float bendAmt = press * 0.55;
+         if (distP > 0.01) transformed.xz += normalize(away) * bendAmt * bendK;
+         transformed.y -= bendAmt * bendAmt * 0.55 * bendK;
+       #endif`);
+  };
+  const localGrass = new THREE.InstancedMesh(blade, gMat2, GN);
+  const gCols2 = [0x5d9c52,0x74b364,0x4c8a4e,0x8fc47a,0xa9c46a,0x6fae62,0xc2c98a].map(c=>new THREE.Color(c));
+  const gm2 = new THREE.Matrix4(), gq2 = new THREE.Quaternion(), ge2 = new THREE.Euler();
+  let placed = 0, guard = 0;
+  while (placed < GN && guard++ < GN*30){
+    const a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*44;
+    const x = SAKURA_SPOT.x+Math.cos(a)*r, z = SAKURA_SPOT.z+Math.sin(a)*r;
+    if (riverInfo(x,z).d < 11) continue; // 不长进河里
+    const h = heightAt(x,z); if (h < 2) continue;
+    const clump = 0.75 + 0.6*Math.abs(Math.sin(x*0.16)*Math.cos(z*0.14)); // 成簇高低
+    const sc = (0.85+Math.random()*0.85)*clump;
+    ge2.set((Math.random()-0.5)*0.42, Math.random()*Math.PI, (Math.random()-0.5)*0.42);
+    gq2.setFromEuler(ge2);
+    gm2.compose(new THREE.Vector3(x,h-0.05,z), gq2, new THREE.Vector3(sc,sc*(0.8+Math.random()*0.55),sc));
+    localGrass.setMatrixAt(placed, gm2);
+    localGrass.setColorAt(placed, gCols2[Math.floor(Math.random()*gCols2.length)]);
+    placed++;
+  }
+  localGrass.count = placed;
+  localGrass.instanceMatrix.needsUpdate = true;
+  scene.add(localGrass);
+  // 落樱地毯 + 小野花
+  const carpet = new THREE.InstancedMesh(new THREE.CircleGeometry(0.34,7),
+    new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.85,depthWrite:false}), 650);
+  const cCols = [0xffb7d5,0xffc9de,0xff9ec4,0xfff0f6].map(c=>new THREE.Color(c));
+  for (let i=0;i<650;i++){
+    const t = treeSpots[i%treeSpots.length];
+    const a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*8.5;
+    const x = SAKURA_SPOT.x+t[0]+Math.cos(a)*r, z = SAKURA_SPOT.z+t[1]+Math.sin(a)*r;
+    ge2.set(-Math.PI/2, 0, Math.random()*Math.PI); gq2.setFromEuler(ge2);
+    const sc = 0.7+Math.random()*1.1;
+    gm2.compose(new THREE.Vector3(x,heightAt(x,z)+0.06,z), gq2, new THREE.Vector3(sc,sc,sc));
+    carpet.setMatrixAt(i,gm2); carpet.setColorAt(i,cCols[i%cCols.length]);
+  }
+  carpet.instanceMatrix.needsUpdate = true;
+  scene.add(carpet);
+  const wild = new THREE.InstancedMesh(new THREE.SphereGeometry(0.14,7,6),
+    new THREE.MeshLambertMaterial({color:0xffffff}), 320);
+  const wCols = [0xffffff,0xffe27a,0xffb7d5,0xc9a7ff].map(c=>new THREE.Color(c));
+  for (let i=0;i<320;i++){
+    const a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*40;
+    const x = SAKURA_SPOT.x+Math.cos(a)*r, z = SAKURA_SPOT.z+Math.sin(a)*r;
+    gm2.compose(new THREE.Vector3(x,heightAt(x,z)+0.42,z), gq2.identity(), new THREE.Vector3(1,0.75,1));
+    wild.setMatrixAt(i,gm2); wild.setColorAt(i,wCols[i%wCols.length]);
+  }
+  wild.instanceMatrix.needsUpdate = true;
+  scene.add(wild);
+  window.__sakuraLocal = [localGrass, carpet, wild];
+}
+function updateSakura(dt){
+  if (!sakuraPetalPts) return;
+  const dx = pos.x-SAKURA_SPOT.x, dz = pos.z-SAKURA_SPOT.z;
+  const near = dx*dx+dz*dz < 32400; // 180米内才飘、才画
+  sakuraPetalPts.visible = near;
+  if (window.__sakuraLocal) for (const m of window.__sakuraLocal) m.visible = dx*dx+dz*dz < 57600;
+  if (!near) return;
+  const arr = sakuraPetalPts.geometry.attributes.position.array;
+  for (let i=0;i<sakuraPetalData.length;i++){
+    const d = sakuraPetalData[i];
+    d.y -= d.fall*dt;
+    d.ph += dt*1.7;
+    if (d.y < d.gy+0.15){ // 落地后回树冠高度重新飘
+      const a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*30;
+      d.x = SAKURA_SPOT.x+Math.cos(a)*r; d.z = SAKURA_SPOT.z+Math.sin(a)*r;
+      d.gy = heightAt(d.x,d.z); d.y = d.gy+7.5+Math.random()*3.5;
+    }
+    arr[i*3]   = d.x + Math.sin(d.ph)*d.sway + Math.sin(elapsed*0.35+d.ph)*1.6; // 横移打旋+微风
+    arr[i*3+1] = d.y;
+    arr[i*3+2] = d.z + Math.cos(d.ph*0.83)*d.sway*0.8;
+  }
+  sakuraPetalPts.geometry.attributes.position.needsUpdate = true;
+}
+
 let fwPropPulse=0;
 const FW_N = 7000;
 const fwPos = new Float32Array(FW_N*3), fwCol = new Float32Array(FW_N*3);
@@ -4643,7 +4789,6 @@ function launchFireworks(){
     spawnFw(prop.x,prop.h+4.2,prop.z, Math.cos(a)*r, 3+Math.random()*6, Math.sin(a)*r,
       0.6+Math.random()*0.7, 0xffc94d, 0xfff3cf, 0.7, 7, 2, 0);
   }
-  toast("🎆❤️", 2400);
 }
 function updateFireworks(dt){
   // v79 道具提示：靠近时星星闪光旋转发光，点放后箱子弹跳一下
@@ -5062,7 +5207,6 @@ function step(dt){
         setIco(modeBtn,"run");
         speed = Math.max(speed, 16); climbVel = Math.max(climbVel, 3);
         viewPitch = 0.25; normalizePitchTo(0.25);
-        toast("🌊🏃❌", 2400);
       } else if (lAlt <= 1.8){
         enterWalk(lg, 0);
       } else {
@@ -5085,7 +5229,6 @@ function step(dt){
       heading += diff * Math.min(1, dt*0.9);
       if (!step.warned || elapsed - step.warned > 8){
         step.warned = elapsed;
-        toast("🌊↩️🏝️", 2200);
       }
     }
 
@@ -5175,10 +5318,8 @@ function step(dt){
         countEl.textContent = gotCount;
         for (let i=0;i<10;i++) spawnPetal(t.position.x, t.position.y, t.position.z, 3, 2.5);
         if (gotCount >= 12){
-          toast("🎉❤️12/12", 5200);
           chime([523,659,784,1046,1318,1568]);
         } else {
-          toast(`❤️ ${gotCount}/12`, 2200);
           chime([880, 1174, 1568]);
         }
       }
@@ -5186,6 +5327,7 @@ function step(dt){
     // v80 删除区域标识：每到一个地方屏幕上方不再出现标识
     hudT-=dt; // v19 HUD每0.12秒刷一次：每帧写DOM会引起布局抖动/顿闪
     if(hudT<=0){ hudT=0.12;
+    document.body.classList.toggle("preStart", !playing); // v81 开始后才显示UI键
     if (gotCount >= 12){
       hintEl.innerHTML = iconify("🎉❤️12/12 🧹");
     } else if (nearestT){
@@ -5814,6 +5956,7 @@ function step(dt){
     const dx=d.x-pos.x, dy=d.y-pos.y, dz=d.z-pos.z;
     d.group.visible = d===donkeySit || dx*dx+dy*dy+dz*dz < 115600;
   }
+  updateSakura(dt*2); // v81 樱花瓣飘落（隔帧步长翻倍）
   butterflies.forEach(b=>{
     if(Math.abs(b.cx-pos.x)>260||Math.abs(b.cz-pos.z)>260) return; // v63 远处蝴蝶跳过
     const a=b.ph+elapsed*b.sp;

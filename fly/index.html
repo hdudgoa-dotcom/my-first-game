@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v78</title>
+<title>🌸 v79</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -292,7 +292,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v78 =================
+/* ================= 花海飞行 v79 =================
+   v79：河口小岛草地新增烟花道具（礼花箱+烟花筒），靠近道具才出
+        烟花键、点击才放；山顶6处也改成同样道具触发，不再靠近
+        山顶就出键。烟花仍从前方海面升起、太阳高度炸开。不动开始按钮。
+   v78：山顶放烟花（前方海面升起、太阳高度炸开、各种花型）。
    v77：UI图标换简约2灰色细线SVG（加速闪电/走路跑步小人/互动手掌，
         其他UI统一灰细线，半透明白圆底），不要emoji；提示符号自动转SVG。
         不动开始按钮标记与点击逻辑。
@@ -4399,14 +4403,69 @@ addEventListener("keydown", e=>{
 const fireworkBtn = document.getElementById("fireworkBtn");
 const FW_PEAKS = [[-225,288],[-175,-126],[320,-296],[436,-43],[-563,240],[572,-212]]
   .map(([x,z])=>({x,z,h:heightAt(x,z)}));
-function nearFireworkPeak(){
-  if (!playing) return false;
-  for (const pk of FW_PEAKS){
-    const dx=pos.x-pk.x, dz=pos.z-pk.z;
-    if (dx*dx+dz*dz < 34*34 && pos.y > pk.h-22) return true;
+// v79 烟花道具：河口小岛草地（截图位置，河口东岸平坦草地）+ 6处山顶。
+// 必须靠近道具（14米内、高度接近）才出现烟花键，点击才放，不靠近不出。
+const FW_PROPS = [{x:42,z:330,island:true}, ...FW_PEAKS]
+  .map(p=>({x:p.x,z:p.z,h:heightAt(p.x,p.z),island:!!p.island,g:null,spark:null,glow:null}));
+function nearFireworkProp(){
+  if (!playing) return null;
+  for (const p of FW_PROPS){
+    const dx=pos.x-p.x, dz=pos.z-p.z;
+    if (dx*dx+dz*dz < 14*14 && Math.abs(pos.y-p.h) < 13) return p;
   }
-  return false;
+  return null;
 }
+function nearFireworkPeak(){ return !!nearFireworkProp(); }
+// 礼花箱道具建模：红金礼花箱 + 三支烟花筒 + 引线 + 星星闪光，圆形垫子
+{
+  const boxMat=new THREE.MeshStandardMaterial({color:0xc1272d,roughness:0.65});
+  const goldMat=new THREE.MeshStandardMaterial({color:0xf2b544,roughness:0.45,metalness:0.25});
+  const woodMat=new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:0.9});
+  const tubeMats=[0x7c3aed,0x0ea5a4,0xf59e0b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:0.55}));
+  const padMat=new THREE.MeshStandardMaterial({color:0xf6e3c5,roughness:0.95});
+  const sparkMat=new THREE.MeshBasicMaterial({color:0xffe29a,transparent:true,opacity:0.95});
+  const boxGeo=new THREE.BoxGeometry(2.6,1.5,2.0);
+  const lidGeo=new THREE.BoxGeometry(2.85,0.28,2.25);
+  const bandGeo=new THREE.BoxGeometry(2.66,0.34,2.06);
+  const tubeGeo=new THREE.CylinderGeometry(0.34,0.38,2.5,12);
+  const mouthGeo=new THREE.CylinderGeometry(0.30,0.30,0.12,12);
+  const padGeo=new THREE.CylinderGeometry(3.1,3.3,0.22,24);
+  const starGeo=new THREE.OctahedronGeometry(0.42);
+  for (const p of FW_PROPS){
+    const g=new THREE.Group();
+    const pad=new THREE.Mesh(padGeo,padMat); pad.position.y=0.08; pad.receiveShadow=true; g.add(pad);
+    const crate=new THREE.Mesh(boxGeo,woodMat); crate.position.y=0.92; crate.castShadow=true; g.add(crate);
+    const box=new THREE.Mesh(boxGeo,boxMat); box.scale.set(0.94,0.82,0.94); box.position.y=1.05; box.castShadow=true; g.add(box);
+    const band=new THREE.Mesh(bandGeo,goldMat); band.position.y=1.05; g.add(band);
+    const lid=new THREE.Mesh(lidGeo,goldMat); lid.position.y=1.78; lid.castShadow=true; g.add(lid);
+    // 箱面金色圆徽（朝河口/海面一侧）
+    const badge=new THREE.Mesh(new THREE.CylinderGeometry(0.52,0.52,0.08,20),goldMat);
+    badge.rotation.x=Math.PI/2; badge.position.set(0,1.05,1.0); g.add(badge);
+    [-0.78,0,0.78].forEach((ox,i)=>{
+      const tube=new THREE.Mesh(tubeGeo,tubeMats[i]);
+      tube.position.set(ox,2.85,(i-1)*0.18);
+      tube.rotation.z=(i-1)*0.13; tube.rotation.x=(i===1?-0.06:0.08);
+      tube.castShadow=true; g.add(tube);
+      const mouth=new THREE.Mesh(mouthGeo,goldMat);
+      mouth.position.set(ox-(i-1)*0.32,4.12,(i-1)*0.18+(i===1?-0.15:0.2));
+      mouth.rotation.z=(i-1)*0.13; g.add(mouth);
+    });
+    // 引线：弯曲小绳 + 星星闪光（靠近时转起来提示可点）
+    const fuse=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.055,6,14,Math.PI*1.25),
+      new THREE.MeshStandardMaterial({color:0x5b4632,roughness:0.9}));
+    fuse.position.set(1.35,1.9,0.55); fuse.rotation.set(0.4,0.5,1.1); g.add(fuse);
+    const spark=new THREE.Mesh(starGeo,sparkMat);
+    spark.position.set(0,4.75,0); spark.scale.set(1,1.7,0.35); g.add(spark);
+    const glow=new THREE.PointLight(0xffc46b,0,18,1.8);
+    glow.position.set(0,3.6,0); g.add(glow);
+    g.position.set(p.x,p.h-0.05,p.z);
+    g.rotation.y=p.island?-0.7:Math.atan2(-p.x,-p.z);
+    scene.add(g);
+    p.g=g; p.spark=spark; p.glow=glow;
+    addCollider(p.x,p.z,1.9,p.h,p.h+3.4);
+  }
+}
+let fwPropPulse=0;
 const FW_N = 7000;
 const fwPos = new Float32Array(FW_N*3), fwCol = new Float32Array(FW_N*3);
 const fwVel = new Float32Array(FW_N*3), fwBase = new Float32Array(FW_N*3), fwCol2 = new Float32Array(FW_N*3);
@@ -4554,7 +4613,8 @@ function burstFirework(sh){
   }
 }
 function launchFireworks(){
-  if (!playing || fwQueue.length > 24) return;
+  const prop = nearFireworkProp();
+  if (!playing || !prop || fwQueue.length > 24) return; // v79 靠近道具点击才放
   if (elapsed - fwLastLaunch < 1.2) return;
   fwLastLaunch = elapsed;
   const viewH = walkMode ? camHeading : heading;
@@ -4594,9 +4654,27 @@ function launchFireworks(){
       by:burstY+q.dy, bz:oz+(Math.random()-0.5)*14,
       type:q.type, scale:q.scale, fx, fz});
   }
+  fwPropPulse=1;
+  for (let k=0;k<42;k++){ // 道具引线火花
+    const a=Math.random()*Math.PI*2, r=1+Math.random()*3.2;
+    spawnFw(prop.x,prop.h+4.2,prop.z, Math.cos(a)*r, 3+Math.random()*6, Math.sin(a)*r,
+      0.6+Math.random()*0.7, 0xffc94d, 0xfff3cf, 0.7, 7, 2, 0);
+  }
   toast("🎆❤️", 2400);
 }
 function updateFireworks(dt){
+  // v79 道具提示：靠近时星星闪光旋转发光，点放后箱子弹跳一下
+  const nearP = nearFireworkProp();
+  if (fwPropPulse>0) fwPropPulse=Math.max(0,fwPropPulse-dt*1.6);
+  for (const p of FW_PROPS){
+    const on = (p===nearP);
+    p.spark.rotation.y += dt*(on?5.5:1.2);
+    const sc = on ? 1.25+Math.sin(elapsed*7)*0.22 : 0.8;
+    p.spark.scale.set(sc,sc*1.7,sc*0.35);
+    p.glow.intensity = on ? 1.15+Math.sin(elapsed*7)*0.35 : 0;
+    const bounce = 1 + Math.sin(fwPropPulse*Math.PI)*0.10;
+    p.g.scale.set(1,bounce,1);
+  }
   for (let i=fwQueue.length-1;i>=0;i--){
     if (elapsed < fwQueue[i].at) continue;
     const q = fwQueue.splice(i,1)[0];
@@ -5153,7 +5231,7 @@ function step(dt){
       const near=nearestSwing(), nearD=nearestDonkey();
       const showSwing=playing && walkMode && (swingSit || donkeySit || near.d<7 || nearD.dist<7);
       swingBtn.classList.toggle("hidden", !showSwing);
-      fireworkBtn.classList.toggle("hidden", !nearFireworkPeak()); // v78 靠近山顶出烟花键
+      fireworkBtn.classList.toggle("hidden", !nearFireworkPeak()); // v79 靠近烟花道具才出烟花键
       if(!swingSit && !donkeySit) setIco(swingBtn,(nearD.dist<near.d && nearD.dist<7)?"donkey":"swing"); // v75 靠近摇摇椅变小毛驴图标
     }
     const totalSpeed = walkMode ? speed : Math.hypot(speed, climbVel);

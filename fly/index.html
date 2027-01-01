@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v70</title>
+<title>🌸 v71</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -58,10 +58,10 @@
   #startScreen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;
     justify-content:flex-start;text-align:center;padding:24px;pointer-events:none;
     background:linear-gradient(180deg,rgba(90,60,160,.18),rgba(255,150,200,.10) 55%,rgba(60,30,90,.28))}
-  #startScreen h1{margin:0;font-size:52px;letter-spacing:4px;text-shadow:0 4px 22px rgba(90,30,120,.55)}
-  #startScreen p{font-size:16px;line-height:1.75;margin:18px 0 26px;font-weight:600;
+  #startScreen h1{pointer-events:none;margin:0;font-size:52px;letter-spacing:4px;text-shadow:0 4px 22px rgba(90,30,120,.55)}
+  #startScreen p{pointer-events:none;font-size:16px;line-height:1.75;margin:18px 0 26px;font-weight:600;
     text-shadow:0 2px 10px rgba(60,30,90,.6)}
-  #startButton{pointer-events:auto;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;border:none;cursor:pointer;
+  #startButton{pointer-events:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;border:none;cursor:pointer;
     font-size:34px;font-weight:800;color:#7a2458;background:linear-gradient(180deg,#fff,#ffd7ec);
     border-radius:50%;width:158px;height:158px;padding:0;box-shadow:0 14px 36px rgba(120,40,90,.45)} /* v64 圆形开始键，仅形状 */
   #startButton:active{transform:translate(-50%,-50%) scale(.96)}
@@ -167,6 +167,34 @@
   <p>🧹 🌸🎋🏜️🏔️ ☁️ ❤️12<br>📱↔️ 🕹️ 👆 💨 🚶 🪑 🖐️🐶 ☀️🌇🌙 🦋</p>
   <button id="startButton">▶️🧹</button>
 </div>
+<script>
+/* v71 紧急修开始点不动：开始键在主脚本/CDN之前就独立绑定。
+   以前开始键的click要等近4000行主脚本全部跑完才绑定，主脚本或Three.js
+   CDN在iPhone Safari上稍有失败/卡住，按钮就完全没反应（截图只有蓝天）。
+   现在点按先记下意图，主脚本就绪后自动开始；长时间没就绪再点一次刷新重试。 */
+(function(){
+  var btn=document.getElementById("startButton");
+  if(!btn) return;
+  var lastTap=0, failed=false;
+  function tap(e){
+    if(e){ try{e.preventDefault();}catch(err){} try{e.stopPropagation();}catch(err){} }
+    var now=Date.now();
+    if(now-lastTap<700) return; // pointerup/touchend/click防重复触发
+    lastTap=now;
+    if(failed){ location.reload(); return; }
+    window.__flyStartRequested=true;
+    if(typeof window.__flyStartGame==="function"){ window.__flyStartGame(); return; }
+    btn.textContent="⏳🧹";
+    setTimeout(function(){
+      if(typeof window.__flyStartGame==="function"){ window.__flyStartGame(); }
+      else if(!window.__flyStarted){ failed=true; btn.textContent="🔄🧹"; }
+    },4000);
+  }
+  btn.addEventListener("pointerup",tap,false);
+  btn.addEventListener("touchend",tap,{passive:false});
+  btn.addEventListener("click",tap,false);
+})();
+</script>
 
 
 <script>
@@ -266,9 +294,15 @@
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>if(typeof THREE==="undefined"){document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"><\/script>');}</script>
 <script>
 "use strict";
-/* ================= 花海飞行 v70 =================
+/* ================= 花海飞行 v71 =================
+   v71：紧急修开始按钮点不动（iPhone Safari截图只有蓝天、点▶️🧹没反应）——
+        开始键改到主脚本/CDN之前独立绑定pointerup/touchend/click并记下意图，
+        主脚本就绪后自动开始；Three.js加备用CDN；开始键层级提到最高9999、
+        touch-action:manipulation；startGame幂等且先隐藏界面/playing=true，
+        全屏/音频/提示各自try/catch，任一失败都不挡开始。
    v70：人物按 Kai 选的7号云朵小天使重做——白色蓬蓬云朵裙（裙摆云朵球随腿动）、
         浅金色卷发+小翅膀粉蝴蝶结发饰、背后小白翅膀（飞行扇动）、粉色蝴蝶结腰带、
         白色小皮鞋粉蝴蝶结；去掉女巫帽/围巾/挎包/防风镜。动画/站直/裙贴腿保留。
@@ -3904,10 +3938,10 @@ function lockLandscape(){
     }
   }catch(e){}
 }
-function enterFullscreen(){
+function enterFullscreen(silent){
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!req){ toast("⛶❌📱", 2800); return; }
+  if (!req){ if(!silent) toast("⛶❌📱", 2800); return; }
   try{
     const r = req.call(el);
     if (r && r.then) r.then(lockLandscape).catch(()=>toast("⛶❌👆", 2200));
@@ -3943,16 +3977,23 @@ function cycleDay(){
 dayBtn.addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); cycleDay(); });
 addEventListener("keydown",e=>{ if(e.key.toLowerCase()==="n") cycleDay(); });
 
-document.getElementById("startButton").addEventListener("click", ()=>{
-  enterFullscreen(); // 横屏：尝试全屏并锁定横屏（不支持的浏览器自动忽略，竖屏有提示）
-  initAudio();
-  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+// v71 开始逻辑幂等：先隐藏界面并playing=true，全屏/音频/提示失败都不挡开始。
+// 开始键的点按由页面前部的独立脚本绑定（主脚本没跑完也能点），就绪后经此入口开始。
+let __flyStarted=false;
+function startGame(){
+  if (__flyStarted) return;
+  __flyStarted=true; window.__flyStarted=true;
   document.getElementById("startScreen").classList.add("hidden");
   playing = true;
   speed = 18;
-  toast("🧹❤️", 2600);
-  chime([659, 880, 1046]);
-});
+  try{ enterFullscreen(true); }catch(e){} // iPhone Safari无全屏API时静默跳过
+  try{ initAudio(); if (audioCtx && audioCtx.state === "suspended") audioCtx.resume(); }catch(e){}
+  try{ toast("🧹❤️", 2600); }catch(e){}
+  try{ chime([659, 880, 1046]); }catch(e){}
+}
+window.__flyStartGame=startGame;
+document.getElementById("startButton").addEventListener("click", startGame);
+if (window.__flyStartRequested) startGame(); // 主脚本就绪前已点过开始：立刻开始
 
 // v27 走路/飞行切换：移动中也能切——飞行中点行走直接落地步行（高空自动边飞
 // 边下降、触地自动切换，不用停下不用再点第二次），行走中点飞行带速度直接起飞

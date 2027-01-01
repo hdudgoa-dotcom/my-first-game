@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v69</title>
+<title>🌸 v70</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -268,7 +268,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v69 =================
+/* ================= 花海飞行 v70 =================
+   v70：人物按 Kai 选的7号云朵小天使重做——白色蓬蓬云朵裙（裙摆云朵球随腿动）、
+        浅金色卷发+小翅膀粉蝴蝶结发饰、背后小白翅膀（飞行扇动）、粉色蝴蝶结腰带、
+        白色小皮鞋粉蝴蝶结；去掉女巫帽/围巾/挎包/防风镜。动画/站直/裙贴腿保留。
    v69：每个浮岛都有指示牌（9座浮岛各一块，小狗照片轮换复用、贴图缓存）；
         山地指示牌全部挪到山顶平坦处（东北/东雪山、油菜花田后山丘、
         西北高山、东北/西南外围丘陵、风车山丘），不再放山腰；
@@ -1838,7 +1841,7 @@ function makeHouse(x, z, rotY, wallColor, roofColor, scale){
     new THREE.MeshStandardMaterial({color:roofColor,roughness:0.65,metalness:0.15}));
   mailBox.position.set(1.85*scale,1.32*scale,d/2+2.1*scale); g.add(mailBox);
   const mailFlag=new THREE.Mesh(new THREE.BoxGeometry(0.08*scale,0.42*scale,0.2*scale),
-    new THREE.MeshStandardMaterial({color:0xe84a5f,roughness:0.6}));
+    new THREE.MeshStandardMaterial({color:0xfff8f0,roughness:0.6}));
   mailFlag.position.set(2.2*scale,1.55*scale,d/2+1.85*scale); g.add(mailFlag);
   [-1,1].forEach(sd=>{
     for(let i=0;i<4;i++){
@@ -2423,10 +2426,10 @@ let dressGroup, scarfGroup, satchelGroup, torsoMesh, beltMesh; // v29 衣服枢�
 let dressMesh=null, dressBase=null, dressTrimMesh=null; const skirtDeco=[]; // v68 裙摆逐顶点贴合左右腿
 const ribbonChains = []; let broomStrap = null; // v31 腰间飘带分段链 + 背扫把斜背带
 let broomGroup = null; const walkLegs = [], walkArms = [], walkKnees = [], flightOnlyParts = []; // v26 行走关节枢轴（肩/髋/膝）+飞行专属小件
-let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组（脖子枢轴）+双马尾发根枢轴+后脑发束，头发随身体动
+let headParts = null; const wingGroups = []; // v70 背后小白翅膀 const twinTails = [], hairStrands = []; // v34 头部组（脖子枢轴）+双马尾发根枢轴+后脑发束，头发随身体动
 {
   const skin = new THREE.MeshStandardMaterial({ color:0xf6cfab, roughness:0.52 }); // v49 肌肤更细腻
-  const dressMat = new THREE.MeshStandardMaterial({ color:0x755ec2, roughness:0.72, emissive:0x1c1238, emissiveIntensity:0.35 }); // v49 裙身紫色光泽
+  const dressMat = new THREE.MeshStandardMaterial({ color:0xfff7ee, roughness:0.85, emissive:0xffe9f0, emissiveIntensity:0.28 }); // v70 云朵裙奶白色
   const hatMat = new THREE.MeshStandardMaterial({ color:0x4a3678, roughness:0.78, emissive:0x140c2a, emissiveIntensity:0.35 }); // v49 帽子光泽
   // 扫帚：长杆 + 尾巴
   const broom = new THREE.Group();
@@ -2470,7 +2473,7 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   headParts = new THREE.Group(); headParts.position.set(0, 2.36, -0.10); // v68 头抬起收回身体正上方，不低头哈腰
   rider.add(headParts); headParts.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 22), // v49 头发圆润
-    new THREE.MeshLambertMaterial({ color:0x8a4a2b }));
+    new THREE.MeshLambertMaterial({ color:0xecc987 }));
   hair.position.set(0, 0.08, 0.16);
   hair.scale.set(1, 1.05, 1);
   headParts.add(hair); // v32
@@ -2541,8 +2544,8 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     rider.add(legPivot);
   });
   [-1,1].forEach(side=>{
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
-      new THREE.MeshBasicMaterial({ color:0x33222b }));
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.078,14,12),
+      new THREE.MeshBasicMaterial({ color:0x6b3410 }));
     eye.position.set(side*0.16, 0.06, -0.48);
     headParts.add(eye); // v32
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.1,8,8),
@@ -2556,7 +2559,7 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   hatStar.position.set(0.02, 0.56, -0.46);
   headParts.add(hatStar); // v32
   const dressTrim = new THREE.Mesh(new THREE.TorusGeometry(0.84,0.07,8,20),
-    new THREE.MeshLambertMaterial({ color:0xffc2dd }));
+    new THREE.MeshLambertMaterial({ color:0xffffff }));
   dressTrim.position.set(0, -1.39, 0.07);
   dressTrim.rotation.x = Math.PI/2;
   dressGroup.add(dressTrim); dressTrimMesh=dressTrim; // v68 裙边随腿摆倾斜
@@ -2575,11 +2578,11 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     const pivot=new THREE.Group();
     pivot.position.set(side*0.46, 0.12, 0.10); // 相对脖子枢轴
     const tail=new THREE.Mesh(new THREE.ConeGeometry(0.21,1.25,9),
-      new THREE.MeshLambertMaterial({color:0x8a4a2b}));
+      new THREE.MeshLambertMaterial({color:0xecc987}));
     tail.position.set(side*0.10,-0.52,0.14); tail.rotation.z=side*0.26; tail.rotation.x=0.38;
     pivot.add(tail);
     const tail2=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.95,8),
-      new THREE.MeshLambertMaterial({color:0x9a5632}));
+      new THREE.MeshLambertMaterial({color:0xf4d9a0}));
     tail2.position.set(side*0.16,-0.44,0.24); tail2.rotation.z=side*0.42; tail2.rotation.x=0.55;
     pivot.add(tail2);
     const tie=new THREE.Mesh(new THREE.SphereGeometry(0.13,8,8),
@@ -2594,14 +2597,14 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     const fx=(i-2)*0.17;
     pivot.position.set(fx, 0.22-Math.abs(i-2)*0.05, 0.40);
     const strand=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.95,7),
-      new THREE.MeshLambertMaterial({color:i%2?0x9a5632:0x8a4a2b}));
+      new THREE.MeshLambertMaterial({color:i%2?0xf4d9a0:0xecc987}));
     strand.position.set(fx*0.25,-0.42,0.10); strand.rotation.x=0.42; strand.rotation.z=-fx*0.5;
     pivot.add(strand);
     pivot.userData.phase=i*0.9; pivot.userData.fx=fx;
     hairStrands.push(pivot); headParts.add(pivot);
   }
   const belt=new THREE.Mesh(new THREE.TorusGeometry(0.47,0.09,8,18),
-    new THREE.MeshLambertMaterial({color:0xffd94d}));
+    new THREE.MeshLambertMaterial({color:0xf7a8c4}));
   belt.position.set(0,1.28,-0.02); belt.rotation.x=Math.PI/2-0.2; rider.add(belt); beltMesh = belt; // v31 行走时腰带收紧贴身
   for(let i=0;i<7;i++){
     const twig=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.05,1.55,5),
@@ -2666,7 +2669,7 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   });
   for(let i=0;i<8;i++){
     const pleat=new THREE.Mesh(new THREE.BoxGeometry(0.09,1.05,0.05),
-      new THREE.MeshStandardMaterial({color:0x5a439e,roughness:0.9}));
+      new THREE.MeshStandardMaterial({color:0xf3e3d3,roughness:0.9}));
     const pa=i/8*Math.PI*2;
     pleat.position.set(Math.cos(pa)*0.68,-0.83,0.07+Math.sin(pa)*0.68);
     pleat.rotation.y=-pa; pleat.rotation.z=Math.cos(pa)*0.32; pleat.userData.base=pleat.position.clone(); dressGroup.add(pleat); skirtDeco.push(pleat); // v68 裙褶贴裙面跟腿动
@@ -2705,11 +2708,11 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   rider.add(broomStrap);
 
   // v44 人物模型细节：五官/刘海/耳朵/首饰/衣饰/鞋袜，全部挂对应组随动作跟随
-  const hairMat2 = new THREE.MeshLambertMaterial({color:0x8a4a2b});
+  const hairMat2 = new THREE.MeshLambertMaterial({color:0xecc987});
   const goldMat = new THREE.MeshStandardMaterial({color:0xffd94d,metalness:0.65,roughness:0.32});
   [-1,1].forEach(side=>{
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.17,0.035,0.04),
-      new THREE.MeshLambertMaterial({color:0x5a3320}));
+      new THREE.MeshLambertMaterial({color:0xb98a4a}));
     brow.position.set(side*0.17,0.20,-0.47); brow.rotation.z = -side*0.18;
     headParts.add(brow);
     const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022,6,6),
@@ -2798,7 +2801,7 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   // v49 角色美化：双层纱裙+蕾丝边、帽檐星星、虹膜睫毛、头发高光、
   // 胸前蝴蝶结、围巾第二层、扫帚细枝金环，全部挂对应组随动作跟随
   const overskirt = new THREE.Mesh(new THREE.ConeGeometry(0.92,1.28,28,1,true),
-    new THREE.MeshStandardMaterial({color:0xc9a8ff,roughness:0.6,transparent:true,opacity:0.34,side:THREE.DoubleSide,depthWrite:false}));
+    new THREE.MeshStandardMaterial({color:0xffeef4,roughness:0.6,transparent:true,opacity:0.20,side:THREE.DoubleSide,depthWrite:false}));
   overskirt.position.set(0,-0.72,0.07); dressGroup.add(overskirt);
   for(let i=0;i<18;i++){
     const la=i/18*Math.PI*2;
@@ -2818,8 +2821,8 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     hs.scale.y=1.5; headParts.add(hs);
   }
   [-1,1].forEach(side=>{
-    const iris=new THREE.Mesh(new THREE.SphereGeometry(0.038,12,10),
-      new THREE.MeshBasicMaterial({color:0x5a3a8a}));
+    const iris=new THREE.Mesh(new THREE.SphereGeometry(0.052,14,12),
+      new THREE.MeshBasicMaterial({color:0xd98a2b}));
     iris.position.set(side*0.16,0.06,-0.525); iris.scale.z=0.55; headParts.add(iris);
     for(let li=0;li<3;li++){
       const lash=new THREE.Mesh(new THREE.ConeGeometry(0.016,0.09,5),
@@ -2828,7 +2831,7 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
       lash.rotation.z=side*(0.5-li*0.28); lash.rotation.x=-0.5; headParts.add(lash);
     }
     const shine=new THREE.Mesh(new THREE.TorusGeometry(0.40,0.035,6,18,Math.PI*0.75),
-      new THREE.MeshBasicMaterial({color:0xc98a5a}));
+      new THREE.MeshBasicMaterial({color:0xfff0c8}));
     shine.position.set(side*0.10,0.20,0.10); shine.rotation.set(0.5,side*0.7,side*1.15);
     headParts.add(shine);
   });
@@ -2860,12 +2863,117 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
   });
   walkKnees.forEach(kneePivot=>{
     const heel=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.16,0.16),
-      new THREE.MeshLambertMaterial({color:0xb8324a}));
+      new THREE.MeshLambertMaterial({color:0xf2a7bb}));
     heel.position.set(0,-0.66,0.10); kneePivot.add(heel);
     const shoeShine=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),
       new THREE.MeshBasicMaterial({color:0xffffff}));
     shoeShine.position.set(0.07,-0.47,-0.24); shoeShine.scale.set(1,0.6,1.4);
     kneePivot.add(shoeShine);
+  });
+
+  // v70 云朵小天使：藏掉女巫帽/围巾/挎包/防风镜等旧件
+  [brim,hatTop,hatBand,hatStar,hatMoon,hatUnderside,goggle,strap,buckle,pendant,chestGem].forEach(o=>{ o.visible=false; });
+  scarfGroup.visible=false; satchelGroup.visible=false;
+  headParts.scale.setScalar(1.10); // v70 头稍大更Q版
+  const cloudMat=new THREE.MeshStandardMaterial({color:0xfffaf2,roughness:0.95,emissive:0xfff0f4,emissiveIntensity:0.22});
+  const cloudMat2=new THREE.MeshStandardMaterial({color:0xfdeedd,roughness:0.95,emissive:0xffe9f0,emissiveIntensity:0.18});
+  const pinkMat=new THREE.MeshStandardMaterial({color:0xf7a8c4,roughness:0.65});
+  // 蓬蓬云朵裙：三层云朵球绕裙身，前摆球随腿动（skirtDeco）
+  [[10,0.52,-0.42,0.20],[12,0.74,-0.84,0.24],[14,0.88,-1.22,0.27]].forEach((row,ri)=>{
+    for(let i=0;i<row[0];i++){
+      const a=i/row[0]*Math.PI*2+ri*0.26;
+      const puff=new THREE.Mesh(new THREE.SphereGeometry(row[3],16,12), (i+ri)%2?cloudMat:cloudMat2);
+      puff.position.set(Math.cos(a)*row[1], row[2], 0.07+Math.sin(a)*row[1]);
+      puff.scale.set(1,0.86,1);
+      puff.userData.base=puff.position.clone();
+      dressGroup.add(puff); skirtDeco.push(puff);
+    }
+  });
+  // 胸前云朵领口一圈小云球 + 珍珠项链
+  for(let i=0;i<9;i++){
+    const a=(i/8-0.5)*2.2;
+    const cp=new THREE.Mesh(new THREE.SphereGeometry(0.13,14,10), i%2?cloudMat:cloudMat2);
+    cp.position.set(Math.sin(a)*0.40, 1.96-Math.abs(Math.sin(a))*0.10, -0.34-Math.cos(a)*0.10);
+    rider.add(cp);
+    const pearl=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8),
+      new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.25,metalness:0.15}));
+    pearl.position.set(Math.sin(a)*0.30, 2.06-Math.abs(Math.sin(a))*0.07, -0.38-Math.cos(a)*0.06);
+    rider.add(pearl);
+  }
+  // 粉色蝴蝶结腰带：前大蝴蝶结+垂带，背后也有一个
+  const makeBow=(parent,x,y,z,sc,ry)=>{
+    const bow=new THREE.Group(); bow.position.set(x,y,z); bow.rotation.y=ry; bow.scale.setScalar(sc);
+    [-1,1].forEach(sd=>{
+      const loop=new THREE.Mesh(new THREE.SphereGeometry(0.17,16,12),pinkMat);
+      loop.scale.set(1.25,0.72,0.45); loop.position.set(sd*0.19,0.02,0); loop.rotation.z=sd*0.35; bow.add(loop);
+      const tailB=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.52,0.035),pinkMat);
+      tailB.position.set(sd*0.13,-0.32,0.01); tailB.rotation.z=sd*0.22; bow.add(tailB);
+    });
+    const knot=new THREE.Mesh(new THREE.SphereGeometry(0.10,14,10),pinkMat);
+    knot.scale.set(1,0.85,0.7); bow.add(knot);
+    const star=new THREE.Mesh(new THREE.OctahedronGeometry(0.07,0),goldMat);
+    star.position.set(0,-0.20,-0.05); star.scale.y=1.5; bow.add(star);
+    parent.add(bow); return bow;
+  };
+  makeBow(rider,0,1.34,-0.52,1.15,0);
+  makeBow(rider,0,1.36,0.52,1.05,Math.PI);
+  // 背后小白翅膀：三层羽毛球面，飞行扇动（animate 里摆 wingGroups）
+  [-1,1].forEach(side=>{
+    const wing=new THREE.Group();
+    wing.position.set(side*0.30,2.02,0.36);
+    wing.rotation.z=side*0.25; wing.rotation.y=-side*0.35;
+    for(let row=0;row<3;row++){
+      const n=5-row;
+      for(let i=0;i<n;i++){
+        const f=new THREE.Mesh(new THREE.SphereGeometry(0.20-row*0.035,14,10), row%2?cloudMat2:cloudMat);
+        f.scale.set(0.55,1.35,0.28);
+        f.position.set(side*(0.16+i*0.17-row*0.05), -row*0.24-i*0.045, row*0.045);
+        f.rotation.z=side*(0.55-i*0.10);
+        wing.add(f);
+      }
+    }
+    wing.userData.side=side;
+    wingGroups.push(wing); rider.add(wing);
+  });
+  // 浅金卷发：两侧+后脑一圈卷球，配双马尾枢轴一起摆
+  const curlMat=new THREE.MeshStandardMaterial({color:0xf0d49a,roughness:0.85});
+  const curlMat2=new THREE.MeshStandardMaterial({color:0xe6c384,roughness:0.85});
+  twinTails.forEach(pivot=>{
+    for(let i=0;i<7;i++){
+      const curl=new THREE.Mesh(new THREE.SphereGeometry(0.17-i*0.012,14,10), i%2?curlMat:curlMat2);
+      curl.position.set(pivot.userData.side*(0.10+Math.sin(i*1.7)*0.09), -0.18-i*0.17, 0.12+Math.cos(i*1.7)*0.07);
+      pivot.add(curl);
+    }
+  });
+  for(let i=0;i<11;i++){
+    const a=(i/10-0.5)*2.5;
+    const curl=new THREE.Mesh(new THREE.SphereGeometry(0.19,14,10), i%2?curlMat:curlMat2);
+    curl.position.set(Math.sin(a)*0.48, 0.28-Math.abs(Math.sin(a))*0.34, 0.30-Math.cos(a)*0.16);
+    headParts.add(curl);
+    const curl2=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,10), i%2?curlMat2:curlMat);
+    curl2.position.set(Math.sin(a)*0.50, -0.12-Math.abs(Math.sin(a))*0.22, 0.34-Math.cos(a)*0.14);
+    headParts.add(curl2);
+  }
+  // 刘海卷边小球
+  for(let i=0;i<5;i++){
+    const bangPuff=new THREE.Mesh(new THREE.SphereGeometry(0.15,14,10), i%2?curlMat:curlMat2);
+    bangPuff.position.set((i-2)*0.20,0.38,-0.42);
+    bangPuff.scale.set(1,0.8,0.7);
+    headParts.add(bangPuff);
+  }
+  // 小翅膀发饰（左侧）+粉蝴蝶结+金星星，右侧小云朵发夹
+  const hairWing=new THREE.Group(); hairWing.position.set(-0.46,0.52,-0.18); hairWing.rotation.z=0.5;
+  for(let i=0;i<4;i++){
+    const f=new THREE.Mesh(new THREE.SphereGeometry(0.13-i*0.018,12,9),cloudMat);
+    f.scale.set(0.5,1.3,0.3); f.position.set(-i*0.07,i*0.075,0); f.rotation.z=0.5-i*0.16;
+    hairWing.add(f);
+  }
+  headParts.add(hairWing);
+  makeBow(headParts,-0.44,0.40,-0.34,0.62,0);
+  [[0.42,0.48,-0.30],[0.30,0.62,-0.22]].forEach(cp=>{
+    const clipCloud=new THREE.Mesh(new THREE.SphereGeometry(0.09,12,9),cloudMat);
+    clipCloud.scale.set(1.3,0.75,0.6); clipCloud.position.set(cp[0],cp[1],cp[2]);
+    headParts.add(clipCloud);
   });
   rider.traverse(o=>{ if (o.isMesh) o.castShadow = true; });
 }
@@ -4866,6 +4974,11 @@ function step(dt){
         + walkBlend*0.10;                                    // 行走时逐段下垂弯曲
       pivot.rotation.y = Math.cos(ph*0.9) * (0.06 + wind*0.20 + wk*0.10);
     });
+  }
+  for (const wing of wingGroups){ // v70 翅膀扇动：飞行快扇、行走轻扇
+    const flap = Math.sin(elapsed*((1-walkBlend)*11+3)) * (0.10+(1-walkBlend)*0.30);
+    wing.rotation.z = wing.userData.side*(0.25+flap);
+    wing.rotation.y = -wing.userData.side*(0.35+flap*0.5);
   }
   if (scarfGroup){
     if (walkMode){

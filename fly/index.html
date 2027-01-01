@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>🌸 v73</title>
+<title>🌸 v74</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#a8dcf5;
@@ -268,7 +268,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script>
 "use strict";
-/* ================= 花海飞行 v73 =================
+/* ================= 花海飞行 v74 =================
+   v74：修胳膊肘超伸——肘关节弯曲方向反了（旧版前臂向后折），
+        改为只向前弯：行走/疾跑屈肘、飞行扶杆微弯、秋千扶绳、
+        抚摸伸手，肘角钳制在向前 0.08~1.35 弧度永不反折，肘部加
+        圆润关节球弯曲不断开。画质+流畅平衡：像素比1.35→1.5更清晰、
+        阴影640→768且范围42→34更锐、照片牌贴图各向异性2→4、
+        相机近平面0.1→0.3减远近闪烁；省性能对冲：纱裙不再每帧
+        重算法线、阴影范围收紧少画投影。保流畅优先。不动开始按钮。
    v73：衣服重做——裙子改连体裙身（上窄下宽的曲面裙，腰部半径与上衣
         对齐并向上重叠包住腰身，修裙子与上衣断裂）；红色裙身上衣一体、
         腰带/缝线/蕾丝/褶皱/刺绣细节；裙摆逐顶点贴合腿动+波浪抖动飘带感，
@@ -511,7 +518,7 @@
 
 // ---------- 基础场景 ----------
 const renderer = new THREE.WebGLRenderer({ antialias:true, stencil:false, powerPreference:"high-performance" });
-const MAX_RATIO = Math.min(devicePixelRatio||1, 1.35); // v68 流畅度：像素比1.5→1.35（固定不动态降档、不糊不屏闪）
+const MAX_RATIO = Math.min(devicePixelRatio||1, 1.5); // v74 画质：像素比1.35→1.5更清晰（固定不动态降档；靠阴影收紧+纱裙免法线对冲保流畅）
 renderer.setPixelRatio(MAX_RATIO);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -527,15 +534,15 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fd9f6);
 scene.fog = new THREE.Fog(0xdcebf0, 360, 1750); // v56 地图扩大雾距同步
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 3400);
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.3, 3400); // v74 近平面0.1→0.3：深度精度更好，地面/水面少闪烁
 camera.position.set(0, 30, 60);
 
 const sun = new THREE.DirectionalLight(0xffe8c4, 2.35);
 sun.position.set(160, 220, 90);
 sun.castShadow = true;
-sun.shadow.mapSize.set(640, 640); // v68 流畅度：阴影768→640（范围42仍够锐）
-sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
-sun.shadow.camera.top = 42;  sun.shadow.camera.bottom = -42; // v54 阴影范围42：1024贴图下更锐且绘制更少
+sun.shadow.mapSize.set(768, 768); // v74 画质：阴影640→768更锐（范围同步收紧对冲性能）
+sun.shadow.camera.left = -34; sun.shadow.camera.right = 34;
+sun.shadow.camera.top = 34;  sun.shadow.camera.bottom = -34; // v74 阴影范围42→34：同贴图更锐、范围外少画投影保流畅
 sun.shadow.camera.far = 800;
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.6;
@@ -2447,7 +2454,7 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
       cx.fillStyle=gr; cx.fillRect(gx,0,32,512); }
     if(dot){ cx.fillStyle=dot; for(let i=0;i<90;i++){ const dx=(i*67)%512, dy=380+(i*37)%120;
       cx.globalAlpha=0.75; cx.beginPath(); cx.arc(dx,dy,3.2,0,7); cx.fill(); } cx.globalAlpha=1; }
-    const tx=new THREE.CanvasTexture(cv); tx.wrapS=tx.wrapT=THREE.RepeatWrapping; tx.repeat.set(3,1);
+    const tx=new THREE.CanvasTexture(cv); tx.wrapS=tx.wrapT=THREE.RepeatWrapping; tx.repeat.set(3,1); tx.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); // v74 衣服纹理斜看更清晰
     tx.colorSpace=THREE.SRGBColorSpace; return tx;
   };
   const dressMat = new THREE.MeshStandardMaterial({ map:fabricTex('#c51f2d','#8f1220','#ffb3c8'), roughness:0.62, emissive:0x2a0508, emissiveIntensity:0.22, side:THREE.DoubleSide }); // v73 红裙布料
@@ -2533,6 +2540,8 @@ let headParts = null; const twinTails = [], hairStrands = []; // v34 头部组�
     armPivot.add(arm);
     // v32 肘枢轴：前臂+手挂肘部，走路时肘部自然弯曲、疾跑弯得更多
     const elbowPivot = new THREE.Group(); elbowPivot.position.set(0,-0.55,0);
+    const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), shirtMat); // v74 肘关节球，屈肘时上臂前臂不断开
+    elbowPivot.add(elbowBall);
     const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, 0.52, 20), shirtMat); // v72 白衬衫长袖到手腕
     forearm.position.set(0,-0.24,0); elbowPivot.add(forearm);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), skin); // v49 手掌圆润
@@ -3293,7 +3302,7 @@ const PHOTO_SIGNS=[
     const topBar=new THREE.Mesh(new THREE.BoxGeometry(boardW+1.05,0.34,0.42),trimM);
     topBar.position.y=6.42; topBar.castShadow=true; g.add(topBar);
     const tex=new THREE.TextureLoader().load(ph.src);
-    tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=2; // v68 降低各向异性保流畅
+    tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); // v74 照片牌斜看更清晰
     const photoM=new THREE.MeshStandardMaterial({map:tex,roughness:0.85,
       emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.20}); // 夜晚也看得清照片
     [0.115,-0.115].forEach((zo,side)=>{
@@ -3383,7 +3392,7 @@ const DOG_PHOTO_SIGNS=[
     const topBar=new THREE.Mesh(new THREE.BoxGeometry(boardW+1.05,0.34,0.42),trimM);
     topBar.position.y=6.42; topBar.castShadow=true; g.add(topBar);
     const tex=dogTexCache[i%DOG_PHOTO_SIGNS.length]||(dogTexCache[i%DOG_PHOTO_SIGNS.length]=new THREE.TextureLoader().load(ph.src)); // v69 复用照片贴图不重复占显存
-    tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=2; // v68 降低各向异性保流畅
+    tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy()); // v74 照片牌斜看更清晰
     const photoM=new THREE.MeshStandardMaterial({map:tex,roughness:0.85,
       emissive:0xffffff,emissiveMap:tex,emissiveIntensity:0.20});
     [0.115,-0.115].forEach((zo,side)=>{
@@ -4855,9 +4864,10 @@ function step(dt){
     const ph = walkPhase + (1-i)*Math.PI;                        // 与同侧腿反相摆臂
     arm.rotation.x = Math.sin(ph) * armAmp * wk + (1-walkBlend)*0.95; // 飞行向前扶杆
     arm.rotation.z = arm.userData.side * (0.16*wk - 0.20*(1-walkBlend)); // 飞行手向内扶杆/行走垂在身侧
-    // v32 肘部弯曲：摆臂向前时肘弯得更多，疾跑明显屈肘；飞行扶杆微弯
-    if (arm.userData.elbow) arm.userData.elbow.rotation.x =
-      -(0.25 + runK*0.75 + Math.max(0,Math.sin(ph))*0.35) * wk - 0.18*(1-walkBlend);
+    // v74 肘部只向前弯（模型前方-Z，rotation.x为正=前臂向前；旧版负值是向后超伸反折）
+    // 摆臂向前时屈肘更多，疾跑明显屈肘，飞行扶杆微弯，站立保留自然微弯；钳制永不反折
+    if (arm.userData.elbow) arm.userData.elbow.rotation.x = THREE.MathUtils.clamp(
+      0.12 + (0.18 + runK*0.72 + Math.max(0,Math.sin(ph))*0.32) * wk + 0.10*(1-walkBlend), 0.08, 1.35);
   });
   // v56 坐秋千姿态：大腿前伸、膝盖弯下、手扶绳子，随荡幅微微后仰
   if (swingSit){
@@ -4866,7 +4876,7 @@ function step(dt){
     walkArms.forEach(arm=>{
       arm.rotation.x=0.62+swingSit.angle*0.25;
       arm.rotation.z=arm.userData.side*0.52;
-      if(arm.userData.elbow) arm.userData.elbow.rotation.x=-0.35;
+      if(arm.userData.elbow) arm.userData.elbow.rotation.x=0.42; // v74 秋千扶绳肘向前弯
     });
   }
   // v56 抚摸小狗：右手伸向小狗来回摸
@@ -4875,7 +4885,7 @@ function step(dt){
       if(arm.userData.side>0){
         arm.rotation.x=0.95+Math.sin(elapsed*10.5)*0.28;
         arm.rotation.z=0.30;
-        if(arm.userData.elbow) arm.userData.elbow.rotation.x=-0.55+Math.cos(elapsed*10.5)*0.25;
+        if(arm.userData.elbow) arm.userData.elbow.rotation.x=0.55+Math.cos(elapsed*10.5)*0.25; // v74 抚摸伸手肘向前弯(0.30~0.80)
       }
     });
   }
@@ -4981,7 +4991,7 @@ function step(dt){
     // 腰部权重为0贴合身体，越靠裙摆飘得越大（飘带感）
     const flutterAmp = 0.018 + wk*0.05 + (1-walkBlend)*Math.min(0.09, speed*0.0016 + boostLevel*0.05);
     const flutterFreq = 5.5 + wk*4.5 + (1-walkBlend)*Math.min(7, speed*0.16);
-    const deformSkirt=(mesh,base,phaseOff,ampMul)=>{
+    const deformSkirt=(mesh,base,phaseOff,ampMul,needNormals=true)=>{ // v74 纱裙半透明免每帧重算法线省性能
       const pa2=mesh.geometry.attributes.position, ar2=pa2.array;
       for(let i=0;i<pa2.count;i++){
         const bx=base[i*3], by=base[i*3+1], bz=base[i*3+2];
@@ -5004,10 +5014,10 @@ function step(dt){
         let dx=Math.sign(bx)*tt*Math.abs(legSwing)*0.09*walkBlend + (bx/r)*radial;
         ar2[i*3]=bx+dx; ar2[i*3+1]=by+dy; ar2[i*3+2]=bz+dz;
       }
-      pa2.needsUpdate=true; mesh.geometry.computeVertexNormals();
+      pa2.needsUpdate=true; if(needNormals) mesh.geometry.computeVertexNormals(); // v74
     };
     deformSkirt(dressMesh,dressBase,0,1);
-    if (overSkirtMesh && overSkirtBase) deformSkirt(overSkirtMesh,overSkirtBase,1.3,1.35); // 纱裙抖得更飘
+    if (overSkirtMesh && overSkirtBase) deformSkirt(overSkirtMesh,overSkirtBase,1.3,1.35,false); // 纱裙抖得更飘，免法线重算保流畅
     if (dressTrimMesh){ // 裙边跟着左右腿高低倾斜
       dressTrimMesh.rotation.x=Math.PI/2 - (swingL+swingR)*0.10 - sitK*0.30*walkBlend;
       dressTrimMesh.rotation.y=(swingL-swingR)*0.16*walkBlend;
